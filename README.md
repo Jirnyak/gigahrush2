@@ -4,8 +4,6 @@
 
 [![C++23](https://img.shields.io/badge/Standard-C%2B%2B23-blue?style=for-the-badge)]()
 [![Vulkan](https://img.shields.io/badge/Render-Vulkan%20(MoltenVK)-red?style=for-the-badge)]()
-[![Source rules](https://github.com/Jirnyak/gigahrush2/actions/workflows/source-rules.yml/badge.svg)](https://github.com/Jirnyak/gigahrush2/actions/workflows/source-rules.yml)
-[![Audit](https://img.shields.io/badge/Audit-100%25%20Verified-purple?style=for-the-badge)]()
 [![Zero Alloc](https://img.shields.io/badge/Runtime-Zero%20Allocation-00ff88?style=for-the-badge)]()
 
 > **Universal 3D Voxel Core Engine & Emerging Society Simulation Engine**
@@ -43,39 +41,38 @@
 +-------------------------------------------------------------------------+
 |  ACTIVE FLOOR (128x128x128 Cells / 1024x1024x1024 Sub-Voxel Atoms)     |
 |  - Toroidal 3D wrapping on X/Y/Z axes                                   |
-|  - Destructible materials & 147 transitions (burn, acid, detach/rubble) |
-|  - 4 live engineering domains (power / water / gas / vent via networks) |
+|  - Destructible materials & transitions (burn, acid, detach/rubble)     |
 |  - Samosbor waves, StandField/ZoneNav baking & 4 elevator shafts (2x2)  |
 |  - 21 floor modules under src/game/floors/: the core hands a module     |
 |    a bare torus with 2x2 lifts; the module writes everything else in    |
-|    core words (tools/module_words.txt, 196 words)                       |
+|    core words (tools/module_words.txt)                                  |
 +-------------------------------------------------------------------------+
                                     | EnTT ECS Views / Zero-Alloc Ticks
                                     v
 +-------------------------------------------------------------------------+
 |  SYMMETRICAL ENTITY & BODY-CENTRIC PARADIGM                             |
 |  - "Nothing waits for the player" — NPCs & player share the same laws   |
-|  - Camera = own entity on an Anchor (or free); Controller = 1 brain     |
+|  - Camera = render system on an Anchor; Controller = 1 brain            |
 |  - Symmetrical ballistics, SoundField dB/bands, body-segment equipment  |
 +-------------------------------------------------------------------------+
 ```
 
 ### 1. Active Floor Topology & Torus
 - **128³ Cell Grid:** Active floor is a $128 \times 128 \times 128$ toroidal world. `kMacroDim = 128` cells at `kCellSize = 2.0` m, so **`kWorldExtent = 256` m** — the wrap period is the METRE extent, never the cell count. (Writing 128 here is the half-period mistake `problems.md` §7 cost a month to find.)
-- **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by 90 materials (`data/materials.csv`, including honest `rubble_*` variants) and 147 transitions (`data/transitions.csv`).
+- **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by the material table (`data/materials.csv`, including honest `rubble_*` variants) and the transition table (`data/transitions.csv`).
 - **Engineering networks:** removed 2026-12-20 (route-and-node graph, lamp power, breakers). The form will be decided after the core frame is closed; visible pipes are antourage.
 - **Toroidal Wrapping:** X, Y, and Z axes wrap seamlessly (`wrap_macro` / `wrap_delta`). Falling off any face re-enters from the opposite side. Level stack (W axis) does not wrap.
 
 ### 2. Macropopulation — Cold Society Simulation (Single Source of Truth)
 - **Up to 1,000,000 ($2^{20}$) Cold Society NPCs:** Tracks the population of the Gigahrush tower (names, `RpgStats` sheet with `Str`/`Agi`/`Int` + `level`/`xp`/`psi` + perk mask, inventory, 8-faction matrix `FactionRelations`, home floor, calendar `WorldCalendar`).
-- **Embodiment Sync:** When a floor loads, active floor NPCs are embodied into ECS entities (`BodyParts` / `Appearance` silhouettes) and synced back on save/elevator transition (`kSaveVersion = 81`, `kFloorFileVersion = 35`).
+- **Embodiment Sync:** When a floor loads, active floor NPCs are embodied into ECS entities (`BodyParts` / `Appearance` silhouettes) and synced back on save/elevator transition.
 
 ### 3. Samosbor Dynamics & Real-Time Reconfiguration
 - **Alarm & Crimson/Purple Fog:** `data/anomalies.csv` drives 7 deterministic Samosbor wave kinds keyed by seed, floor, and `simTick`; sealed rooms are judged symmetrically for all bodies.
 - **StandField & ZoneNav Re-Bake:** Asynchronous `RebakeScheduler` updates voxel mirrors, light visibility, `SoundField` room tails (`absorb_e3`), `StandField`, and `ZoneNav::stand` after geometry/furniture pinning and destruction.
 
 ### 4. Symmetrical Entity & Camera Anchor Paradigm
-- **Camera Is Pure View, Not a Special Body (`R17`):** the camera is its own entity — `Camera{fovY}` + `Transform` + `Anchor` ([src/ecs/components.h](src/ecs/components.h), [src/sim/camera.h](src/sim/camera.h)); the shell seats it on the head node of the body with the input pult, and after death it rides the corpse's head (Б25 Я2, 2026-12-15; `CameraTag` removed). Free flight without an anchor is R17 step 5, not built yet. Physics, combat, sound hearing, needs, and movement treat the player body identically to any NPC; `Controller` submits `Steer` velocity requests just like AI brains.
+- **Camera Is Pure View, Not a Special Body:** the camera is a render system seated on the anchor of a world object — by default the eye of the body with the input pult ([src/sim/camera.h](src/sim/camera.h)); there is no camera without an anchor, and the world does not know about it ([BASIS.md](BASIS.md), section 6). Physics, combat, sound hearing, needs, and movement treat the player body identically to any NPC; `Controller` submits `Steer` velocity requests just like AI brains.
 
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
@@ -89,7 +86,7 @@
   6. **Endurance (Выносливость):** food and water spending (rest and running) ÷(1 + 1%).
   7. **Vitality (Живучесть):** max HP +1%.
   8. **Speed (Скорость):** movement pace +3%.
-- **Needs & Survival:** HP, Psi (mana), Food, Water, Sleep, Pee, Poo — one resource system ([markoaudit/plans/resources.md](markoaudit/plans/resources.md)): spent water fills the bladder, spent food the bowel; no passive HP regen.
+- **Needs & Survival:** HP, Psi (mana), Food, Water, Sleep, Pee, Poo — one resource system ([history/markoaudit/plans/resources.md](history/markoaudit/plans/resources.md)): spent water fills the bladder, spent food the bowel; no passive HP regen.
 
 ### 6. Ballistics, Voxel Destruction & Armor
 - **Honest 3D Ballistics:** Projectiles/bullets move along real 3D trajectories with universal friendly fire. Grenades bounce off voxels with explosive shrapnel radius.
@@ -97,7 +94,7 @@
 - **Probabilistic Voxel Erosion:** Material table maps damage types to destruction probability (zero-alloc, no per-voxel HP). Auto bursts on walls chip sub-voxel paint.
 
 ### 7. Inventory Grid, Craft & Body-Segment Equipment
-- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over 484 items (`data/items.csv`), 185 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
+- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over the item table (`data/items.csv`), 185 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
 - **Body-Segment Slots:** Equipment slots map directly to body segments in `data/prop_forms.csv` (`arm_l` / `arm_r` / `torso` … in [src/game/equip.h](src/game/equip.h); `off` bitmask toggles active items on any equipped segment such as hand lamps).
 - **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$) with zero item respawn.
 
@@ -110,13 +107,13 @@
 
 ## 📚 Documentation Map
 
-`AGENTS.md` states that this README orchestrates the per-system docs.
+**Authority, in order.** [BASIS.md](BASIS.md) (the core blueprint: every core system, its shape and its limits — where another document disagrees, the blueprint wins; where the code disagrees, that is code debt) →
+[AGENTS.md](AGENTS.md) (hard rules, working method) → [GAME.md](GAME.md) (what the game is for the player) →
+[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) (the line plan — the single live core queue), entered through [NEXT_SESSION.md](NEXT_SESSION.md).
 
-**Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method) →
-[CANON.md](CANON.md) (**эталон замысла, S1–S35** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`, **S34 Базис**, **S35 Замок**)
-→ the live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) →
-[markoaudit/plans/basis-cut-2026-12-17.md](markoaudit/plans/basis-cut-2026-12-17.md) (the single live core queue; the old `core-closure.md` is archived in `history/`), [NEXT_SESSION.md](NEXT_SESSION.md), [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md), and [CONTINUE.md](CONTINUE.md).
-[problems.md](problems.md) is the defect registry (§1–§90; §90 is the 2026-11-29 release-stage baseline).
+**Reference.** The live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) ·
+[CANON.md](CANON.md) (decision history by system, S1–S35) · [TECHDEBT.md](TECHDEBT.md) (live defects) · [STANDS.md](STANDS.md) (what the owner still has to see in a running build) ·
+[problems.md](problems.md) (the old defect registry, mostly about removed code) · `history/` (retired documents: read as a chronicle, never as current code).
 
 **Team & Credits (equal revenue-share partners, 33/33/33):**
 - **Jirnyak** — **Creator, Game Director & Lead Architect** (franchise & world vision, `BASIS.md`/`GAME.md`, core engine architecture, final call on design & core).
@@ -126,7 +123,7 @@
 **Floor modules (`src/game/floors/`):** 21 modules (`archive`, `bazaar`, `blame`, `boiler`, `cantina`, `clinic_lab`, `collector`, `conduit`, `cryo_vault`, `depot`, `hub_zero`, `hydroponics`, `infirmary`, `khrushi`, `laundry`, `metro`, `padic`, `reactor`, `slaughterhouse`, `substation`, `vent_tower`). Each compiles behind its own `#if !defined(GIGA_FLOOR_SELF_<name>) && !defined(GIGA_FLOOR_SEAM)` wall and may name only the words of `tools/module_words.txt` (`source_rules` gate `е2`). The core seeds nothing: lamps, stations, crates and networks are the module's own output (CANON S34 p.10).
 
 **Historical design snapshot (`2026-08-09`, ARCHIVED — DO NOT treat as current code):**
-These 20 early August files predate S33–S35, `save v50`, `networks.csv`, `StandField`, `SoundField`, and removal of `possess` — always verify claims against `src/`, `data/*.csv`, `tools/code_map.py`, and `markoaudit/plans/basis-cut-2026-12-17.md`:
+These 20 early August files predate S33–S35, `StandField`, `SoundField`, and removal of `possess` — always verify claims against `src/`, `data/*.csv`, `tools/code_map.py`, and `BASIS.md`:
 
 | Document | Scope |
 |---|---|
@@ -144,7 +141,7 @@ These 20 early August files predate S33–S35, `save v50`, `networks.csv`, `Stan
 | [Docs/specs/12_MACRO_SIM_AND_NPC_POOL.md](Docs/specs/12_MACRO_SIM_AND_NPC_POOL.md) | 2^20 pool, embodiment round trip, the unbudgeted demography sweep |
 | [Docs/specs/13_BESTIARY_TRAITS_AND_SPAWN.md](Docs/specs/13_BESTIARY_TRAITS_AND_SPAWN.md) | 68 kinds, trait dispatch, spawn weighting, hunt throttle |
 | [Docs/specs/14_NEEDS_AND_SURVIVAL.md](Docs/specs/14_NEEDS_AND_SURVIVAL.md) | Five needs, digestion loop, encumbrance, cold-NPC gap |
-| [Docs/specs/15_BAKED_NAVIGATION.md](Docs/specs/15_BAKED_NAVIGATION.md) | 130 MiB/floor (peak 260), flight-field vs walk-field, 9 nav.md divergences |
+| [Docs/specs/15_BAKED_NAVIGATION.md](Docs/specs/15_BAKED_NAVIGATION.md) | 130 MiB/floor (peak 260), flight-field vs walk-field, 9 divergences from `history/nav.md` |
 | [Docs/specs/16_ELEVATORS_AND_FLOOR_STREAMING.md](Docs/specs/16_ELEVATORS_AND_FLOOR_STREAMING.md) | 16 shafts not 32, 6.4s revisit vs 130ms first visit, no floor stash |
 | [Docs/specs/17_ITEM_DATA_AND_CONTAINERS.md](Docs/specs/17_ITEM_DATA_AND_CONTAINERS.md) | 442 items (not 446), 14 dead CSV columns, nowhere to store anything |
 | [Docs/specs/18_BUILD_GATES_AND_CI.md](Docs/specs/18_BUILD_GATES_AND_CI.md) | CI cannot configure (no Vulkan SDK step), 5 platform asymmetries, no -Werror |
@@ -159,15 +156,14 @@ written** section: both subsystems were wired by a parallel session within the
 hour, so the "current state" half of a spec is perishable and is kept separable
 from the reasoning half on purpose.
 
-**Per-system contracts** — what the engine does today:
+**Per-system notes** — reference only; where a note disagrees with [BASIS.md](BASIS.md) or the code, the note is stale. Retired notes live in `history/`:
 
 | Layer | Documents |
 |---|---|
-| World / voxels | [world.md](world.md) · [voxels.md](voxels.md) · [fields.md](fields.md) · [gravity.md](gravity.md) · [destruct.md](destruct.md) · [doors.md](doors.md) · [ddalight.md](ddalight.md) |
-| Simulation | [physics.md](physics.md) · [controller.md](controller.md) · [camera.md](camera.md) · [fluid.md](fluid.md) · [nav.md](nav.md) |
-| Game layer | [floors.md](floors.md) · [elevators.md](elevators.md) · [npcs.md](npcs.md) · [ai.md](ai.md) · [macrosim.md](macrosim.md) · [monsters.md](monsters.md) · [items.md](items.md) · [props.md](props.md) · [antourage.md](antourage.md) · [inventory.md](inventory.md) · [loadout.md](loadout.md) · [conversation.md](conversation.md) · [production.md](production.md) |
-| Platform / UI / Audio | [render.md](render.md) · [audio.md](audio.md) · [hud.md](hud.md) · [menu.md](menu.md) · [ecs.md](ecs.md) · [events.md](events.md) · [netcode.md](netcode.md) |
-| Cross-cutting / QA | [performance.md](performance.md) · [bugs.md](bugs.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |
+| World / voxels | [voxels.md](voxels.md) · [ddalight.md](ddalight.md) |
+| Game layer | [floors.md](floors.md) · [npcs.md](npcs.md) · [monsters.md](monsters.md) · [items.md](items.md) · [inventory.md](inventory.md) · [antourage.md](antourage.md) · [conversation.md](conversation.md) |
+| Platform / UI / Audio | [render.md](render.md) · [camera.md](camera.md) · [audio.md](audio.md) · [hud.md](hud.md) |
+| Cross-cutting / QA | [performance.md](performance.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |
 
 ---
 
@@ -201,13 +197,13 @@ Make sure Visual Studio Build Tools includes the **Desktop development with C++*
 # at -O0 against 5.9 ms at -O3, identical code) and reads exactly like a regression
 # in whatever landed last — see AGENTS.md §Build.
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build -j8
 
 # Run headless verification suite
 ctest --test-dir build --output-on-failure
 
 # Stage an install directory (binary + shaders/*.spv + data/textures/*.ktx2).
-# NOT self-contained on macOS: dylibs are bundled only by the CI Package step.
+# NOT self-contained on macOS: Homebrew dylibs are not bundled.
 cmake --install build --prefix dist/gigahrush2
 ```
 

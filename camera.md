@@ -36,4 +36,4 @@ the dangerous half: converting an already-correct matrix inverts the depth test.
 
 ## Связи
 
-Читает `Transform` и `BodyParts` ([ecs.md](ecs.md)); кадр идёт в [рендер](render.md) и в пузырь присутствия.
+Читает `Transform` и `BodyParts` ([ecs.md](history/ecs.md)); кадр идёт в [рендер](render.md) и в пузырь присутствия.

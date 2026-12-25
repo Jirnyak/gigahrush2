@@ -12,7 +12,7 @@
 > BUILT** (migration #10c + social #10d; `macroSim.step` runs every `kSimHz*2`
 > ticks — though from inside the 125 Hz loop, which [problems.md](problems.md)
 > §21 files as a law violation). Aggregate trade/economy still pending. Game layer (`src/game/`, the `giga_game` library), on top of the ECS
-> ([ecs.md](ecs.md)) and macro simulation ([macrosim.md](macrosim.md)).
+> ([ecs.md](history/ecs.md)) and macro simulation ([macrosim.md](history/macrosim.md)).
 >
 > - **Code:** [src/game/npc_pool.h](src/game/npc_pool.h) /
 >   [.cpp](src/game/npc_pool.cpp), [src/game/embody.h](src/game/embody.h) /
@@ -28,7 +28,7 @@ The NPC population is modelled **globally** across the whole floor stack, then
 individual NPCs are **embodied** into full ECS entities only where they matter
 (near the player / on the active floor).
 
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L4
+- **Architecture:** [ARCHITECTURE.md](history/ARCHITECTURE.md) §L4
 
 ## The world is not player-oriented
 
@@ -55,14 +55,14 @@ at the new body's stature.
 ## Model (planned)
 
 - **Global macro population** — an aggregate model of who exists where across
-  floors, advanced by the macro tick ([macrosim.md](macrosim.md)). Shared, not
+  floors, advanced by the macro tick ([macrosim.md](history/macrosim.md)). Shared, not
   per-floor.
 - **Per-floor modifiers** — a floor's rule-set ([floors.md](floors.md)) tweaks
   population-matrix weights (which kinds concentrate on this floor) — it does not
   own its own NPC catalog.
 - **Embodiment (built, floor-granular).** Entering a floor instantiates its
-  crowd as ECS entities with the universal components ([ecs.md](ecs.md)), driven
-  by the same [controller.md](controller.md) / [physics.md](physics.md) systems
+  crowd as ECS entities with the universal components ([ecs.md](history/ecs.md)), driven
+  by the same [controller.md](history/controller.md) / [physics.md](history/physics.md) systems
   as the player; **leaving a floor de-embodies (`fold_back`) the whole crowd**
   back into the cold pool. This is the one-live-floor streaming seam
   ([floors.md](floors.md), `src/game/floor_stream.h`): only ~one floor is embodied
@@ -237,21 +237,21 @@ growing per visit.
   stack — **built** as a budgeted-cursor journey pass (#10c): a bounded ring-scan
   starts multi-tick inter-floor journeys that relabel cold records on arrival
   (through the per-floor bucket index), so any floor's roster is live the next time
-  it loads. Aggregate trade/economy is still pending ([macrosim.md](macrosim.md)).
+  it loads. Aggregate trade/economy is still pending ([macrosim.md](history/macrosim.md)).
 - **Relationships grow off-screen.** A second budgeted-cursor pass (#10d-ii,
-  [macrosim.md](macrosim.md)) lazily fills each NPC's 16-slot `rel_` block with
-  edges to co-floor peers, seeded from the [faction matrix](macrosim.md) (#10d-i)
+  [macrosim.md](history/macrosim.md)) lazily fills each NPC's 16-slot `rel_` block with
+  edges to co-floor peers, seeded from the [faction matrix](history/macrosim.md) (#10d-i)
   so acquaintances start faction-consistent (Citizens warm, Wild cold). The graph
   is thus already populated when the crowd embodies — the #12 `social` intent
-  ([ai.md](ai.md)) has real edges to act on rather than a world of strangers.
+  ([ai.md](history/ai.md)) has real edges to act on rather than a world of strangers.
 - **Embodied NPCs are ordinary entities.** An embodied NPC fires through the
   same `ranged_step` (`src/game/combat.cpp`), `Equipped` (`handL`/`handR`/
   `armor`), and `HandTrigger` path as a camera-holder — **spawning a projectile
-  entity** that flies under [physics.md](physics.md) and can hit *anyone* —
+  entity** that flies under [physics.md](history/physics.md) and can hit *anyone* —
   including the shooter itself. Combat, gait (`gait_speed`: ≈`3.06` walk / `6.12`
   run, Froude law, `guide_step`), and XP (`deed_xp_step`) are identical for every body; the
-  player is not privileged ([ecs.md](ecs.md)).
-- **Embodied brain (#12 — [ai.md](ai.md); #12a/#12b/#12c BUILT — the crowd
+  player is not privileged ([ecs.md](history/ecs.md)).
+- **Embodied brain (#12 — [ai.md](history/ai.md); #12a/#12b/#12c BUILT — the crowd
   moves).** On the live floor each embodied NPC runs a **utility-AI**: needs
   decay (`16 Б` `Needs`: шесть целых баров u16 0..65535 = 100%), `perceive_step` fills `Senses`, a pure scorer ranks 13
   intents, argmax + hysteresis picks one, and per-frame steering passes (`ai_step`,
@@ -285,6 +285,6 @@ and embodied ticks do O(1) reads, never per-NPC BFS/A* in the hot path
 
 ## Connections
 
-Advanced by [macrosim.md](macrosim.md); shares monster kinds with
+Advanced by [macrosim.md](history/macrosim.md); shares monster kinds with
 [monsters.md](monsters.md); weighted by [floors.md](floors.md); embodied onto
-[ecs.md](ecs.md) systems.
+[ecs.md](history/ecs.md) systems.

@@ -6,8 +6,8 @@
 персистентность, перф, материалы страницы, здоровье кода) + живой плейтест
 владельца с инструментом `soak_log.txt`.
 
-Сопутствующие документы: [bugs.md](../../bugs.md) (баги плейтеста),
-[release-roadmap.md](release-roadmap.md) (график), [problems.md](../../problems.md)
+Сопутствующие документы: [bugs.md](../../history/bugs.md) (баги плейтеста),
+[release-roadmap.md](../../history/markoaudit/plans/release-roadmap.md) (график), [problems.md](../../problems.md)
 §67 (замеры живого прогона).
 
 ---
@@ -28,7 +28,7 @@
 
 ## ТРЕК 0 — не код, тикает календарём (СРОЧНО, просрочено)
 
-Пункты — из [release-roadmap.md](release-roadmap.md) §«задачи владельца», все
+Пункты — из [release-roadmap.md](../../history/markoaudit/plans/release-roadmap.md) §«задачи владельца», все
 блокируют работу других людей и не зависят от разработки.
 
 | Что | Срок по роадмапу | Просрочка на 2026-09-12 | на 2026-09-30 | Статус |
@@ -66,7 +66,7 @@ Windows-машина закрывает ту же дыру дешевле, че�
 мы занимаемся именно этим»**, и вот прямой ответ по этому треку: моя работа его
 не сдвигает вообще. Три сессии того дня (аудит, снос, гейт столбцов) — код и
 гейты; ни одна из них не приближает appid, капсулы и виндовую сборку ни на день.
-Сверка вех — в [release-roadmap.md](release-roadmap.md) §«СВЕРКА С ФАКТОМ
+Сверка вех — в [release-roadmap.md](../../history/markoaudit/plans/release-roadmap.md) §«СВЕРКА С ФАКТОМ
 2026-09-30».
 
 ---
@@ -374,7 +374,7 @@ UI целиком. Внутри рамки «демо без звука» это
 Модель: FETCH/HUNT/DESCEND поверх `contract.h`, прогресс по инвентарю и кольцу
 `NpcDied`.
 
-А [release-roadmap.md](release-roadmap.md) §4.1 проектирует **второй движок** на
+А [release-roadmap.md](../../history/markoaudit/plans/release-roadmap.md) §4.1 проектирует **второй движок** на
 `quest_inject(npcHandle, verb, amount, expiry)` поверх S13-скорера — «впрыск
 спроса, не приказ».
 

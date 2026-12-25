@@ -367,7 +367,7 @@ front-2026-12-19.md:3437 он отмечен «сделано», а basis-cut:42
 | src/game/macro_sim.cpp | 375, 376, 378, 380, 989, 1022 | 6 |
 | tools/gen_persona_table.py | 15, «счёт в рублях» | 1 |
 | src/app/save_slot.h:28; save_slot.cpp:449, 457, 510-512; app_save_bridge.cpp:84, 142, 1105; ui_shell.h:67 | `account_rub`, `accountRub` — зона Б и оболочки | 11 |
-| история и планы | history/core-closure.md:3082, 3084, 3271 (Б18 — архив); verbs-xp.md:58, 135; verbs-table.md:6 | 6 |
+| история и планы | history/core-closure.md:3082, 3084, 3271 (Б18 — архив); verbs-xp.md:58, 135; history/markoaudit/plans/verbs-table.md:6 | 6 |
 
 Счёт записи — деньги, рубль — его носитель (решение 2026-12-05). Поэтому имена `account*Rub` —
 спорное место, низкий приоритет. `incomePerYearRub` судить вместе с В.6: доход «из ничего».

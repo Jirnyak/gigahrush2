@@ -30,7 +30,7 @@ Three knobs, all in [types.h](src/world/types.h): `kMacroDim` (128), `kSubDim`
 (8), and `kCellSize` (**2.0** — one macro cell is ~2 m, matching the reference
 game's block scale, so a sub-voxel is 0.25 m). `kCellSize` ties grid space to ECS
 `Transform` space 1:1, and `kWorldExtent = kMacroDim · kCellSize` (256 m) is the
-torus period entity positions wrap against ([physics.md](physics.md)). Flipping
+torus period entity positions wrap against ([physics.md](history/physics.md)). Flipping
 `kSubDim` to 16 grows the mask automatically via `kSubMaskWords`. **⚠ NOT a one-line
 change in practice:** `destruct.cpp` hardcodes the sub-voxel key packing for 8³ (shift 9,
 mask 511, `>>3 & 7`), and a `static_assert(kSubDim == 8)` pins this in the source so the
@@ -83,7 +83,7 @@ collision reads the same masks.
 
 ## Destruction
 
-Carving is no longer hypothetical: [destruct.md](destruct.md) is the ONE
+Carving is no longer hypothetical: [destruct.md](history/destruct.md) is the ONE
 universal way sub-voxels leave the grid at runtime — probabilistic
 hardness-vs-power rolls per material ([world/material_props.h]) with endurance
 threshold `kCarveEnduranceInv` ([world/destruct.h]), layered per-sub-voxel
@@ -96,13 +96,13 @@ cosmetic particle bursts. Physics picks every hole up for free (collision reads
 the same masks); derived caches are paid via `GeomWriter::Carve`
 ([game/geom_writer.h]) and `CarveResult::dirtyCells`. The raymarcher draws the
 holes and `sub_material` pages directly per pixel (§Rendering above;
-[destruct.md] §Рендер).
+[history/destruct.md] §Рендер).
 
 ## Connections
 
-Consumed by [physics.md](physics.md) (swept-AABB vs. masks), the GPU cellular
-medium automaton ([fluid.md](fluid.md), [world/medium.h](src/world/medium.h)),
-[nav.md](nav.md) (`ClearanceField` / `surface_face_at`), and the renderer.
-Overlaid by runtime [fields.md](fields.md). Mutated at runtime through
-[destruct.md](destruct.md), doors ([game/door.h]), and the medium automaton's
+Consumed by [physics.md](history/physics.md) (swept-AABB vs. masks), the GPU cellular
+medium automaton ([fluid.md](history/fluid.md), [world/medium.h](src/world/medium.h)),
+[nav.md](history/nav.md) (`ClearanceField` / `surface_face_at`), and the renderer.
+Overlaid by runtime [fields.md](history/fields.md). Mutated at runtime through
+[destruct.md](history/destruct.md), doors ([game/door.h]), and the medium automaton's
 readback seam (all tracked via [game/geom_writer.h]).

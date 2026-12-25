@@ -27,8 +27,8 @@ costs the renderer O(dirtied cells).
 
 Rendering is a **read-only graphical skin over the sim**, nothing more. It owns
 no game state, mutates nothing, and makes no decision the simulation depends on.
-The world, physics ([physics.md](physics.md)), macro-sim
-([macrosim.md](macrosim.md)) and every gameplay rule run to completion **whether
+The world, physics ([physics.md](history/physics.md)), macro-sim
+([macrosim.md](history/macrosim.md)) and every gameplay rule run to completion **whether
 or not anything is drawn** — the game is fully "playable" headless; render is
 just the window we happen to look through. Consequences to preserve:
 
@@ -37,7 +37,7 @@ just the window we happen to look through. Consequences to preserve:
   into the CPU grid; the raster/raymarch draw passes never write game state.)
   Fog, culling, toroidal placement, and colours are all render-local — deleting
   them changes pixels, never outcomes.
-- The camera is derived from an ordinary ECS entity ([ecs.md](ecs.md)), not a
+- The camera is derived from an ordinary ECS entity ([ecs.md](history/ecs.md)), not a
   render object; the renderer just consumes its matrices.
 - Anything gameplay must agree on (line-of-fire, reachability, what an NPC can
   "see") lives in the sim, not in what the GPU happened to rasterize. Never read
@@ -68,7 +68,7 @@ risk: the shader is downstream of truth, never the source of it.
   [shaders/bitmask_stand.comp](shaders/bitmask_stand.comp), and shared `.glsl`
   headers (`volumetric_fog.glsl`, `shadow_march.glsl`, `surface_lib.glsl`,
   `material_surface.glsl`, `flicker.glsl`) → SPIR-V via `glslc` at build time
-- **Architecture:** [SKELETON.md](SKELETON.md), [CANON.md](CANON.md) S28 / S33
+- **Architecture:** [SKELETON.md](history/SKELETON.md), [CANON.md](CANON.md) S28 / S33
 
 ## Modules
 
@@ -131,7 +131,7 @@ the old `invalidate()`-and-rescan cycle (28–205 ms per geometry change) is gon
 
 ## Toroidal (minimal-image) placement
 
-The world wraps ([physics.md](physics.md) wraps entity positions), so rendering
+The world wraps ([physics.md](history/physics.md) wraps entity positions), so rendering
 must wrap too or the far side of the torus shows through as background
 clear-colour right where the player is about to walk. The **marcher gets this by
 construction**: rays walk camera-relative distance and wrap only the cell INDEX
@@ -282,9 +282,9 @@ window + input + timing only — **never** the graphics API.
 ## Connections
 
 Consumes `CameraMatrices` from [camera.md](camera.md) and reads the grid
-([voxels.md](voxels.md)) + sub-material/stain fields ([fields.md](fields.md)).
+([voxels.md](voxels.md)) + sub-material/stain fields ([fields.md](history/fields.md)).
 Driven by the app loop (`python3 tools/code_map.py app`). Draws the ECS props of
-[props.md](props.md), the living/ragdoll bodies of [ecs.md](ecs.md), and the
+[props.md](history/props.md), the living/ragdoll bodies of [ecs.md](history/ecs.md), and the
 baked dressing of [antourage.md](antourage.md) — draw passes hand over pure
 data and mutate no sim state. (`GpuMediumPass` executes S16 medium simulation on
 the GPU and feeds settled/moving pages back to `World` via fenced readback.)

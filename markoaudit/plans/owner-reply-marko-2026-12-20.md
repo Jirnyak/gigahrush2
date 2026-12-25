@@ -1,4 +1,4 @@
-# Ответ владельца (Jirnyak) на `marko-reply-2026-12-20.md` (`a8d948be2`)
+# Ответ владельца (Jirnyak) на `history/markoaudit/plans/marko-reply-2026-12-20.md` (`a8d948be2`)
 
 Смотри, давай сразу без манипуляций.
 

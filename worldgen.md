@@ -18,7 +18,7 @@ legacy meshers, and the two launch modes this file used to document —
 world-mode argument at all.
 
 The document is kept as a tombstone rather than deleted because
-[ARCHITECTURE.md](ARCHITECTURE.md) and older commit messages link to it, and a
+[ARCHITECTURE.md](history/ARCHITECTURE.md) and older commit messages link to it, and a
 dangling link reads as "the doc was lost" rather than "the system was cut".
 
 ## What replaced it

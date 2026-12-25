@@ -10,7 +10,7 @@
 > вместо `nav::AsyncBake` работает `RebakeScheduler` (`src/game/rebake.h`) —
 > O(1) `ClearanceField::patch` + `LightVisPatch` + фоновый ребейк `ZoneNav` со
 > свапом без заморозки. Числа §физика (77%) устарели — рычаги 1–3 взяты (см.
-> [physics.md](physics.md)).
+> [physics.md](history/physics.md)).
 
 The single most important framing for every design decision in gigahrush2. It is
 a **native C++/Vulkan desktop game** — not a web/wasm build, not a mobile port.
@@ -36,7 +36,7 @@ the split is deliberate:
 
 - **CPU → agents.** The player and the ~16k embodied NPCs/mobs on the live floor.
   Per tick: movement, swept-AABB collision against the sub-voxel masks
-  ([physics.md](physics.md)), AI/steering, and the nav lookups baked at load.
+  ([physics.md](history/physics.md)), AI/steering, and the nav lookups baked at load.
   This is **O(n) in live agents** and it is what the **8 ms (125 Hz)** budget is
   spent on — exactly 8 ms, because `kSimHz = 125` makes the step an integer
   number of milliseconds ([src/core/tick.h](src/core/tick.h)). Measured (M2 Pro,
@@ -61,7 +61,7 @@ the split is deliberate:
 - **GPU → cellular medium.** Fluids, gases, and loose `rubble_*` debris run
   on the GPU in `GpuMediumPass` (`shaders/medium_sim.comp`) over `VoxelMirror`'s
   `pagePool`, updating CPU `"sub_material"` and macro aggregates `"medium_level"`
-  / `"medium_mobile"` via a fenced two-way readback seam ([fluid.md](fluid.md)).
+  / `"medium_mobile"` via a fenced two-way readback seam ([fluid.md](history/fluid.md)).
 
 **Everything is cells.** Fluids, gases, heat, destructibility — all of it is the
 same dense macro grid ([voxels.md](voxels.md)) advanced by GPU stencils, not
@@ -87,11 +87,11 @@ dense layout genuinely blows the RAM budget.
 - A `128³` scalar field is ~2 M cells. One `float` field = **8 MB**; one byte
   field = **2 MB**. You can afford *hundreds* of dense fields in 8 GB. So a new
   world quantity (temperature, fog, light, blood saturation) is just another
-  dense `128³` field ([fields.md](fields.md)) — never a sparse side-table.
+  dense `128³` field ([fields.md](history/fields.md)) — never a sparse side-table.
 - **Blood/urine/stains & sub-voxel materials:** dense-at-sub-res (`1024³` ≈ 1 GB
   per byte-field) remains forbidden. Instead, per-sub-voxel materials
   (`"sub_material"`, `uint16_t`) and stains (`"stain"`, `StainRGB`,
-  [src/world/stain.h](src/world/stain.h)) use `SubField<T>` ([fields.md](fields.md))
+  [src/world/stain.h](src/world/stain.h)) use `SubField<T>` ([fields.md](history/fields.md))
   — dense 8 MB page table at macro resolution, sparse 8³ pages only where
   mixed/painted, mirrored to GPU (`VoxelMirror` sizes `pagePool` on demand via
   `fit_pool_` as a power of two above demand, instead of allocating 2 GiB up
@@ -115,7 +115,7 @@ memory / tables that the tick reads in O(1):
 
 - **Navigation / BFS.** Never run BFS, A*, or O(W²) pathfinding *during* the
   agent tick. Bake `ZoneNav` (`ZonePartition`, `ZoneGraph`, two-level sectorized
-  `ZoneDist`, and per-zone `ZoneFlow` planes, [nav.md](nav.md)) at floor entry
+  `ZoneDist`, and per-zone `ZoneFlow` planes, [nav.md](history/nav.md)) at floor entry
   or asynchronously in `RebakeScheduler` ([src/game/rebake.h](src/game/rebake.h)),
   so `guide_step` reads two tables per tick.
 - **Lighting.** Bake light emitter fields (`EmitterField`) and lamp visibility
@@ -185,7 +185,7 @@ wall is the **dense sub-voxel field** (§The compute split), not N.
 ## Why this matters at scale
 
 The target is a large world (128³ macro cells × 8³ sub-voxels ≈ a billion
-sub-cells) with a large NPC population ([macrosim.md](macrosim.md)). Only a dense
+sub-cells) with a large NPC population ([macrosim.md](history/macrosim.md)). Only a dense
 data model baked at load and ticked in O(n) holds 60 FPS render + a fast sim tick
 on a CPU-bound machine. Every "store it sparse to save memory" or "recompute it
 each frame to save load time" shortcut trades the cheap resource (disk/RAM/load)
@@ -380,7 +380,7 @@ build-win\gigahrush2.exe --shot up.png --frames 200 --floor 6 --no-hud --no-soun
 
 ## Connections
 
-Shapes [voxels.md](voxels.md) (dense SoA grid), [fields.md](fields.md) (dense
-typed fields), [macrosim.md](macrosim.md) / [npcs.md](npcs.md) (baked macro
+Shapes [voxels.md](voxels.md) (dense SoA grid), [fields.md](history/fields.md) (dense
+typed fields), [macrosim.md](history/macrosim.md) / [npcs.md](npcs.md) (baked macro
 model, O(n) tick), and the nav/lighting bakes referenced in
 [floors.md](floors.md). Governed by [AGENTS.md](AGENTS.md) §Performance first.

@@ -14,7 +14,7 @@
 > `RoomRecord` и [settle.h](src/game/settle.h) `Settlement` / `RoomTargetAnchor`).
 
 > **Status: built** (game layer, `src/game` / `giga_game`). The engine provides
-> the substrate ([world.md](world.md)); the module system, floor-number
+> the substrate ([world.md](history/world.md)); the module system, floor-number
 > indirection, per-floor generator, rule-sets, elevator, and one-live-floor
 > streaming described here are implemented on top of it — **not** in `giga_core`.
 >
@@ -36,8 +36,8 @@ world plus everything specific to that floor — geometry, quests, NPCs, mechani
 and its own **rule-set** (spawn-weight multipliers, population-matrix tweaks,
 gravity overrides). The engine's `128³` grid is only its spatial substrate.
 
-- **Substrate:** [world.md](world.md) (`LevelStack`, `World`)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L4
+- **Substrate:** [world.md](history/world.md) (`LevelStack`, `World`)
+- **Architecture:** [ARCHITECTURE.md](history/ARCHITECTURE.md) §L4
 
 ## Core distinction — storage slot ≠ floor number
 
@@ -69,10 +69,10 @@ elevator target (floor number)  ──►  FloorRegistry  ──►  ModuleId  �
   `data/floors.csv`). An elevator ride takes a DIRECTION (`FloorStreamer::travel`),
   not an offset: `next_labelled_floor` reaches the **nearest labelled floor** on
   that side, because the stack is deliberately sparse (today: `4` padic, `5`
-  blame, `6` khrushi). See [elevators.md](elevators.md) for the `2×2` lift
+  blame, `6` khrushi). See [elevators.md](history/elevators.md) for the `2×2` lift
   cabins (`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centres `{16, 80}²`) on
   the 4×4 structural lattice.
-- W does not wrap ([world.md](world.md)); floors have a genuine top and bottom.
+- W does not wrap ([world.md](history/world.md)); floors have a genuine top and bottom.
 
 ## Global vs. local — the rule-set boundary
 
@@ -80,16 +80,16 @@ elevator target (floor number)  ──►  FloorRegistry  ──►  ModuleId  �
 
 - Monster tables ([monsters.md](monsters.md))
 - Loot tables ([items.md](items.md))
-- Prop tables ([props.md](props.md))
-- Macro NPC population model ([macrosim.md](macrosim.md), [npcs.md](npcs.md))
+- Prop tables ([props.md](history/props.md))
+- Macro NPC population model ([macrosim.md](history/macrosim.md), [npcs.md](npcs.md))
 
 **Local (per-module rule-set), layered on top — never redefines the tables:**
 
 - Spawn-weight **multipliers** over the global monster/loot tables
 - Population-**matrix** weight tweaks
 - Floor-specific geometry, quests, NPCs, mechanics
-- Optional gravity `region` override ([gravity.md](gravity.md)), fluid seeding,
-  custom fields ([fields.md](fields.md))
+- Optional gravity `region` override ([gravity.md](history/gravity.md)), fluid seeding,
+  custom fields ([fields.md](history/fields.md))
 
 A module contributes *modifiers*; it does not fork the global data. This keeps
 balance centralized while letting each floor feel distinct.
@@ -108,7 +108,7 @@ CANON S23.
 
 - **`kRoomAffordance`** — intent → the RoomBit mask that satisfies it
   (eat/drink → Kitchen, toilet → Bathroom, sleep → Living). This is the table
-  that ended "IntentFlee is the only owning intent" ([ai.md], [problems.md] §27).
+  that ended "IntentFlee is the only owning intent" ([history/ai.md], [problems.md] §27).
 - **`kRoomRecovery`** — RoomBit → what one second inside does to a `Needs` row,
   ported from the reference's `needs.ts:253-280`. The kitchen CHARGES for itself:
   it queues the digestion that later wins `IntentToilet`, so kitchen → bathroom
@@ -117,7 +117,7 @@ CANON S23.
   вместе с `room_zone.h` (rooms-object F); «вид комнаты» отменён CANON S12.2.
   С 2026-11-08 мебель ставят СТРОКИ МОДУЛЯ (`kKhrushiFurniture`/`kPadicFurniture`)
   через хук `floor_place_content`, а годность ищется ПО ГЛАГОЛУ —
-  `prop_fits_room` ([props.md], CANON S23).
+  `prop_fits_room` ([history/props.md], CANON S23).
 - **One dense 128³ flow field per affordance bit**, baked by the same
   multi-source BFS as `nav::bake_fine` and seeded from every walkable cell of
   that room kind at once. ~2 MiB per bit, 6.0 MiB and 44 ms on a Residential
@@ -288,7 +288,7 @@ in the `NpcPool` ([npcs.md](npcs.md)).
   layer entities are destroyed, the layer is freed, and the slot returns to the
   free-list.
 - **Travel** (`travel(...)` / `teleport(...)`): load the destination on demand →
-  `ride_elevator` ([elevators.md](elevators.md), moves the **same entity** across
+  `ride_elevator` ([elevators.md](history/elevators.md), moves the **same entity** across
   layers without destroying/re-embodying it) → adopt it into the destination
   module's `bodies` → `keep_only` prunes back to the kept window. (In-cabin lift
   machine rides use `prebuild_begin` on a background worker + `prebuild_finish`
@@ -310,7 +310,7 @@ the real-time engine runs: ~16k embodied **agents on the CPU**, every cellular
 
 > **Migration-ready roster (built 2026-07-28, #10b).** The streamer re-embodies by
 > a maintained **per-floor bucket index** over the pool's floor label
-> (`pool.floor_bucket`, [npcs.md](npcs.md) / [macrosim.md](macrosim.md)), not a
+> (`pool.floor_bucket`, [npcs.md](npcs.md) / [macrosim.md](history/macrosim.md)), not a
 > fixed id range. So when the macro tick relabels an NPC onto (or off) a floor, the
 > destination materializes them on next load and the origin no longer does — the
 > membership is live, `set_floor`/`kill` keep it in O(1). Seeding stays once-only,
@@ -397,8 +397,8 @@ revived:
 
 ## Connections
 
-Built on [world.md](world.md); consumes global [monsters.md](monsters.md) /
-[items.md](items.md) / [macrosim.md](macrosim.md); reached via
-[elevators.md](elevators.md); bakes [antourage.md](antourage.md) and
-`ZoneNav` + `LightVisBake` (`RebakeScheduler`) on load; places [props.md](props.md);
-may install [gravity.md](gravity.md) / [fields.md](fields.md) overrides.
+Built on [world.md](history/world.md); consumes global [monsters.md](monsters.md) /
+[items.md](items.md) / [macrosim.md](history/macrosim.md); reached via
+[elevators.md](history/elevators.md); bakes [antourage.md](antourage.md) and
+`ZoneNav` + `LightVisBake` (`RebakeScheduler`) on load; places [props.md](history/props.md);
+may install [gravity.md](history/gravity.md) / [fields.md](history/fields.md) overrides.

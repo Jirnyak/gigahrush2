@@ -26,13 +26,13 @@ Item definitions and loot tables are **global**, shared by every floor. Floors
 adjust drop likelihood through their rule-set ([floors.md](floors.md)); they do
 not fork the item catalog.
 
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L4
+- **Architecture:** [ARCHITECTURE.md](history/ARCHITECTURE.md) §L4
 
 ## Global item catalog (built)
 
 The catalog is one flat table of POD `ItemDef` rows — the same data-oriented
 stance as `FloorSpec` ([floors.md](floors.md)) and the faction matrix
-([macrosim.md](macrosim.md)): an item's identity, worth and effect are **data,
+([macrosim.md](history/macrosim.md)): an item's identity, worth and effect are **data,
 never a code branch**. **Array index IS the id**, exactly as an `NpcId` is its
 pool slot; an inventory slot ([inventory.h](src/game/inventory.h)) stores that
 `uint16` id and id `0` is the empty/none sentinel. Ported from the reference
@@ -221,7 +221,7 @@ grows toward the reference's ~444 items.
 
 ## Connections
 
-Consumed by [ai.md](ai.md) and by the crowd's **need deed** (`serve_start` /
+Consumed by [ai.md](history/ai.md) and by the crowd's **need deed** (`serve_start` /
 `serve_step` in [serve.h](src/game/serve.h) -> `apply_consumable` in
 [needs.cpp](src/game/needs.cpp), selecting consumables by HP cost first and
 then argmax over `kItemVerbs`, checking `apply_consumable` produces positive
@@ -229,4 +229,4 @@ food/water/sleep gain; both `kulich` (`FeedPsi`) and `siren_energy` (`DrinkStim`
 are now handled in `apply_consumable`, while the remaining unhandled `UseEffect`
 cases remain inert); dropped by [monsters.md](monsters.md); weighted by
 [floors.md](floors.md); carried via [inventory.h](src/game/inventory.h) on
-[ecs.md](ecs.md) entities.
+[ecs.md](history/ecs.md) entities.

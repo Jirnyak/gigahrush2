@@ -13,7 +13,7 @@
 > BUILT and room-aware.** It lives in `giga_game` (`src/game/`), never `src/app/` -
 > [AGENTS.md](AGENTS.md) requires gameplay macro-systems to link `giga_core` without
 > SDL/Vulkan/ImGui so they stay headless-testable via `game_test`. Built on the ECS
-> ([ecs.md](ecs.md)) and fields ([fields.md](fields.md)), on top of the item catalog
+> ([ecs.md](history/ecs.md)) and fields ([fields.md](history/fields.md)), on top of the item catalog
 > ([items.md](items.md)).
 >
 > - **Code:** [src/game/mob_table.h](src/game/mob_table.h) /
@@ -25,7 +25,7 @@ Monster definitions are a **single global table** shared by every floor. A floor
 never redefines a monster — it only adjusts *how likely* each one is to appear
 via its rule-set ([floors.md](floors.md)).
 
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L4
+- **Architecture:** [ARCHITECTURE.md](history/ARCHITECTURE.md) §L4
 
 ## The table (built)
 
@@ -141,8 +141,8 @@ architecture, not bodies in it.
 - **Pack resolution.** `mob_spawn.cpp` branches on `MobPackMode`; only the
   samosbor fog spawner (`samosbor_fog_tick`) deliberately ignores it.
 - **Instantiation.** `mob_spawn.cpp` creates the entity with `BodyKind`/`OwnSheet`/`Acting`
-  (`MobCombat` was removed in S22) plus the universal components ([ecs.md](ecs.md));
-  movement goes through `guide_step` and [physics.md](physics.md) — no special-case
+  (`MobCombat` was removed in S22) plus the universal components ([ecs.md](history/ecs.md));
+  movement goes through `guide_step` and [physics.md](history/physics.md) — no special-case
   mover.
 - **Corpse & Loot.** 65 of the 68 kinds still have *no* general loot table in the
   reference (a content limitation, not a code gap). On death, `finalize_deaths`
@@ -170,5 +170,5 @@ the drops deterministically; #13d spawns them as ground entities.
 ## Connections
 
 Drops loot from [items.md](items.md) via [loot_table.h](src/game/loot_table.h).
-Population governed by [macrosim.md](macrosim.md) / [npcs.md](npcs.md). Weight
-modifiers come from [floors.md](floors.md). Runs on [ecs.md](ecs.md) systems.
+Population governed by [macrosim.md](history/macrosim.md) / [npcs.md](npcs.md). Weight
+modifiers come from [floors.md](floors.md). Runs on [ecs.md](history/ecs.md) systems.
