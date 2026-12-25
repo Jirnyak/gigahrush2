@@ -6,8 +6,7 @@
 `give` — сдача за столом сделки). `object` — `items:<id>` (адрес строки словаря, разбор —
 cond_rows.object_ref), `amount` — сколько; у строки `need` оба пусты: их заполняет
 острая нужда заказчика (src/game/desire.cpp). `customer` — пусто (просит любой
-собеседник) или `personas:<id>` (просит только эта анкета). `xp` — цена опыта деяния,
-которое сдача публикует. `bonus` — надбавка к долгу заказчика сверх стоимости
+собеседник) или `personas:<id>` (просит только эта анкета). `bonus` — надбавка к стоимости
 принесённого (value × сколько): долг исполнитель выбирает товаром заказчика в торге.
 
 Читатель называет строку не по имени, а по источнику: строка с `source=need` одна,
@@ -28,8 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "quests.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "quest_table.h")
 
-EXPECTED_COLS = ["id", "source", "verb", "object", "amount", "customer", "xp", "bonus",
-                 "note"]
+EXPECTED_COLS = ["id", "source", "verb", "object", "amount", "customer", "bonus", "note"]
 SOURCES = {
     "need": "QuestSource::Need",
     "stock": "QuestSource::Stock",
@@ -111,28 +109,22 @@ def main():
             if table != cond_rows.RECORDS:
                 die("%s: customer %r is not personas:<id>" % (qid, cust_text))
         try:
-            xp = int((r["xp"] or "").strip())
-        except ValueError:
-            die("%s: xp %r is not an integer" % (qid, r["xp"]))
-        if not (0 <= xp <= 0xFFFF):
-            die("%s: xp %d out of u16" % (qid, xp))
-        try:
             bonus = int((r["bonus"] or "").strip())
         except ValueError:
             die("%s: bonus %r is not an integer" % (qid, r["bonus"]))
         if not (0 <= bonus <= 0xFFFF):
             die("%s: bonus %d out of u16" % (qid, bonus))
         note = (r["note"] or "").strip()
-        defs.append("    QuestDef{Deed{%s, %du, %d}, %s, %du, %du, %s},  // %s%s"
-                    % (what_object, amount, verb_id[verb], customer, xp, bonus,
+        defs.append("    QuestDef{Deed{%s, %du, %d}, %s, %du, %s},  // %s%s"
+                    % (what_object, amount, verb_id[verb], customer, bonus,
                        SOURCES[src], qid, (": " + note) if note else ""))
         ids.append('    "%s",' % qid)
     for src, sym in SINGLETON_SOURCES.items():
         if src not in by_source:
             die("no row with source %r — %s has nothing to name" % (src, sym))
 
-    # Deed (16) + ObjectRef (8) + 2 x u16 + QuestSource (u8), padded to the u32 alignment.
-    quest_def_size = (16 + 8 + 2 * 2 + 1 + 3) // 4 * 4
+    # Deed (16) + ObjectRef (8) + u16 + QuestSource (u8), padded to the u32 alignment.
+    quest_def_size = (16 + 8 + 2 + 1 + 3) // 4 * 4
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(
@@ -160,7 +152,6 @@ def main():
             "struct QuestDef {\n"
             "    Deed what;\n"
             "    ObjectRef customer;\n"
-            "    std::uint16_t fulfilXp;\n"
             "    std::uint16_t bonusValue;\n"
             "    QuestSource source;\n"
             "};\n"

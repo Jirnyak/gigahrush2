@@ -182,6 +182,8 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
                                                      : static_cast<std::uint16_t>(deed.amount);
     vec3 pos = c.reg.get<const Transform>(e).pos;
     std::uint16_t moved = 0;
+    std::uint32_t given = 0;
+    std::uint8_t flags = 0;
     if (deed.object.kind == ObjectKind::None) {
         const ItemSlot part = stack_part(cell, want);
         if (spawn_pickup(c.reg, c.layer, BodyState{.pos = pos}, part.item, part.count,
@@ -200,7 +202,12 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         const std::int64_t held = stack_value(cell);
         moved = cell_move(cell, *to.bag, want);
         if (moved == 0) return DeedRefusal::NoRoom;
-        (void)c.pool.repay(to.rec, own.rec, static_cast<std::uint32_t>(held - stack_value(cell)));
+        if (to.rec != kInvalidNpc) {
+            given = static_cast<std::uint32_t>(held - stack_value(cell));
+            flags = kFactKnown;
+            const std::uint32_t due = given + (moved == deed.amount ? c.bonus : 0u);
+            c.pool.owe(own.rec, to.rec, due - c.pool.repay(to.rec, own.rec, due), 0);
+        }
         pos = c.reg.get<const Transform>(at).pos;
         if (!to.body) {
             // Две початые сливаются в одну: в ящике прибавилось меньше вещей, чем ушло из клетки
@@ -213,7 +220,7 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         bag_changed(c, at, to);
     }
     bag_changed(c, e, own);
-    deed_publish(c.bus, Deed{item_ref(item), moved, kVerbGive}, e, pos, c.tick);
+    deed_publish(c.bus, Deed{item_ref(item), moved, kVerbGive}, e, pos, c.tick, given, flags);
     return DeedRefusal::None;
 }
 

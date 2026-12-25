@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 205;
+inline constexpr std::size_t kCondCount = 206;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -220,6 +220,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_smart_6: уровень 3 и выше; интеллект не ниже 6
     CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_olga: запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
     CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_olga: собеседник — анкета olga_medic (врач Ольга Дмитриевна)
+    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_owes: собеседник должен говорящему
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -428,6 +429,7 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "lv3_smart_6",
     "is_olga",
     "partner_is_olga",
+    "partner_owes",
 }};
 
 } // namespace giga::game

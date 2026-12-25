@@ -18,8 +18,8 @@ namespace giga::game {
 
 using DialogueId = std::uint16_t;
 inline constexpr DialogueId kNoDialogue = 0xFFFFu;
-inline constexpr std::size_t kDialogueCount = 293;
-inline constexpr std::size_t kDialogueAnswerCount = 359;
+inline constexpr std::size_t kDialogueCount = 295;
+inline constexpr std::size_t kDialogueAnswerCount = 361;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -341,6 +341,8 @@ inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
     DialogueNode{99, 18, DialogueShow::Text},  // lore_desire_barter
     DialogueNode{248, 13, DialogueShow::Text},  // lore_first_gun
     DialogueNode{248, 13, DialogueShow::Text},  // lore_arms_tier
+    DialogueNode{359, 2, DialogueShow::Fork},  // q_settle
+    DialogueNode{0, 16, DialogueShow::Text},  // q_even
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -637,6 +639,8 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "lore_desire_barter",
     "lore_first_gun",
     "lore_arms_tier",
+    "q_settle",
+    "q_even",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
@@ -933,6 +937,8 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Наличные тут мало кого греют. Принесёшь соседу то, что он просил, сразу отдаст из заначки сверх цены.", "Закроешь заявку по снабжению, и старшина откроет ящик со склада на сумму долга. Просто так казённое не выдают.", "Дар за труд надёжнее монеты. Когда сам закрыл чужую нужду, человек откроет сумку без лишнего торга.", "Бартер идёт по твёрдой оценке: выполнили заявку на реагент или деталь, и разницу сразу забираете со склада приборами.", "Не трать время на пустой трёп. Гляди, что горит у человека, тащи заказ и выгребай у него патроны и медицину по расчёту.", nullptr, nullptr, "Выручишь человека с водой, бинтом или нужной деталью, он запишет долг за собой. Потом заберёшь вещь с его полки без рублей."},  // lore_desire_barter
     {"У нас в жилом блоке редко у кого пистолет водится. Ребята спускаются в депо или копят патронные корешки на обмен.", "Без патронного талона оружейку не откроют, но в старом метро и депо посты брошены. Ищи там пистолет или помповик, а выстрел береги.", "Железо без пороха молчит тихо, а выстрел сзывает всех голодных с лестницы. Найдёшь пистолет, носи в кобуре до последнего.", "Достанете книжку по сборке патронов, и на токарном станке сами накатаете боезапас. Для начала хватает пистолета и крепкого лома.", "Глупо лезть за автоматом в первую смену. Возьми девятку с корешком, крутани гильзы на токарке или выменяй дробовик на Базаре.", nullptr, nullptr, "Начинай с лома или топора, чтобы не греметь на весь пролёт. Макаров и патроны чаще всего лежат в депо, метро и оружейных шкафах."},  // lore_first_gun
     {"Простые жильцы такое в руках не держат, отдача плечо выбьет. Разве что охрана да старые ходоки внизу.", "В бетоне бери дробовик или Калаш. Плазма жрёт редкие энергоячейки со щитовых Подстанции и сейфа под турбинами.", "Тяжёлый огонь жжёт плоть и стекло вокруг. Неси такое вниз лишь тогда, когда простой свинец уже бессилен.", "На верхних пролётах берите нарезной автомат, а плазму берегите строго под энергоячейки нижнего яруса.", "Накопишь схем, бери Калаш на Базаре и трави сталь на Подстанции. Там в ящиках лежат ячейки и гаусс.", nullptr, nullptr, "На Базаре хватает девятки и дроби. Калаш нужен под броню, а ячейки плазмы ждут на Подстанции и в Реакторе."},  // lore_arms_tier
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // q_settle
+    {"Забираю {item} ×{n}. Ты мне и так был должен, вот оттуда и вычту.", "Принято: {item} ×{n}. Списываю с твоего долга, доплаты не жди.", "Дошло: {item} ×{n}. Твой долг стал легче, и стены это слышали.", "Получил {item} ×{n}. Записываю в счёт вашего долга, отдельной платы не будет.", "{item} ×{n}, годится. Это ты мне и так был должен, сверху не проси.", nullptr, nullptr, "Принял {item} ×{n}. Это пошло в счёт твоего долга, сверху с меня ничего."},  // q_even
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
@@ -960,7 +966,7 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedNoAmmo), 0, 10},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedBroken), 0, 11},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Waiting), 0, 12},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Done), 0, 13},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Done), 0, 293},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Owed), 0, 14},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Resting), 0, 15},  // quest
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::NotGiven), 0, 16},  // quest
@@ -1295,6 +1301,8 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_cryo_vault
     DialogueAnswer{{142, kNoCond}, Deed{}, kDialogueAnyResult, 0, 286},  // supply_fork
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 287},  // supply_fork
+    DialogueAnswer{{205, kNoCond}, Deed{}, kDialogueAnyResult, 0, 13},  // q_settle
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 294},  // q_settle
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -1655,6 +1663,8 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "Что лежит за сейфами и в Дарах Шва?",
     "На бегу по мостикам проскочу к выходу?",
     "Назад",
+    "",
+    "",
     "",
     "",
 }};

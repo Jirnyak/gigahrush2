@@ -179,6 +179,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
         case CondAtomKind::None:
         case CondAtomKind::BodyRungEnd:
         case CondAtomKind::Relation:
+        case CondAtomKind::Debt:
         case CondAtomKind::Deed:
         case CondAtomKind::ChronicleFloor:
         case CondAtomKind::Count:

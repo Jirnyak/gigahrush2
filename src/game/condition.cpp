@@ -1,5 +1,8 @@
 #include "game/condition.h"
 
+#include <algorithm>
+#include <limits>
+
 #include "game/chronicle.h"
 #include "game/faction_relations.h"
 #include "game/npc_pool.h"
@@ -42,6 +45,16 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
         }
         out = static_cast<std::int32_t>(chronicle_recent(
             *v.chron, static_cast<VerbId>(a.arg), *v.body.tick, subject, a.obj));
+        return true;
+    }
+    if (a.kind == CondAtomKind::Debt) {
+        const CondWho other = a.role == CondRole::Self ? c.partner : c.self;
+        NpcId creditor = kInvalidNpc;
+        NpcId debtor = kInvalidNpc;
+        if (!cond_subject(v.body, who, creditor) || !cond_subject(v.body, other, debtor))
+            return false;
+        constexpr std::uint32_t kMax = std::numeric_limits<std::int32_t>::max();
+        out = static_cast<std::int32_t>(std::min(v.body.pool->owed(creditor, debtor), kMax));
         return true;
     }
     NpcId them = kInvalidNpc;

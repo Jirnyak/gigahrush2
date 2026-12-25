@@ -79,6 +79,7 @@ DesireCtx desire_ctx(const ConvContext& ctx) {
     d.floors = ctx.floors;
     d.executor = ctx.player;
     d.customer = ctx.npc;
+    d.customerBody = ctx.npcBody;
     d.tick = ctx.tick;
     return d;
 }
@@ -281,14 +282,14 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
         picked->what.verb < kVerbCount ? kVerbDoor[picked->what.verb] : VerbDoor::None;
     switch (door) {
         case VerbDoor::Deal:
-            if (picked->what.verb == kVerbGive) {
+            if (picked->what.verb == kVerbTrade) {
+                step.shell = ConvShell::Barter;
+            } else {
                 const DesireTalk t = desire_talk(desire_ctx(ctx));
                 st.item = t.target;
                 st.n = t.amount;
                 st.debt = t.debt;
                 step.said = static_cast<std::uint8_t>(give_said(t));
-            } else if (picked->what.verb == kVerbTrade) {
-                step.shell = ConvShell::Barter;
             }
             break;
         case VerbDoor::Session:

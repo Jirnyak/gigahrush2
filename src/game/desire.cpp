@@ -4,7 +4,7 @@
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/damage.h"
-#include "game/deed.h"
+#include "game/deal.h"
 #include "game/equip.h"
 #include "game/floor_column.h"
 #include "game/item_table.h"
@@ -233,14 +233,12 @@ DesireTalk desire_talk(const DesireCtx& c) {
         out.need = urgent;
         out.target = target;
         out.amount = amount;
-        out.xp = quest.fulfilXp;
         return out;
     }
 
     if (d->quest >= kQuestCount) return out;
     out.target = item_of(d->what.object);
     out.amount = static_cast<std::uint16_t>(d->what.amount);
-    out.xp = kQuestTable[d->quest].fulfilXp;
     if (d->what.amount == 0) {
         out.outcome = out.debt > 0 ? DesireOutcome::Owed : DesireOutcome::Resting;
         return out;
@@ -251,24 +249,30 @@ DesireTalk desire_talk(const DesireCtx& c) {
         out.outcome = DesireOutcome::Waiting;
         return out;
     }
-    Inventory from = pool.inventory(mine);
-    Inventory to = pool.inventory(c.customer);
+    const Inventory& bag = pool.inventory(mine);
     const std::uint64_t skip =
-        hand_over_skip(from, c.reg->try_get<const Equipped>(c.executor), out.target);
-    const std::int64_t held = inventory_value(from);
-    if (inventory_move(from, to, out.target, d->what.amount, skip) != d->what.amount) {
+        hand_over_skip(bag, c.reg->try_get<const Equipped>(c.executor), out.target);
+    const DealCtx table{.reg = *c.reg,
+                        .pool = pool,
+                        .bus = *c.bus,
+                        .tick = c.tick,
+                        .bonus = kQuestTable[d->quest].bonusValue};
+    Deed part{ObjectRef{ObjectKind::Interactor, {}, 0,
+                        static_cast<std::uint32_t>(entt::to_integral(c.customerBody))},
+              d->what.amount, d->what.verb};
+    for (int i = 0; i < kInvSlots && part.amount > 0; ++i) {
+        const ItemSlot& cell = bag.slots[i];
+        if (((skip >> i) & 1u) != 0 || cell.item != out.target) continue;
+        const std::uint32_t had = cell.count;
+        part.slot = static_cast<std::uint8_t>(i + 1);
+        if (deal(table, c.executor, part) != DeedRefusal::None) break;
+        part.amount -= had - cell.count;
+    }
+    d->what.amount = part.amount;
+    if (part.amount > 0) {
         out.outcome = DesireOutcome::NotGiven;
         return out;
     }
-    pool.inventory(mine) = from;
-    pool.inventory(c.customer) = to;
-    const Transform* tf = c.reg->try_get<const Transform>(c.executor);
-    deed_publish(*c.bus, d->what, c.executor, tf != nullptr ? tf->pos : vec3{}, c.tick, out.xp,
-                 kFactKnown);
-    const std::int64_t given = held - inventory_value(from);
-    const std::int64_t reward = (given > 0 ? given : 0) + kQuestTable[d->quest].bonusValue;
-    pool.owe(mine, c.customer, static_cast<std::uint32_t>(reward), 0);
-    d->what.amount = 0;
     d->since = c.tick;
     out.debt = pool.owed(mine, c.customer);
     out.outcome = DesireOutcome::Done;

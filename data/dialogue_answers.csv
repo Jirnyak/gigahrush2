@@ -41,10 +41,12 @@ quest,,,asked_hungry,,,,q_ask_food,
 quest,,,asked_no_ammo,,,,q_ask_ammo,
 quest,,,asked_broken,,,,q_ask_gear,
 quest,,,waiting,,,,q_wait,
-quest,,,done,,,,q_done,
+quest,,,done,,,,q_settle,
 quest,,,owed,,,,q_owed,
 quest,,,resting,,,,q_rest,
 quest,,,not_given,,,,q_notgiven,
+q_settle,,partner_owes,,,,,q_done,после зачёта должен заказчик
+q_settle,,,,,,,q_even,всё отданное ушло в счёт долга сдавшего
 q_idle,,partner_broke,,,,,q_broke,
 q_idle,,,,,,,q_nowork,
 play,В кости до двадцати одного,has_dice|partner_has_dice,,play,programs:dice,start,dice,кость есть у любого из двоих

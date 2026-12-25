@@ -316,7 +316,6 @@ set(GIGA_CSV_COLUMNS
     "quests.csv:object:LIVE:quest.what.object"
     "quests.csv:amount:LIVE:quest.what.amount"
     "quests.csv:customer:LIVE:quest.customer"
-    "quests.csv:xp:LIVE:fulfilXp"
     "quests.csv:bonus:LIVE:bonusValue"
     "quests.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "dialogue_nodes.csv:id:LIVE:kDialogueIds"

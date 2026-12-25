@@ -25,6 +25,7 @@ enum class CondAtomKind : std::uint8_t {
     // граница ярусов: ниже — вопросы ступени тел, выше — ступени фракций; генератор режет по ней
     BodyRungEnd,
     Relation,
+    Debt,
     Deed,
     // плавающее окно летописи ЭТАЖА (Б27): факт рода arg помнят на этаже контекста
     ChronicleFloor,

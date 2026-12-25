@@ -3,7 +3,7 @@
 Атом пишется `[!]вид:роль:объект:n`. Вид и роль — перечислители `CondAtomKind` и
 `CondRole` из src/game/condition_atom.h в нижнем регистре. У `deed` объект —
 `глагол[/таблица:имя строки]` (адрес разбирает object_ref), роль `world` — любой субъект. Виды до `BodyRungEnd` —
-вопросы ступени тел (их судит и читатель L7), после — ступени фракций. Читатель
+вопросы ступени тел (их судит и читатель L7), после — ступени фракций. `debt` — долг, который названная роль помнит за другой. Читатель
 (перк, замок, разговор, контекст эффекта) объявляет, что он даёт
 условию: роли, предмет `@item`, ярус, суд каждый тик — и `check`
 отказывает строке, которую он не сможет судить или не по карману тику. Второй копии
@@ -254,6 +254,8 @@ def load():
                                     "name the other role" % cid)
             c.atoms.append(a)
         c.roles = {a.role for a in c.atoms}
+        if any(a.kind == kinds["debt"][0] for a in c.atoms):
+            c.roles |= {roles["self"], roles["partner"]}
         c.item = any(a.obj == "@item" for a in c.atoms)
         c.body = all(a.body for a in c.atoms)
         c.rays = any(a.kind == kinds["light"][0] for a in c.atoms)
@@ -280,6 +282,7 @@ NAMED = {
     "persona": lambda it, pk, vb, fa, rt, ph, mt, pe: (
         pe, 1, 1, "an id in data/personas.csv"),
     "relation": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, -128, 127, ""),
+    "debt": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, 1, 2**31 - 1, ""),
     "deed": lambda it, pk, vb, fa, rt, ph, mt, pe: (
         vb, 1, 4096, "an id in data/verbs.csv"),
     "chroniclefloor": lambda it, pk, vb, fa, rt, ph, mt, pe: (

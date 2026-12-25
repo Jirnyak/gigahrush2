@@ -62,7 +62,6 @@ struct DesireTalk {
     Urgent need = Urgent::None;
     ItemId target = kInvalidItem;
     std::uint16_t amount = 0;
-    std::uint16_t xp = 0;
     std::uint32_t debt = 0;
 };
 
@@ -74,6 +73,7 @@ struct DesireCtx {
     const FloorColumn* floors = nullptr;
     Entity executor = entt::null;
     NpcId customer = kInvalidNpc;
+    Entity customerBody = entt::null;
     std::uint64_t tick = 0;
 };
 
