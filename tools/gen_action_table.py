@@ -92,7 +92,6 @@ BREAK_BITS = [
     ("target", "цель ушла из полосы досягаемости — замах срывается ДО контактного кадра"),
     ("leave", "тело ушло от дела — жителя забрала заявка сильнее дела (бегство, наряд), человека повела его команда движения, любое тело занялось руками (выстрел, перезарядка, бросок, замах); деяние нужды срывается"),
     ("hurt", "тело получило урон извне — удар, пуля, падение, газ (не истощение); деяние нужды срывается. Ставит ОДНА дверь урона без часов: открытость ПОТОКА от тика не зависит, поэтому причина законна только у строк с глаголом нужды (поток) — генератор это сторожит"),
-    ("lock", "тело под замком действий (`ActLock`, ситуационный эффект: взгляд на «замирающего», капкан) — начатое срывается, новое не начинается (владелец 2026-12-01: «под взглядом — ни хода, ни действия»)"),
 ]
 
 
@@ -201,9 +200,6 @@ def main():
                 if mask & bit_of[tok]:
                     die("%r: break reason %r listed twice" % (aid, tok))
                 mask |= bit_of[tok]
-        if not (mask & bit_of["lock"]):
-            die("%r: break_mask без причины lock — замок действий обязан рвать "
-                "каждое окно" % aid)
         masks.append(mask)
 
         vtok = (row["verb"] or "").strip()
@@ -276,10 +272,11 @@ def main():
         if vtok and ptok:
             die("%r: поза %r у строки с глаголом %r — её поза берётся у глагола"
                 % (aid, ptok, vtok))
-        if not vtok and ptok not in poses:
+        pname = vtok or ptok
+        if pname not in poses:
             die("%r: pose %r — имя строки data/poses.csv (есть: %s)"
-                % (aid, ptok, "|".join(sorted(poses))))
-        pose_of.append(poses[vtok] if vtok else poses[ptok])
+                % (aid, pname, "|".join(sorted(poses))))
+        pose_of.append(poses[pname])
 
         dtok = (row["delivery"] or "").strip()
         if dtok not in deliveries:

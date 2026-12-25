@@ -2,7 +2,7 @@
 """Generate src/game/pose_table.h from data/poses.csv.
 
 ПОЗА (CANON S28.7, core-closure.md Б25 Я4б): строка сама называет свои сегменты и их
-углы. `id` называют глагол (поза глагола — строка с его именем), `actions.csv:pose` и
+углы. `id` называют `actions.csv:pose` (у действия с глаголом — сам глагол) и
 `items.csv:carry`. Порядок строк — номер позы.
 
 `segs` — сегменты через `|`, каждый `водитель[:n]=pitch[/yaw[/swing[/look]]]` (задать
@@ -26,7 +26,7 @@
 Отказы: дубль или не-идентификатор `id`; сегмент не по грамматике; водитель не из
 словаря; номер у водителя без гнёзд или за числом гнёзд формы; угол вне ±π; `look` вне
 ±2; цель наведения — сам сегмент или водитель с гнёздами без номера; `motion` не из
-словаря; глагол без своей строки.
+словаря.
 
     python tools/gen_pose_table.py
 """
@@ -41,7 +41,6 @@ from gen_prop_form_table import ROLES  # noqa: E402  закрытый слова
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "poses.csv")
-VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 FORMS_CSV = os.path.join(REPO, "data", "prop_forms.csv")
 OUT_H = os.path.join(REPO, "src", "game", "pose_table.h")
 
@@ -168,12 +167,6 @@ def sock_lit(num):
 
 def main():
     rows = load_rows()
-    poses = {r["id"] for r in rows}
-    with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
-        verbs = [r["id"].strip() for r in csv.DictReader(fh)]
-    for v in verbs:
-        if v not in poses:
-            die("verb %r has no pose row of its own name in poses.csv" % v)
     max_segs = max(1, max(len(r["segs"]) for r in rows))
 
     L = []
@@ -189,8 +182,8 @@ def main():
     L.append("")
     L.append("namespace giga::game {")
     L.append("")
-    L.append("// Огибающая окна: Hold — вход на позу и возврат; Cycle — поза и мерное качание;")
-    L.append("// Strike — замах назад, удар вперёд, возврат.")
+    L.append("// Огибающая окна: Hold — углы строки всё окно; Cycle — углы строки и мерное качание;")
+    L.append("// Strike — наклон от нуля в сторону угла строки и обратно к нулю, замаха назад нет.")
     L.append("enum class PoseMotion : std::uint8_t { Hold = 0, Cycle, Strike };")
     L.append("")
     L.append("// Номер гнезда у сегмента позы не задан — все сегменты его водителя.")
@@ -236,18 +229,11 @@ def main():
                  % (", ".join(cells), len(r["segs"]), r["cycle_freq"], MOTIONS[r["motion"]], tail))
     L.append("};")
     L.append("")
-    L.append("// Поза глагола — строка с его именем; порядок — data/verbs.csv.")
-    L.append("inline constexpr PoseId kVerbPose[%d] = {" % len(verbs))
-    for v in verbs:
-        L.append("    PoseId::%s," % camel(v))
-    L.append("};")
-    L.append("")
     L.append("} // namespace giga::game")
     text = "\n".join(L) + "\n"
     with open(OUT_H, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    sys.stderr.write("gen_pose_table: %d poses, %d verbs -> %s\n"
-                     % (len(rows), len(verbs), os.path.relpath(OUT_H, REPO)))
+    sys.stderr.write("gen_pose_table: %d poses -> %s\n" % (len(rows), os.path.relpath(OUT_H, REPO)))
 
 
 if __name__ == "__main__":

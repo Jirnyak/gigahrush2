@@ -44,20 +44,19 @@ std::int16_t mitigate(std::int16_t raw, std::int8_t resistPct) {
 
 }
 
-float armour_keep(const Registry& reg, Entity target, DamageChannel ch,
-                  const NpcPool* pool, FormRole extraRole) {
+float armour_keep(const Registry& reg, Entity target, DamageChannel ch, const NpcPool& pool,
+                  FormRole extraRole) {
     if (!reg.valid(target)) return 1.0f;
     const std::size_t i = static_cast<std::size_t>(ch);
     if (i >= kDamageChannels) return 1.0f;
     const Armour* a = reg.try_get<const Armour>(target);
     int resist = a != nullptr ? static_cast<int>(a->resist[i]) : 0;
-    if (pool != nullptr && extraRole != FormRole::Count && i < kItemResistChannels) {
+    if (extraRole != FormRole::Count && i < kItemResistChannels) {
         const EquipSlot extraSlot = role_slot(extraRole);
         const NpcRef* n = reg.try_get<const NpcRef>(target);
         const Equipped* eq = reg.try_get<const Equipped>(target);
-        if (n != nullptr && eq != nullptr && npc_ref_current(*pool, *n) &&
-            pool->alive(n->id)) {
-            const Inventory& inv = pool->inventory(n->id);
+        if (n != nullptr && eq != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {
+            const Inventory& inv = pool.inventory(n->id);
             const int idx = equipped_intact_index(inv, *eq, extraSlot);
             if (idx >= 0) {
                 const ItemSlot& s = inv.slots[idx];

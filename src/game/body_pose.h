@@ -85,7 +85,6 @@ struct ActingPoseState {
 };
 
 const PoseDef& action_pose_def(ActionId id);
-const PoseDef& verb_pose_def(VerbId v);
 const PoseDef& carry_pose_def(PoseId p);
 
 struct FormWish {
@@ -155,7 +154,7 @@ bool body_organ(const Registry& reg, Entity e, FormOrgan organ, std::uint8_t nth
 Frame body_sight(const Registry& reg, Entity e);
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
-                          float reachM, std::uint8_t freeHands = 0x3, float forceN = 0.0f);
+                          float reachM, std::uint8_t freeHands, float forceN);
 
 std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
                            float throwSpeed, int hand = -1);

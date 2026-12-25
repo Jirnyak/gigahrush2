@@ -52,7 +52,7 @@ bool abort_if_seat_dead(Registry& reg, const NpcPool& pool, Entity session) {
 
 void session_publish_play(const Registry& reg, const Session& s, const SessionBoard& b,
                           EventBus* bus, std::uint64_t tick) {
-    if (bus == nullptr || b.winner >= s.seats || !reg.valid(s.body[b.winner])) return;
+    if (b.winner >= s.seats || !reg.valid(s.body[b.winner])) return;
     const Transform* tr = reg.try_get<const Transform>(s.body[b.winner]);
     const std::uint32_t won = b.paid > 0 ? static_cast<std::uint32_t>(b.paid) : 0u;
     deed_publish(*bus, Deed{row_ref(RowTable::Programs, s.program), won, kVerbPlay},
@@ -61,11 +61,10 @@ void session_publish_play(const Registry& reg, const Session& s, const SessionBo
 
 }
 
-static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program,
-                          const SessionSeat* seats, std::uint8_t n, std::uint32_t seed) {
+SessionStart session_start(Registry& reg, NpcPool& pool, ProgramId program,
+                           const Entity* bodies, std::uint8_t n, std::uint32_t seed) {
     SessionStart out;
-    if (program >= kProgramCount || seats == nullptr || n != kProgramSeatCount[program] ||
-        n == 0 || n > kProgramSeats)
+    if (program >= kProgramCount || n != kProgramSeatCount[program] || n == 0 || n > kProgramSeats)
         return out;
     Session s;
     s.program = program;
@@ -73,11 +72,11 @@ static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program
     s.rng = hash_u32(seed);
     SessionBoard board;
     for (std::uint8_t i = 0; i < kProgramSeats; ++i) {
-        s.body[i] = i < n ? seats[i].body : entt::null;
+        s.body[i] = i < n ? bodies[i] : entt::null;
         s.npc[i] = kInvalidNpc;
-        board.control[i] = i < n ? seats[i].control : SeatControl::External;
-        if (i >= n || !reg.valid(seats[i].body)) continue;
-        if (const NpcRef* nr = reg.try_get<const NpcRef>(seats[i].body)) s.npc[i] = nr->id;
+        board.control[i] = i > 0 && i < n ? SeatControl::Ai : SeatControl::External;
+        if (!reg.valid(s.body[i])) continue;
+        if (const NpcRef* nr = reg.try_get<const NpcRef>(s.body[i])) s.npc[i] = nr->id;
     }
     if (!seats_alive(reg, pool, s) || !seats_distinct(s)) return out;
     out.session = reg.create();
@@ -85,17 +84,6 @@ static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program
     SessionBoard& bRef = reg.emplace<SessionBoard>(out.session, board);
     out.said = module_of(sRef).start(reg, pool, out.session, sRef, bRef);
     return out;
-}
-
-SessionStart session_start(Registry& reg, NpcPool& pool, ProgramId program,
-                           const Entity* bodies, std::uint8_t n, std::uint32_t seed) {
-    if (bodies == nullptr || n == 0 || n > kProgramSeats) return SessionStart{};
-    SessionSeat seats[kProgramSeats]{};
-    for (std::uint8_t i = 0; i < n; ++i) {
-        seats[i].body = bodies[i];
-        seats[i].control = i == 0 ? SeatControl::External : SeatControl::Ai;
-    }
-    return session_open(reg, pool, program, seats, n, seed);
 }
 
 static SessionActResult session_poll(Registry& reg, NpcPool& pool, Entity session) {

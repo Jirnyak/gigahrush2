@@ -1,9 +1,7 @@
 #include "game/body_pose.h"
 
 #include <cmath>
-#include <iterator>
 
-#include "core/table_guard.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
@@ -13,7 +11,6 @@
 #include "game/body_mesh_table.h"
 #include "game/look.h"
 #include "game/prop_system.h"
-#include "game/verb_table.h"
 #include "sim/anchor.h"
 #include "sim/joint.h"
 #include "sim/rigid.h"
@@ -32,9 +29,6 @@ vec3 axis_unit(int axis, float sign) {
     vec_axis(v, axis) = sign;
     return v;
 }
-
-static_assert(std::size(kVerbPose) == kVerbCount,
-              "kVerbPose: число поз глаголов разъехалось с data/verbs.csv — перегенерируй pose_table.h");
 
 inline constexpr PoseDef kEmptyPose{};
 
@@ -270,10 +264,6 @@ PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg) {
 
 const PoseDef& carry_pose_def(PoseId p) {
     return p < PoseId::Count ? kPoseTable[static_cast<std::size_t>(p)] : kEmptyPose;
-}
-
-const PoseDef& verb_pose_def(VerbId v) {
-    return v < kVerbCount ? kPoseTable[static_cast<std::size_t>(kVerbPose[v])] : kEmptyPose;
 }
 
 const PoseDef& action_pose_def(ActionId id) {
@@ -633,7 +623,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
         const FormId form = reg.get<const BodyPlan>(carrier).form;
         const BodyScale scale = body_scale(gf, reg.get<const AABB>(carrier).half);
         ActingPoseState hold;
-        if (hand < static_cast<int>(kMaxFormSockets)) hold.hold[hand] = &verb_pose_def(kVerbHaul);
+        if (hand < static_cast<int>(kMaxFormSockets)) hold.hold[hand] = &carry_pose_def(PoseId::Haul);
         PartPose pose[kMaxFormSegs];
         form_action_pose(form, scale, bf, ctr.pos, GaitState{}, hold, pose);
         const Frame socket = form_socket_frame(form, scale, node);
@@ -661,8 +651,6 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
     const vec3 fwd = normalize(forward);
     for (Entity e : dropped) {
         anchor_release(reg, e);
-        // Скорость носителя уже в теле (кинематический follow её зеркалит) —
-        // бросок добавляется поверх, поэтому на бегу летит дальше.
         if (auto* vel = reg.try_get<Velocity>(e)) vel->v += fwd * throwSpeed;
         RigidBody& rb = view.get<RigidBody>(e);
         rb.asleep = false;

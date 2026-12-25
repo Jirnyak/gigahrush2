@@ -13,10 +13,9 @@ namespace giga::game {
 
 enum class AiFlag : std::uint32_t {
     None     = 0u,
-    Ranged   = 1u << 0,
-    Immobile = 1u << 1,
+    Immobile = 1u << 0,
     // мозг даёт запись мира: без неё тело этого вида не рождается
-    Recorded = 1u << 2,
+    Recorded = 1u << 1,
 };
 
 constexpr AiFlag operator|(AiFlag a, AiFlag b) noexcept {
@@ -53,19 +52,17 @@ struct MobDef {
     std::uint16_t minRangeMm;
     // 20  telegraph before the shot leaves
     std::uint16_t windupMs;
-    // 22  MobKind; must equal the row index
-    std::uint8_t kind;
-    // 23  тир строки 0..255
+    // 22  тир строки 0..255
     std::uint8_t tier;
-    // 24  ProjType
+    // 23  ProjType
     std::uint8_t projType;
-    // 25  MobPackMode
+    // 24  MobPackMode
     std::uint8_t packMode;
     std::uint8_t packMin;
     std::uint8_t packMax;
-    // 28  клетки сетки (2 м), 0..10
+    // 27  клетки сетки (2 м), 0..10
     std::uint8_t packSpread;
-    // 29  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
+    // 28  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
     std::uint8_t silhouette;
     std::uint16_t value;
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
@@ -96,7 +93,7 @@ struct MobDef {
     std::uint16_t psi;
 };
 static_assert(sizeof(MobDef) == 120 && offsetof(MobDef, perks) == 64,
-              "MobDef: 62 байта, выравнивание маски, маска, груз, бег и пси");
+              "MobDef: 61 байт с двумя выравниваниями, маска, груз, бег и пси");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

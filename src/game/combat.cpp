@@ -415,56 +415,11 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
             // Масса тела разошлась по звеньям: оставшись на корне, она спорила бы с массой его звена
             reg.remove<Mass>(e);
 
-            if (!reg.all_of<Container>(e)) reg.emplace<Container>(e);
-            Container& lootBox = reg.get<Container>(e);
-
-            {
-                const Transform* bodyTr = reg.try_get<const Transform>(e);
-                const LayerId bodyLayer = bodyTr ? bodyTr->layer : LayerId{0};
-                const vec3 bodyPos = bodyTr ? bodyTr->pos : vec3{0.0f, 0.0f, 0.0f};
-                const int bx = wrap_macro(cell_coord(bodyPos.x));
-                const int by = wrap_macro(cell_coord(bodyPos.y));
-                const int bz = wrap_macro(cell_coord(bodyPos.z));
-
-                auto push_corpse = [&](ItemId id, std::uint16_t count,
-                                       std::uint16_t cond) -> std::uint16_t {
-                    if (id == kInvalidItem || count == 0) return 0;
-                    const std::uint16_t left =
-                        inventory_give(lootBox.inv, id, count, cond);
-                    if (bodyTr != nullptr && left < count)
-                        publish_item_supply(reg, e, id,
-                                            static_cast<int>(count - left));
-                    return left;
-                };
-                auto push_cell_containers = [&](ItemId id, std::uint16_t count,
-                                                std::uint16_t cond) -> std::uint16_t {
-                    if (id == kInvalidItem || count == 0 || !bodyTr) return count;
-                    std::uint16_t left = count;
-                    for (auto ce : reg.view<Container, const Transform>()) {
-                        if (left == 0) break;
-                        const Transform& ct = reg.get<const Transform>(ce);
-                        if (ct.layer != bodyLayer || container_lock(reg, ce) != kNoCond)
-                            continue;
-                        const int cx = wrap_macro(cell_coord(ct.pos.x));
-                        const int cy = wrap_macro(cell_coord(ct.pos.y));
-                        const int cz = wrap_macro(cell_coord(ct.pos.z));
-                        if (cx != bx || cy != by || cz != bz) continue;
-                        Container& c = reg.get<Container>(ce);
-                        const std::uint16_t before = left;
-                        left = inventory_give(c.inv, id, left, cond);
-                        if (left < before)
-                            publish_item_supply(reg, ce, id,
-                                                static_cast<int>(before - left));
-                    }
-                    return left;
-                };
-
-                for (const ItemSlot& s : spilledInv.slots) {
-                    if (s.item == kInvalidItem || s.count == 0) continue;
-                    std::uint16_t left = push_corpse(s.item, s.count, s.charge);
-                    if (left > 0)
-                        (void)push_cell_containers(s.item, left, s.charge);
-                }
+            Container& lootBox = reg.get_or_emplace<Container>(e);
+            for (const ItemSlot& s : spilledInv.slots) {
+                if (s.item == kInvalidItem || s.count == 0) continue;
+                const std::uint16_t left = inventory_give(lootBox.inv, s.item, s.count, s.charge);
+                publish_item_supply(reg, e, s.item, static_cast<std::int32_t>(s.count - left));
             }
 
             reg.emplace_or_replace<Corpse>(e);
@@ -553,10 +508,6 @@ void mob_attack_step(Registry& reg, const MacroGrid& grid, LayerId layer, std::u
 
         const MobDef& def = *kind_row(reg, e);
 
-        if (locked_now<ActLock>(reg, e, tick)) {
-            (void)break_action(act, ActSlot::Body, kBreakLock, tick);
-            continue;
-        }
         const ActionId doing = acting_what(act, ActSlot::Body, tick);
         bool aiming = doing < kActionCount &&
                       kActionDelivery[doing] == ActDelivery::Projectile &&
@@ -1576,8 +1527,7 @@ void material_damage_step(Registry& reg, NpcPool& pool, const LevelStack& stack,
         exp.gas = h.gas;
         const DamageChannel ch = static_cast<DamageChannel>(h.ch);
         exp.debt += h.dose * dt *
-                    armour_keep(reg, h.e, ch, &pool,
-                                h.gas ? FormRole::Sense : FormRole::Count);
+                    armour_keep(reg, h.e, ch, pool, h.gas ? FormRole::Sense : FormRole::Count);
         exp.elapsed += dt;
         if (exp.debt < 1.0f || (exp.elapsed < kPulseDt && dt < kPulseDt))
             continue;

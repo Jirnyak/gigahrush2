@@ -17,7 +17,6 @@
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
 #include "game/prop_table.h"
-#include "game/verb_table.h"
 #include "sim/joint.h"
 #include "world/gravity.h"
 #include "world/types.h"
@@ -132,7 +131,7 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
         for (std::uint16_t i = 1; i < fd.count; ++i) {
             const std::uint8_t socket = kFormSegs[fd.first + i].socket;
             if (socket == kFormNoSocket || (load->nodes & (1u << i)) == 0u) continue;
-            if (socket < kMaxFormSockets) aps.hold[socket] = &verb_pose_def(kVerbHaul);
+            if (socket < kMaxFormSockets) aps.hold[socket] = &carry_pose_def(PoseId::Haul);
         }
     }
 }

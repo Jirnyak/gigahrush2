@@ -156,8 +156,8 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         for (const Held& h : held) {
             if (h.carrier != e) continue;
             carriedG += h.g;
-            if (Anchor& a = reg.get<Anchor>(h.thing); a.force > 0.0f)
-                a.force = static_cast<float>(capacityG) * 0.001f * kStdGravityMps2;
+            reg.get<Anchor>(h.thing).force =
+                static_cast<float>(capacityG) * 0.001f * kStdGravityMps2;
         }
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 

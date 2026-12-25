@@ -220,10 +220,6 @@ struct MoveLock {
     // не ходит, пока tick < until
     std::uint64_t until = 0;
 };
-struct ActLock {
-    // не действует, пока tick < until
-    std::uint64_t until = 0;
-};
 template <class Lock>
 inline void lock_until(Registry& reg, Entity e, std::uint64_t until) {
     Lock& l = reg.get_or_emplace<Lock>(e);
@@ -266,6 +262,5 @@ GIGA_ROW(giga::BodyParts);
 GIGA_ROW(giga::PoseDrive);
 GIGA_ROW(giga::Appearance);
 GIGA_ROW(giga::MoveLock);
-GIGA_ROW(giga::ActLock);
 GIGA_ROW(giga::StaticPropTag);
 GIGA_ROW(giga::DynamicBodyTag);

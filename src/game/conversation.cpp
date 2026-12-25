@@ -44,16 +44,15 @@ static_assert(static_cast<std::uint8_t>(GiveSaid::AskedBroken) -
               "итоги asked_* идут в порядке Urgent: одно смещение переводит нужду в итог");
 
 bool partner_alive(const ConvContext& ctx) {
-    if (ctx.pool == nullptr || !ctx.pool->valid(ctx.npc) || !ctx.pool->alive(ctx.npc))
-        return false;
-    if (ctx.reg != nullptr && ctx.npcBody != entt::null) {
+    if (!ctx.pool->valid(ctx.npc) || !ctx.pool->alive(ctx.npc)) return false;
+    if (ctx.npcBody != entt::null) {
         if (!ctx.reg->valid(ctx.npcBody) || ctx.reg->any_of<Dead, Corpse>(ctx.npcBody))
             return false;
         if (const NpcRef* nr = ctx.reg->try_get<const NpcRef>(ctx.npcBody);
             nr != nullptr && (nr->id != ctx.npc || !npc_ref_current(*ctx.pool, *nr)))
             return false;
     }
-    if (ctx.reg != nullptr && ctx.player != entt::null) {
+    if (ctx.player != entt::null) {
         if (!ctx.reg->valid(ctx.player) || ctx.reg->any_of<Dead, Corpse>(ctx.player))
             return false;
         if (const NpcRef* pr = ctx.reg->try_get<const NpcRef>(ctx.player);
@@ -116,9 +115,8 @@ DialogueId settle(const ConvContext& ctx, DialogueId node, std::uint8_t said) {
 }
 
 void say_node(const ConvContext& ctx, const ConvState& st) {
-    if (ctx.line == nullptr || ctx.lineCap == 0) return;
     ctx.line[0] = '\0';
-    if (st.node >= kDialogueCount || ctx.pool == nullptr || !ctx.pool->valid(ctx.npc)) return;
+    if (st.node >= kDialogueCount || !ctx.pool->valid(ctx.npc)) return;
     const std::uint16_t faction = ctx.pool->faction(ctx.npc);
     const char* p = dialogue_text(st.node, faction);
     if (p == nullptr) return;
@@ -141,7 +139,7 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
             ++slot;
         char num[16] = "";
         std::int32_t value = 0;
-        if (slot == std::size(kDialogueSlotNames) && ctx.reg != nullptr &&
+        if (slot == std::size(kDialogueSlotNames) &&
             session_slot(*ctx.reg, st.session, kConvSeat, p + 1, len, value)) {
             std::snprintf(num, sizeof num, "%d", static_cast<int>(value));
             put(num);
@@ -160,7 +158,7 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 break;
             case DialogueSlot::Bark: {
                 Deed phrase{};
-                if (ctx.reg != nullptr && ctx.npcBody != entt::null && ctx.reg->valid(ctx.npcBody))
+                if (ctx.reg->valid(ctx.npcBody))
                     if (const Claim* claim = ctx.reg->try_get<const Claim>(ctx.npcBody))
                         phrase = claim->what;
                 char bark[kSpeechTextCap];
@@ -195,9 +193,7 @@ GiveSaid give_said(const DesireTalk& t) {
 
 std::uint8_t program_step(ConvContext& ctx, ConvState& st, const ObjectRef& row,
                           std::uint8_t move) {
-    if (ctx.reg == nullptr || ctx.pool == nullptr || !is_row(row, RowTable::Programs) ||
-        row.id >= kProgramCount)
-        return kProgramNoSaid;
+    if (!is_row(row, RowTable::Programs) || row.id >= kProgramCount) return kProgramNoSaid;
     const ProgramId program = static_cast<ProgramId>(row.id);
     if (move != kProgramStartMove)
         return session_move(*ctx.reg, *ctx.pool, ctx.bus, ctx.tick, st.session, kConvSeat, move);
@@ -211,10 +207,6 @@ std::uint8_t program_step(ConvContext& ctx, ConvState& st, const ObjectRef& row,
 }
 
 void close_over(ConvContext& ctx, ConvState& st) {
-    if (ctx.reg == nullptr) {
-        st.session = entt::null;
-        return;
-    }
     if (st.node == kNoDialogue || !session_live(*ctx.reg, st.session)) {
         session_end(*ctx.reg, st.session);
         st.session = entt::null;
@@ -224,9 +216,9 @@ void close_over(ConvContext& ctx, ConvState& st) {
 }
 
 bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st) {
-    if (ctx.reg != nullptr && ctx.reg->valid(st.session)) session_end(*ctx.reg, st.session);
+    session_end(*ctx.reg, st.session);
     st = ConvState{};
-    if (ctx.line != nullptr && ctx.lineCap > 0) ctx.line[0] = '\0';
+    ctx.line[0] = '\0';
     if (!partner_alive(ctx)) return false;
     const CondCtx c = cond_ctx(ctx);
     const DialogueEntry* best = nullptr;
@@ -244,7 +236,7 @@ bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st) {
 
 std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption* out,
                          std::size_t cap) {
-    if (out == nullptr || cap == 0 || st.node >= kDialogueCount || !partner_alive(ctx)) return 0;
+    if (st.node >= kDialogueCount || !partner_alive(ctx)) return 0;
     const DialogueNode& n = kDialogueNodes[st.node];
     std::size_t count = 0;
     for (std::size_t i = 0; i < n.answerCount && count < cap; ++i) {
@@ -263,10 +255,10 @@ std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption
 ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     ConvStep step;
     if (st.node >= kDialogueCount || !partner_alive(ctx)) {
-        if (ctx.reg != nullptr && ctx.reg->valid(st.session)) session_end(*ctx.reg, st.session);
+        session_end(*ctx.reg, st.session);
         st.session = entt::null;
         st.node = kNoDialogue;
-        if (ctx.line != nullptr && ctx.lineCap > 0) ctx.line[0] = '\0';
+        ctx.line[0] = '\0';
         return step;
     }
     const DialogueNode& n = kDialogueNodes[st.node];
@@ -303,12 +295,11 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
             step.said = program_step(ctx, st, picked->what.object, picked->move);
             break;
         case VerbDoor::Perk:
-            if (ctx.reg != nullptr && ctx.pool != nullptr &&
-                is_row(picked->what.object, RowTable::Perks) && picked->what.object.id < kPerkCount) {
+            if (is_row(picked->what.object, RowTable::Perks) && picked->what.object.id < kPerkCount) {
                 const PerkId gift = static_cast<PerkId>(picked->what.object.id);
                 PerkMask one;
                 perk_add(one, gift);
-                if (grant_perk(*ctx.reg, *ctx.pool, ctx.player, gift, one) && ctx.bus != nullptr &&
+                if (grant_perk(*ctx.reg, *ctx.pool, ctx.player, gift, one) &&
                     ctx.reg->valid(ctx.npcBody)) {
                     const Transform* tr = ctx.reg->try_get<const Transform>(ctx.npcBody);
                     deed_publish(*ctx.bus, picked->what, ctx.npcBody,
@@ -331,7 +322,7 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
 
 ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
     ConvStep step;
-    if (ctx.reg == nullptr || ctx.pool == nullptr || !ctx.reg->valid(st.session)) {
+    if (!ctx.reg->valid(st.session)) {
         st.session = entt::null;
         return step;
     }

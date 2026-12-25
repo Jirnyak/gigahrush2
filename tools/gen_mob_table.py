@@ -151,8 +151,6 @@ def main():
     out, names, tokens = [], [], []
     for i, r in enumerate(rows):
         flags = []
-        if r["is_ranged"] == "1":
-            flags.append("f(AiFlag::Ranged)")
         # Immobile is derived, not authored: speed 0 means turret/plant/carpet.
         if float(r["speed_mps"] or 0) == 0.0:
             flags.append("f(AiFlag::Immobile)")
@@ -175,26 +173,27 @@ def main():
         shot = fixed(r["shot_range_m"], 1000, "shot_range_m", i)
         minr = fixed(r["min_range_m"], 1000, "min_range_m", i)
         wind = fixed(r["windup_s"], 1000, "windup_s", i)
-        if r["is_ranged"] == "1":
-            if pspd <= 0 or shot <= 0 or wind <= 0:
-                die("row %d (%s): is_ranged=1 needs proj_speed_mps, shot_range_m and "
-                    "windup_s > 0 (got %d, %d, %d)" % (i, r["id"], pspd, shot, wind))
+        # стрелок — вид с полосой выстрела: отдельного признака у строки нет
+        if shot:
+            if pspd <= 0 or wind <= 0:
+                die("row %d (%s): shot_range_m %d needs proj_speed_mps and windup_s > 0 "
+                    "(got %d, %d)" % (i, r["id"], shot, pspd, wind))
             if not minr < shot:
                 die("row %d (%s): min_range_m %d >= shot_range_m %d — the shot band is empty"
                     % (i, r["id"], minr, shot))
             if not shot > reach:
                 die("row %d (%s): shot_range_m %d <= reach_m %d — the kind never "
                     "chooses to shoot" % (i, r["id"], shot, reach))
-        elif shot or minr or wind:
-            die("row %d (%s): is_ranged=0 but shot_range_m/min_range_m/windup_s = %d/%d/%d "
-                "— a melee kind carries no shot numbers" % (i, r["id"], shot, minr, wind))
+        elif minr or wind:
+            die("row %d (%s): shot_range_m is 0 but min_range_m/windup_s = %d/%d "
+                "— a melee kind carries no shot numbers" % (i, r["id"], minr, wind))
 
         out.append("""    // [{idx}] {rid}
     MobDef{{ {flags},
              {hp}, {strike}, {spd}, {cd}, {reach},
              {pspd},
              {shot}, {minr}, {wind},
-             u8(MobKind::{kind}), {tier},
+             {tier},
              u8(ProjType::{proj}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread}, {sil},
              {value}, {massx10}, {loot},
@@ -213,7 +212,6 @@ def main():
                 reach=reach,
                 # дм/с — единица proj_speed.h, общая со стволами (ranged_table.h)
                 pspd=pspd, shot=shot, minr=minr, wind=wind,
-                kind=kinds[i],
                 tier=fixed(r.get("tier") or "", 1, "tier", i, 1, 255), proj=PROJ[proj],
                 pack=PACK[pack],
                 pmin=fixed(r["pack_min"], 1, "pack_min", i, 0, 8),
@@ -240,14 +238,14 @@ def main():
                 # «никто не заполнил».
                 value=fixed(r.get("value") or "", 1, "value", i, 1, 65535),
                 loot=loot_profile(r, i, profile_index),
-                acts=mob_actions(r, i, action_index),
+                acts=mob_actions(r, i, action_index, shot > 0),
                 sight_m=fixed(r.get("sight_m") or "", 1, "sight_m", i, 0, 255),
                 fov_deg=fixed(r.get("fov_deg") or "", 1, "fov_deg", i, 0, 180),
                 hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 1, 65535),
                 vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 1, 65535),
                 width_mm=fixed(r.get("width_mm") or "", 1, "width_mm", i, 1, 65535),
                 height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535),
-                proj_prop=mob_proj(r, i, prop_index),
+                proj_prop=mob_proj(r, i, prop_index, shot > 0),
                 dark_pct=fixed(r.get("dark_pct") or "", 1, "dark_pct", i, 0, 100),
                 climb_pct=fixed(r.get("climb_pct") or "", 1, "climb_pct", i, 0, 255),
                 faction=mob_faction(r, i, fac_index),
@@ -286,12 +284,12 @@ MOB_ACTS_MAX = 3
 MOB_NO_PROJ = 255
 
 
-def mob_proj(r, i, prop_index):
+def mob_proj(r, i, prop_index, shoots):
     """Снаряд моба — строка props.csv по имени: масса того, что летит."""
     name = (r.get("proj") or "").strip()
-    if (r["is_ranged"] == "1") != bool(name):
-        die("row %d (%s): is_ranged=%s, а proj %r — стрелку нужен снаряд, бойцу — нет"
-            % (i, r["id"], r["is_ranged"], name))
+    if shoots != bool(name):
+        die("row %d (%s): shot_range_m %r, а proj %r — стрелку нужен снаряд, бойцу — нет"
+            % (i, r["id"], r["shot_range_m"], name))
     if not name:
         return MOB_NO_PROJ
     if name not in prop_index:
@@ -304,7 +302,7 @@ def mob_proj(r, i, prop_index):
 MOB_DELIVERIES = ("contact", "projectile")
 
 
-def mob_actions(r, i, action_index):
+def mob_actions(r, i, action_index, shoots):
     text = (r.get("actions") or "").strip()
     names = [t.strip() for t in text.split("|")] if text else []
     if not names:
@@ -322,9 +320,9 @@ def mob_actions(r, i, action_index):
             die("row %d (%s): две строки доставки %r (%s, %s) — развилка без правила"
                 % (i, r["id"], d, seen[d], t))
         seen[d] = t
-    if ("projectile" in seen) != (r["is_ranged"] == "1"):
-        die("row %d (%s): is_ranged=%s, а строка доставки projectile %s"
-            % (i, r["id"], r["is_ranged"], "есть" if "projectile" in seen else "нет"))
+    if ("projectile" in seen) != shoots:
+        die("row %d (%s): shot_range_m %r, а строка доставки projectile %s"
+            % (i, r["id"], r["shot_range_m"], "есть" if "projectile" in seen else "нет"))
     cells = [str(action_index[t][0]) for t in names] + ["kNoMobAct"] * (MOB_ACTS_MAX - len(names))
     return ", ".join(cells)
 
@@ -398,7 +396,6 @@ HEADER = """// GENERATED by tools/gen_mob_table.py from data/mobs.csv — do not
 
 namespace giga::game {
 namespace {
-constexpr std::uint8_t u8(MobKind v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(ProjType v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(MobPackMode v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint32_t f(AiFlag v) { return static_cast<std::uint32_t>(v); }

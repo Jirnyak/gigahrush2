@@ -1,7 +1,5 @@
 #include "game/desire.h"
 
-#include <cstdio>
-
 #include "core/lot.h"
 #include "core/rng.h"
 #include "ecs/components.h"
@@ -48,7 +46,7 @@ ItemId pick_row(RowTest test, std::uint8_t tier, std::uint32_t seed) {
 }
 
 std::uint8_t floor_tier(const FloorColumn* floors, std::int16_t floor) {
-    const FloorRow* row = floors != nullptr ? floors->at(floor) : nullptr;
+    const FloorRow* row = floors->at(floor);
     return row != nullptr ? row->tier : 0;
 }
 
@@ -69,8 +67,7 @@ Desire* desire_row(Desires& t, const ObjectRef& customer) {
 }
 
 NpcHandle body_handle(const DesireCtx& c) {
-    if (c.reg == nullptr || c.pool == nullptr || !c.reg->valid(c.executor) ||
-        c.reg->any_of<Dead, Corpse>(c.executor))
+    if (!c.reg->valid(c.executor) || c.reg->any_of<Dead, Corpse>(c.executor))
         return kInvalidHandle;
     const NpcRef* ref = c.reg->try_get<const NpcRef>(c.executor);
     if (ref == nullptr || !npc_ref_current(*c.pool, *ref) || !c.pool->alive(ref->id))
@@ -79,7 +76,7 @@ NpcHandle body_handle(const DesireCtx& c) {
 }
 
 bool customer_live(const DesireCtx& c) {
-    return c.pool != nullptr && c.pool->valid(c.customer) && c.pool->alive(c.customer);
+    return c.pool->valid(c.customer) && c.pool->alive(c.customer);
 }
 
 bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
@@ -194,7 +191,7 @@ void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
 
 DesireTalk desire_talk(const DesireCtx& c) {
     DesireTalk out;
-    if (c.desires == nullptr || c.bus == nullptr || !customer_live(c)) return out;
+    if (!customer_live(c)) return out;
     NpcPool& pool = *c.pool;
     const NpcHandle me = body_handle(c);
     const NpcHandle customer = pool.handle(c.customer);
@@ -224,11 +221,6 @@ DesireTalk desire_talk(const DesireCtx& c) {
         }
         out.outcome = out.debt > 0 ? DesireOutcome::Owed : DesireOutcome::NoNeed;
         if (qid == kNoQuest || !item_valid(target) || amount == 0) return out;
-        if (c.desires->rows.size() >= kDesireCap) {
-            std::fprintf(stderr, "[желание] ОТКАЗ: таблица полна (%zu)\n",
-                         c.desires->rows.size());
-            return out;
-        }
         const QuestDef& quest = kQuestTable[qid];
         Desire row;
         row.since = c.tick;
@@ -284,7 +276,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
 }
 
 bool desire_marked(const DesireCtx& c) {
-    if (c.desires == nullptr || !customer_live(c)) return false;
+    if (!customer_live(c)) return false;
     const NpcHandle me = body_handle(c);
     const NpcHandle customer = c.pool->handle(c.customer);
     if (me == kInvalidHandle || me == customer) return false;
