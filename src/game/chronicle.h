@@ -35,7 +35,9 @@ public:
     bool load_facts(const Fact* facts, std::size_t n);
 
 private:
+    // между отборами держит до двух пределов: лишнее уходит в plan_step, раз в тик
     std::vector<Fact> facts_;
+    std::vector<std::uint64_t> ranks_;
     std::uint32_t next_ = 0;
     std::vector<Fact> plan_;
     std::uint32_t planCount_ = 0;

@@ -10,9 +10,28 @@
 
 namespace giga::game {
 
+namespace {
+
+// 2 × 4096: отбор случается не чаще раза на 4096 фактов — цена на факт постоянная
+constexpr std::size_t kRoom = 2u * Chronicle::kCapacity;
+
+void keep_dearest(std::vector<Fact>& facts, std::vector<std::uint64_t>& ranks) {
+    if (facts.size() <= Chronicle::kCapacity) return;
+    // цена в старших битах, номер записи в младших: среди равных по цене уходит старое
+    const auto rank = [](const Fact& f) { return (std::uint64_t{f.value} << 32) | f.seq; };
+    ranks.clear();
+    for (const Fact& f : facts) ranks.push_back(rank(f));
+    const auto least = ranks.end() - Chronicle::kCapacity;
+    std::nth_element(ranks.begin(), least, ranks.end());
+    std::erase_if(facts, [&](const Fact& f) { return rank(f) < *least; });
+}
+
+}
+
 void Chronicle::init() {
     facts_.clear();
-    facts_.reserve(kCapacity);
+    facts_.reserve(kRoom);
+    ranks_.reserve(kRoom);
     next_ = 0;
     plan_.assign(kPlanCapacity, Fact{});
     planCount_ = 0;
@@ -20,14 +39,7 @@ void Chronicle::init() {
 
 void Chronicle::put(const Fact& in) {
     if (in.what.verb >= kVerbCount || next_ == kFactNone) return;
-    if (live() >= kCapacity) {
-        // порядок — порядок записи, а min_element отдаёт первый из равных: уходит дешёвое, среди равных — старое
-        const auto cheapest =
-            std::min_element(facts_.begin(), facts_.end(),
-                             [](const Fact& a, const Fact& b) { return a.value < b.value; });
-        if (in.value < cheapest->value) return;
-        facts_.erase(cheapest);
-    }
+    if (facts_.size() == kRoom) keep_dearest(facts_, ranks_);
     Fact& f = facts_.emplace_back(in);
     f.seq = next_++;
     f.flags = 0;
@@ -54,10 +66,13 @@ void Chronicle::plan_step(std::uint64_t now) {
         }
         ++i;
     }
+    keep_dearest(facts_, ranks_);
 }
 
 void Chronicle::save_facts(std::vector<Fact>& out) const {
     out = facts_;
+    std::vector<std::uint64_t> ranks;
+    keep_dearest(out, ranks);
     out.insert(out.end(), plan_.begin(), plan_.begin() + planCount_);
 }
 

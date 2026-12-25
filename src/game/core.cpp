@@ -831,9 +831,11 @@ void step_world_clock(Core& c) {
     } else if (calendar_shift_border(prev, now)) {
         design_plan_cast(t, c.condView, calendar_shift(now) + 1);
     }
+    const bool towerStep = calendar_macro_border(prev, now);
+    // сбор раньше plan_step: тот отбирает летопись до предела, и к концу тика лишнего в ней нет
+    if (towerStep) collect_facts(c, false);
     t.chron.plan_step(now);
-    if (!calendar_macro_border(prev, t.passport.tick)) return;
-    collect_facts(c, false);
+    if (!towerStep) return;
     t.sim.step_world(t.pool, t.passport.tick, t.params, input_record(c.floor));
     c.streamer.embody_arrivals(c.floor.stack, t.registry, c.floor.reg, t.pool,
                                c.floor.rooms, c.floor.number, now);
