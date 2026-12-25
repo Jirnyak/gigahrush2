@@ -69,7 +69,7 @@
 
 ### 3. Samosbor Dynamics & Real-Time Reconfiguration
 - **Alarm & Crimson/Purple Fog:** `data/anomalies.csv` drives 7 deterministic Samosbor wave kinds keyed by seed, floor, and `simTick`; sealed rooms are judged symmetrically for all bodies.
-- **StandField & ZoneNav Re-Bake:** Asynchronous `RebakeScheduler` updates voxel mirrors, light visibility, `SoundField` room tails (`absorb_e3`), `StandField`, and `ZoneNav::stand` after geometry/furniture pinning and destruction.
+- **StandField & ZoneNav Re-Bake:** Asynchronous `RebakeScheduler` updates voxel mirrors, light visibility, `SoundField`, `StandField`, and `ZoneNav::stand` after geometry/furniture pinning and destruction.
 
 ### 4. Symmetrical Entity & Camera Anchor Paradigm
 - **Camera Is Pure View, Not a Special Body:** the camera is a render system seated on the anchor of a world object — by default the eye of the body with the input pult ([src/sim/camera.h](src/sim/camera.h)); there is no camera without an anchor, and the world does not know about it ([BASIS.md](BASIS.md), section 6). Physics, combat, sound hearing, needs, and movement treat the player body identically to any NPC; `Controller` submits `Steer` velocity requests just like AI brains.
