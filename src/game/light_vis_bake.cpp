@@ -40,8 +40,8 @@ struct RayScratch {
     std::vector<float> d2z;
 };
 
-bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
-                      float stopShortM = 0.0f) {
+bool light_ray_passes(const MacroGrid& grid, const LightHold* hold, const vec3& from,
+                      const vec3& to, float stopShortM = 0.0f) {
     if (!vec3_finite(from) || !vec3_finite(to) || !std::isfinite(stopShortM))
         return false;
     const vec3 rd{to.x - from.x, to.y - from.y, to.z - from.z};
@@ -57,9 +57,7 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
                           wrap_macro(ray.cell[2])};
 
     const SubMask* masks = grid.masks().data();
-    const CellType* types = grid.types().data();
-    if (grid.masks().size() < kMacroCells || grid.types().size() < kMacroCells)
-        return true;
+    if (grid.masks().size() < kMacroCells) return true;
 
     const float stepsEst =
         std::ceil(std::fabs(ray.d[0]) / kCellSize) +
@@ -70,6 +68,7 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
 
     float tEnter = 0.0f;
     int entryAxis = -1;
+    SubMask cut;
     for (int step = 0; step < maxSteps; ++step) {
         const GridFace f = ray.exit();
         const int wcx = wrap_macro(ray.cell[0]);
@@ -79,19 +78,24 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
             wcx == lampC[0] && wcy == lampC[1] && wcz == lampC[2];
         if (!ownCell) {
             const std::size_t ci = macro_index(wcx, wcy, wcz);
-            const SubMask& m = masks[ci];
-            if (!m.empty() && !material_passes_light(types[ci])) {
-                if (m.full()) return false;
+            const SubMask* m = &masks[ci];
+            if (!m->empty()) {
+                if (const SubMask* own = hold != nullptr ? hold->at(ci) : nullptr) {
+                    for (std::size_t w = 0; w < kSubMaskWords; ++w)
+                        cut.words[w] = m->words[w] & own->words[w];
+                    m = &cut;
+                }
+                if (m->full()) return false;
                 const float tEnd = f.t < 1.0f ? f.t : 1.0f;
                 AtomRay sub = ray.finer(tEnter, entryAxis);
-                if (m.test(sub_spot(sub.cell).bit())) return false;
+                if (m->test(sub_spot(sub.cell).bit())) return false;
                 for (int subStep = 0; subStep < 3 * kSubDim; ++subStep) {
                     const GridFace sf = sub.exit();
                     if (sf.t > tEnd) break;
                     sub.cross(sf.axis);
                     if (grid_block(sub.cell_at(sf.axis), kSubDim) != ray.cell_at(sf.axis))
                         break;
-                    if (m.test(sub_spot(sub.cell).bit())) return false;
+                    if (m->test(sub_spot(sub.cell).bit())) return false;
                 }
             }
         }
@@ -104,7 +108,7 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
     return true;
 }
 
-void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
+void rays_one_lamp(const MacroGrid& grid, const LightHold& hold, const LightVisLamp& lamp,
                    std::uint32_t lampId, RayScratch& sc,
                    std::vector<LampCellHit>& out,
                    const std::atomic<bool>* cancel = nullptr) {
@@ -161,7 +165,7 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                          static_cast<float>(lc[1] + loD + gy) * kLightVisCellM,
                          static_cast<float>(lc[2] + loD + gz) * kLightVisCellM};
             sc.corner[gi] =
-                light_ray_passes(grid, lpos, p, 0.05f) ? 1 : 2;
+                light_ray_passes(grid, &hold, lpos, p, 0.05f) ? 1 : 2;
         }
         return sc.corner[gi] == 1;
     };
@@ -190,7 +194,7 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                 const vec3 cpt{(static_cast<float>(cx) + 0.5f) * kLightVisCellM,
                                (static_cast<float>(cy) + 0.5f) * kLightVisCellM,
                                (static_cast<float>(cz) + 0.5f) * kLightVisCellM};
-                bool ok = light_ray_passes(grid, lpos, cpt, 0.0f);
+                bool ok = light_ray_passes(grid, &hold, lpos, cpt, 0.0f);
                 for (int k = 0; k < 8 && !ok; ++k) {
                     ok = corner_clear(ix + (k & 1),
                                       iy + ((k >> 1) & 1),
@@ -382,7 +386,8 @@ float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& gri
     float sum = 0.0f;
     for (const HandLamp& h : t.hands) {
         const float part = hand_lamp_light_at(h, p);
-        if (part > 0.0f && light_ray_passes(grid, h.pos, h.pos + wrap_delta3(h.pos, p, kWorldExtent)))
+        if (part > 0.0f && light_ray_passes(grid, vis.hold, h.pos,
+                                            h.pos + wrap_delta3(h.pos, p, kWorldExtent)))
             sum += part;
     }
     const std::size_t stride = static_cast<std::size_t>(1u) + vis.slots;
@@ -410,7 +415,8 @@ float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& gri
     return sum > 0.0f ? sum : 0.0f;
 }
 
-void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
+void bake_light_visibility(const MacroGrid& grid, const LightHold& hold,
+                           const LightVisLamp* lamps,
                            const float* levels, std::size_t lampCount,
                            std::uint32_t slots, LightVisBake& out, int threads,
                            const std::atomic<bool>* cancel) {
@@ -459,7 +465,7 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                 if (cancel != nullptr &&
                     cancel->load(std::memory_order_relaxed))
                     return;
-                rays_one_lamp(grid, lamps[i],
+                rays_one_lamp(grid, hold, lamps[i],
                               static_cast<std::uint32_t>(i), sc,
                               hits[static_cast<std::size_t>(w)], cancel);
             }
@@ -611,7 +617,7 @@ std::uint64_t mix_lanes(std::uint64_t seed, const void* data,
 
 // Версия формата кэша: менять при ЛЮБОЙ правке алгоритма бейка или кодека —
 // ключ включает её, значит старые файлы просто перестают находиться.
-constexpr std::uint32_t kLightVisCacheVersion = 4;
+constexpr std::uint32_t kLightVisCacheVersion = 5;
 // "LVC1" LE
 constexpr std::uint32_t kLightVisCacheMagic = 0x3143564Cu;
 
@@ -663,7 +669,7 @@ struct Reader {
 
 }
 
-std::uint64_t light_vis_cache_key(const MacroGrid& grid,
+std::uint64_t light_vis_cache_key(const MacroGrid& grid, const LightHold& hold,
                                   const LightVisLamp* lamps, const float* levels,
                                   std::size_t lampCount, std::uint32_t slots) {
     static_assert(sizeof(LightVisLamp) == 7 * sizeof(float),
@@ -672,10 +678,10 @@ std::uint64_t light_vis_cache_key(const MacroGrid& grid,
     std::uint64_t h = 0xC0FFEE ^ (static_cast<std::uint64_t>(
                                       kLightVisCacheVersion)
                                   << 32);
-    h = mix_lanes(h, grid.types().data(),
-                  grid.types().size() * sizeof(CellType));
     h = mix_lanes(h, grid.masks().data(),
                   grid.masks().size() * sizeof(SubMask));
+    h = mix_lanes(h, hold.cells.data(), hold.cells.size() * sizeof(std::uint32_t));
+    h = mix_lanes(h, hold.holds.data(), hold.holds.size() * sizeof(SubMask));
     if (lamps == nullptr) lampCount = 0u;
     if (lampCount > 0)
         h = mix_lanes(h, lamps, lampCount * sizeof(LightVisLamp));
@@ -777,7 +783,7 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
     return true;
 }
 
-void bake_light_visibility_patch(const MacroGrid& grid,
+void bake_light_visibility_patch(const MacroGrid& grid, const LightHold& hold,
                                  const LightVisLamp* lamps,
                                  std::size_t lampCount,
                                  const std::uint32_t* carvedCells,
@@ -853,7 +859,7 @@ void bake_light_visibility_patch(const MacroGrid& grid,
                     cancel->load(std::memory_order_relaxed))
                     return;
                 const std::uint32_t id = affected[k];
-                rays_one_lamp(grid, lamps[id], id, sc,
+                rays_one_lamp(grid, hold, lamps[id], id, sc,
                               hits[static_cast<std::size_t>(w)], cancel);
             }
         },

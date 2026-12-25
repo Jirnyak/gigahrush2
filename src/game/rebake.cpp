@@ -1,11 +1,14 @@
 #include "game/rebake.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <chrono>
 #include <cstdio>
 #include <utility>
 #include <vector>
 
+#include "core/jobs.h"
 #include "core/table_guard.h"
 #include "game/embody.h"
 #include "world/destruct.h"
@@ -23,6 +26,106 @@ inline float ms_between(Clock::time_point a, Clock::time_point b) {
 
 constexpr std::uint8_t bit(std::uint8_t s) {
     return static_cast<std::uint8_t>(1u << s);
+}
+
+constexpr bool stands_clear(std::size_t t) {
+    return kMatPhase[t] == static_cast<std::uint8_t>(MatPhase::Solid) && kMatLightPass[t] != 0;
+}
+
+constexpr std::size_t kClearSolidCount = [] {
+    std::size_t n = 0;
+    for (std::size_t t = 0; t < kMatCount; ++t) n += stands_clear(t) ? 1u : 0u;
+    return n;
+}();
+
+constexpr std::array<CellType, kClearSolidCount> kClearSolids = [] {
+    std::array<CellType, kClearSolidCount> out{};
+    std::size_t n = 0;
+    for (std::size_t t = 0; t < kMatCount; ++t)
+        if (stands_clear(t)) out[n++] = static_cast<CellType>(t);
+    return out;
+}();
+
+// страниц до миллиона на этаж: сперва сравнение всей страницы без ветвей, разбор атомов — только у стекла
+bool page_has_clear(const CellType* page) {
+    CellType hit = 0;
+    for (int i = 0; i < kSubVoxels; ++i)
+        for (const CellType g : kClearSolids) hit |= static_cast<CellType>(page[i] == g);
+    return hit != 0;
+}
+
+// Что в клетке держит свет; ответ — есть ли в ней прозрачная твердь
+bool cell_hold(const MacroGrid& grid, const SubField<CellType>* mats, std::size_t ci,
+               SubMask& hold) {
+    hold = grid.masks()[ci];
+    if (hold.empty()) return false;
+    const CellType* page = mats != nullptr ? mats->page(ci) : nullptr;
+    if (page == nullptr) {
+        if (!material_passes_light(grid.types()[ci])) return false;
+        hold.clear_all();
+        return true;
+    }
+    if (!page_has_clear(page)) return false;
+    bool clear = false;
+    for (std::size_t w = 0; w < kSubMaskWords; ++w) {
+        for (std::uint64_t bits = hold.words[w]; bits != 0; bits &= bits - 1) {
+            const int b = std::countr_zero(bits);
+            if (!material_passes_light(page[w * 64 + static_cast<std::size_t>(b)])) continue;
+            hold.words[w] &= ~(std::uint64_t{1} << b);
+            clear = true;
+        }
+    }
+    return clear;
+}
+
+void hold_build(LightHold& h, const MacroGrid& grid, const SubField<CellType>* mats) {
+    constexpr std::size_t kSlice = static_cast<std::size_t>(kMacroDim) * kMacroDim;
+    struct Slice {
+        std::vector<std::uint32_t> cells;
+        std::vector<SubMask> holds;
+    };
+    std::vector<Slice> slices(kMacroDim);
+    parallel_for(kMacroDim, [&](int z) {
+        Slice& s = slices[static_cast<std::size_t>(z)];
+        SubMask hold;
+        for (std::size_t ci = z * kSlice; ci < (z + 1) * kSlice; ++ci) {
+            if (!cell_hold(grid, mats, ci, hold)) continue;
+            s.cells.push_back(static_cast<std::uint32_t>(ci));
+            s.holds.push_back(hold);
+        }
+    });
+    h.marked.assign(kMacroCells / 64, 0u);
+    h.cells.clear();
+    h.holds.clear();
+    for (const Slice& s : slices) {
+        h.cells.insert(h.cells.end(), s.cells.begin(), s.cells.end());
+        h.holds.insert(h.holds.end(), s.holds.begin(), s.holds.end());
+    }
+    for (const std::uint32_t ci : h.cells) h.marked[ci >> 6] |= std::uint64_t{1} << (ci & 63u);
+}
+
+bool hold_same(const LightHold& h, const MacroGrid& grid, const SubField<CellType>* mats,
+               std::uint32_t ci) {
+    SubMask now;
+    const bool clear = cell_hold(grid, mats, ci, now);
+    const SubMask* was = h.at(ci);
+    return was != nullptr ? std::equal(now.words, now.words + kSubMaskWords, was->words) : !clear;
+}
+
+void hold_patch(LightHold& h, const MacroGrid& grid, const SubField<CellType>* mats,
+                std::uint32_t ci) {
+    SubMask now;
+    const bool clear = cell_hold(grid, mats, ci, now);
+    const auto it = std::lower_bound(h.cells.begin(), h.cells.end(), ci);
+    const auto row = h.holds.begin() + (it - h.cells.begin());
+    if (h.at(ci) != nullptr) {
+        *row = now;
+        return;
+    }
+    if (!clear) return;
+    h.holds.insert(row, now);
+    h.cells.insert(it, ci);
+    h.marked[ci >> 6] |= std::uint64_t{1} << (ci & 63u);
 }
 
 }
@@ -43,7 +146,7 @@ struct RebakeSection {
     static void bake_light(Self& s, int threads) {
         if (s.shadowGrid_ == nullptr || cancelled(s)) return;
         if (!s.cycleLightFull_) {
-            bake_light_visibility_patch(*s.shadowGrid_, s.lampsSnap_.data(),
+            bake_light_visibility_patch(*s.shadowGrid_, s.lightHold_, s.lampsSnap_.data(),
                                         s.lampsSnap_.size(), s.carvedSnap_.data(),
                                         s.carvedSnap_.size(), s.pendingPatch_,
                                         threads, &s.cancel_);
@@ -55,7 +158,7 @@ struct RebakeSection {
         bool cached = false;
         if (fresh && (s.lightCacheLoad_ || s.lightCacheStore_)) {
             const auto tKey = Clock::now();
-            cacheKey = light_vis_cache_key(*s.shadowGrid_, s.lampsSnap_.data(),
+            cacheKey = light_vis_cache_key(*s.shadowGrid_, s.lightHold_, s.lampsSnap_.data(),
                                            s.levelsSnap_.data(), s.lampsSnap_.size(),
                                            kLightVisCellSlots);
             keyMs = ms_between(tKey, Clock::now());
@@ -76,7 +179,7 @@ struct RebakeSection {
                              ms_between(tLoad, Clock::now()));
         }
         if (!cached && !cancelled(s)) {
-            bake_light_visibility(*s.shadowGrid_, s.lampsSnap_.data(),
+            bake_light_visibility(*s.shadowGrid_, s.lightHold_, s.lampsSnap_.data(),
                                   s.levelsSnap_.data(), s.lampsSnap_.size(),
                                   kLightVisCellSlots, s.pendingLight_, threads, &s.cancel_);
             if (!cancelled(s)) {
@@ -102,6 +205,7 @@ struct RebakeSection {
     static void swap_light(Self& s) {
         if (s.cycleLightFull_) {
             s.lightVis_ = std::move(s.pendingLight_);
+            s.lightVis_.hold = &s.lightHold_;
             s.pendingLight_ = LightVisBake{};
             s.lightSwapPending_ = true;
             s.lightTableBakedTag_ = s.lightTableTagSnap_;
@@ -258,6 +362,7 @@ void RebakeScheduler::sync_shadow() {
         shadowGrid_->mask(x, y, z) = masks[idx];
         shadowGrid_->set_cell(x, y, z, types[idx]);
         shadowGrid_->owners().assign(idx, liveGrid_->pinned(idx));
+        hold_patch(lightHold_, *liveGrid_, liveSubMat_, idx);
     }
 }
 
@@ -310,9 +415,9 @@ void RebakeScheduler::cancel() {
     if (running_) cancel_.store(true, std::memory_order_relaxed);
 }
 
-void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
+void RebakeScheduler::start_fresh(const World& world, int floorNumber,
                                   const FloorRooms* rooms, GravityRegime gravity,
-                                  bool lightAsync, const Doors* doors) {
+                                  const Doors* doors) {
     const auto tJoin = Clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -326,13 +431,18 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
 
     floorNumber_ = floorNumber;
 
-    liveGrid_ = &grid;
+    liveGrid_ = &world.grid();
     const auto tShadow = Clock::now();
-    shadowGrid_ = std::make_unique<MacroGrid>(grid);
+    shadowGrid_ = std::make_unique<MacroGrid>(world.grid());
     const float shadowMs = ms_between(tShadow, Clock::now());
+    const auto tHold = Clock::now();
+    hold_build(lightHold_, world.grid(), world.cached_sub_material());
+    const float holdMs = ms_between(tHold, Clock::now());
     std::fprintf(stderr,
-                 "[entry] prior bake join %.1f ms | shadow grid copy %.1f ms\n",
-                 static_cast<double>(joinMs), static_cast<double>(shadowMs));
+                 "[entry] prior bake join %.1f ms | shadow grid copy %.1f ms | "
+                 "прозрачная твердь: клеток %zu, %.1f мс\n",
+                 static_cast<double>(joinMs), static_cast<double>(shadowMs),
+                 lightHold_.cells.size(), static_cast<double>(holdMs));
 
     // живой граф освободить сразу: до свапа ready() == false и толпа стоит, а не ходит по чужому этажу
     forget_live_graph();
@@ -346,7 +456,7 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
         snapRooms_ = FloorRooms{};
     }
     liveDoors_ = doors;
-    liveSubMat_ = nullptr;
+    liveSubMat_ = world.cached_sub_material();
 
     for (float& ms : sectionMs_) ms = 0.0f;
     snapGen_ = worldGen_;
@@ -358,18 +468,9 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
 
     mode_ = Mode::Fresh;
     cycleLightFull_ = true;
-    std::uint8_t sections = static_cast<std::uint8_t>((1u << kSecCount) - 1u);
-    if (!lightAsync) {
-        const auto tLight = Clock::now();
-        RebakeSection::snap_light(*this);
-        RebakeSection::bake_light(*this, 0);
-        RebakeSection::swap_light(*this);
-        sectionMs_[kSecLight] = ms_between(tLight, Clock::now());
-        sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
-    }
     for (const RebakeSection::Row& row : RebakeSection::kRows)
-        if ((sections & bit(row.id)) != 0u && row.snap != nullptr) row.snap(*this);
-    workMask_ = sections;
+        if (row.snap != nullptr) row.snap(*this);
+    workMask_ = static_cast<std::uint8_t>((1u << kSecCount) - 1u);
     swappedMask_ = 0u;
     start_worker(0);
 }
@@ -538,6 +639,7 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
             if (same && (pinWas == nullptr) != (pinNow == nullptr)) same = false;
             for (std::size_t wd = 0; same && pinNow != nullptr && wd < kSubMaskWords; ++wd)
                 same = pinWas->words[wd] == pinNow->words[wd];
+            same = same && hold_same(lightHold_, grid, liveSubMat_, idx);
             if (same) continue;
         }
         carvedSinceLight_.push_back(idx);

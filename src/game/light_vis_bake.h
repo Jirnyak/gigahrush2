@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -68,6 +69,23 @@ inline const float* lamp_levels_of(const LampTable& t) {
 inline constexpr std::uint32_t kLampDilatedBit = 0x80000000u;
 inline constexpr std::uint32_t kLampIdMask = kLampDilatedBit - 1u;
 
+// Клетки с прозрачной твердью: свет держит только остальное твёрдое клетки
+struct LightHold {
+    std::vector<std::uint64_t> marked;
+    std::vector<std::uint32_t> cells;
+    std::vector<SubMask> holds;
+
+    const SubMask* at(std::size_t ci) const {
+        if (marked.empty() || ((marked[ci >> 6] >> (ci & 63u)) & 1u) == 0u) return nullptr;
+        const auto it = std::lower_bound(cells.begin(), cells.end(), ci);
+        return &holds[static_cast<std::size_t>(it - cells.begin())];
+    }
+    std::size_t bytes() const {
+        return marked.capacity() * sizeof(std::uint64_t) +
+               cells.capacity() * sizeof(std::uint32_t) + holds.capacity() * sizeof(SubMask);
+    }
+};
+
 struct LightVisBake {
     std::vector<std::uint32_t> cells;
     std::uint32_t slots = 0;
@@ -86,6 +104,7 @@ struct LightVisBake {
     std::vector<float> lux;
     std::vector<float> luxLevel;
     std::vector<LightVisLamp> luxLamps;
+    const LightHold* hold = nullptr;
 
     bool valid() const { return !cells.empty(); }
     std::size_t resident_bytes() const {
@@ -98,12 +117,13 @@ struct LightVisBake {
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p);
 
-void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
+void bake_light_visibility(const MacroGrid& grid, const LightHold& hold,
+                           const LightVisLamp* lamps,
                            const float* levels, std::size_t lampCount,
                            std::uint32_t slots, LightVisBake& out, int threads = 0,
                            const std::atomic<bool>* cancel = nullptr);
 
-std::uint64_t light_vis_cache_key(const MacroGrid& grid,
+std::uint64_t light_vis_cache_key(const MacroGrid& grid, const LightHold& hold,
                                   const LightVisLamp* lamps, const float* levels,
                                   std::size_t lampCount, std::uint32_t slots);
 void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
@@ -124,7 +144,7 @@ struct LightVisPatch {
     float bakeMs = 0.0f;
 };
 
-void bake_light_visibility_patch(const MacroGrid& grid,
+void bake_light_visibility_patch(const MacroGrid& grid, const LightHold& hold,
                                  const LightVisLamp* lamps,
                                  std::size_t lampCount,
                                  const std::uint32_t* carvedCells,

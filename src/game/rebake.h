@@ -57,10 +57,9 @@ public:
 
     std::uint32_t light_table_baked_tag() const { return lightTableBakedTag_; }
 
-    void start_fresh(const MacroGrid& grid, int floorNumber,
+    void start_fresh(const World& world, int floorNumber,
                      const FloorRooms* rooms = nullptr,
                      GravityRegime gravity = GravityRegime::Zero,
-                     bool lightAsync = false,
                      const Doors* doors = nullptr);
 
     void cancel();
@@ -119,7 +118,7 @@ public:
                                   shadowGrid_->types().capacity() *
                                       sizeof(CellType)
                             : 0) +
-               lightVis_.resident_bytes() +
+               lightHold_.bytes() + lightVis_.resident_bytes() +
                pendingLight_.resident_bytes() +
                (lampsLive_.capacity() + lampsSnap_.capacity()) *
                    sizeof(LightVisLamp) +
@@ -173,6 +172,8 @@ private:
     GravityRegime snapGravity_ = GravityRegime::Zero;
     bool haveZones_ = false;
     std::unique_ptr<MacroGrid> shadowGrid_;
+    // часть тени: правится, только когда воркер присоединён, — печь читает без копии
+    LightHold lightHold_;
     std::vector<LightVisLamp> lampsSnap_;
     LightVisPatch pendingPatch_;
 
