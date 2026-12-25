@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 205;
+inline constexpr std::size_t kCondCount = 217;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -220,6 +220,18 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_smart_6: уровень 3 и выше; интеллект не ниже 6
     CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_olga: запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
     CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_olga: собеседник — анкета olga_medic (врач Ольга Дмитриевна)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_yakov: запись — анкета yakov_master (мастер Яков Давидович): точка мастерской этажа 0 ставит под неё тело
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_yakov: собеседник — анкета yakov_master (мастер Яков Давидович)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_viktor: запись — анкета viktor_seeker (Виктор Стрельников): точка архива ставит под неё тело
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_viktor: собеседник — анкета viktor_seeker (Виктор Стрельников)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_mother_khrushi: запись — анкета mother_khrushi (Нина Степанова): точка квартиры пролога Коммуналки
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_mother_khrushi: собеседник — анкета mother_khrushi (Нина Степанова)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_chief_ministry: запись — анкета chief_ministry (Аркадий Воронцов): точка кабинета пролога Министерства
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_chief_ministry: собеседник — анкета chief_ministry (Аркадий Воронцов)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_sergeant_garrison: запись — анкета sergeant_garrison (Семён Крылов): точка поста пролога Казарма
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_sergeant_garrison: собеседник — анкета sergeant_garrison (Семён Крылов)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 6, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_supervisor_nii: запись — анкета supervisor_nii (Елена Громова): точка лаборатории пролога НИИ
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 6, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_supervisor_nii: собеседник — анкета supervisor_nii (Елена Громова)
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -428,6 +440,18 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "lv3_smart_6",
     "is_olga",
     "partner_is_olga",
+    "is_yakov",
+    "partner_is_yakov",
+    "is_viktor",
+    "partner_is_viktor",
+    "is_mother_khrushi",
+    "partner_is_mother_khrushi",
+    "is_chief_ministry",
+    "partner_is_chief_ministry",
+    "is_sergeant_garrison",
+    "partner_is_sergeant_garrison",
+    "is_supervisor_nii",
+    "partner_is_supervisor_nii",
 }};
 
 } // namespace giga::game

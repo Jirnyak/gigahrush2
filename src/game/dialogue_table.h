@@ -18,8 +18,8 @@ namespace giga::game {
 
 using DialogueId = std::uint16_t;
 inline constexpr DialogueId kNoDialogue = 0xFFFFu;
-inline constexpr std::size_t kDialogueCount = 293;
-inline constexpr std::size_t kDialogueAnswerCount = 359;
+inline constexpr std::size_t kDialogueCount = 304;
+inline constexpr std::size_t kDialogueAnswerCount = 392;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -341,6 +341,17 @@ inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
     DialogueNode{99, 18, DialogueShow::Text},  // lore_desire_barter
     DialogueNode{248, 13, DialogueShow::Text},  // lore_first_gun
     DialogueNode{248, 13, DialogueShow::Text},  // lore_arms_tier
+    DialogueNode{359, 8, DialogueShow::Fork},  // meeting_entry_fork
+    DialogueNode{367, 5, DialogueShow::Text},  // olga_meeting
+    DialogueNode{367, 5, DialogueShow::Text},  // olga_aftermath
+    DialogueNode{372, 5, DialogueShow::Text},  // yakov_meeting
+    DialogueNode{372, 5, DialogueShow::Text},  // yakov_samosbor
+    DialogueNode{377, 3, DialogueShow::Text},  // viktor_meeting
+    DialogueNode{377, 3, DialogueShow::Text},  // viktor_papers
+    DialogueNode{380, 3, DialogueShow::Text},  // mother_meeting
+    DialogueNode{383, 3, DialogueShow::Text},  // chief_meeting
+    DialogueNode{386, 3, DialogueShow::Text},  // sergeant_meeting
+    DialogueNode{389, 3, DialogueShow::Text},  // supervisor_meeting
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -637,6 +648,17 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "lore_desire_barter",
     "lore_first_gun",
     "lore_arms_tier",
+    "meeting_entry_fork",
+    "olga_meeting",
+    "olga_aftermath",
+    "yakov_meeting",
+    "yakov_samosbor",
+    "viktor_meeting",
+    "viktor_papers",
+    "mother_meeting",
+    "chief_meeting",
+    "sergeant_meeting",
+    "supervisor_meeting",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
@@ -933,6 +955,17 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Наличные тут мало кого греют. Принесёшь соседу то, что он просил, сразу отдаст из заначки сверх цены.", "Закроешь заявку по снабжению, и старшина откроет ящик со склада на сумму долга. Просто так казённое не выдают.", "Дар за труд надёжнее монеты. Когда сам закрыл чужую нужду, человек откроет сумку без лишнего торга.", "Бартер идёт по твёрдой оценке: выполнили заявку на реагент или деталь, и разницу сразу забираете со склада приборами.", "Не трать время на пустой трёп. Гляди, что горит у человека, тащи заказ и выгребай у него патроны и медицину по расчёту.", nullptr, nullptr, "Выручишь человека с водой, бинтом или нужной деталью, он запишет долг за собой. Потом заберёшь вещь с его полки без рублей."},  // lore_desire_barter
     {"У нас в жилом блоке редко у кого пистолет водится. Ребята спускаются в депо или копят патронные корешки на обмен.", "Без патронного талона оружейку не откроют, но в старом метро и депо посты брошены. Ищи там пистолет или помповик, а выстрел береги.", "Железо без пороха молчит тихо, а выстрел сзывает всех голодных с лестницы. Найдёшь пистолет, носи в кобуре до последнего.", "Достанете книжку по сборке патронов, и на токарном станке сами накатаете боезапас. Для начала хватает пистолета и крепкого лома.", "Глупо лезть за автоматом в первую смену. Возьми девятку с корешком, крутани гильзы на токарке или выменяй дробовик на Базаре.", nullptr, nullptr, "Начинай с лома или топора, чтобы не греметь на весь пролёт. Макаров и патроны чаще всего лежат в депо, метро и оружейных шкафах."},  // lore_first_gun
     {"Простые жильцы такое в руках не держат, отдача плечо выбьет. Разве что охрана да старые ходоки внизу.", "В бетоне бери дробовик или Калаш. Плазма жрёт редкие энергоячейки со щитовых Подстанции и сейфа под турбинами.", "Тяжёлый огонь жжёт плоть и стекло вокруг. Неси такое вниз лишь тогда, когда простой свинец уже бессилен.", "На верхних пролётах берите нарезной автомат, а плазму берегите строго под энергоячейки нижнего яруса.", "Накопишь схем, бери Калаш на Базаре и трави сталь на Подстанции. Там в ящиках лежат ячейки и гаусс.", nullptr, nullptr, "На Базаре хватает девятки и дроби. Калаш нужен под броню, а ячейки плазмы ждут на Подстанции и в Реакторе."},  // lore_arms_tier
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // meeting_entry_fork
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Очнулся? Не вскакивай, давление ещё гуляет. Вода на тумбочке, вещи в шкафчике у двери. Отойдёшь, подойди, поговорим."},  // olga_meeting
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Эвакогруппа привезла тебя одного, до остальных не дошли. Тот ярус накрыло намертво, назад ходу нет, так что обживайся здесь."},  // olga_aftermath
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Погоди, руки в солидоле... А, ты тот самый, с койки у Ольги? Верстак свободный, железку подлатать надо или так зашёл, поглазеть?"},  // yakov_meeting
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Та волна шла не по графику, трубы ещё за десять минут завыли. Сверху заслонки перекинули и слили всё в жилые ярусы."},  // yakov_samosbor
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Ты с того яруса, что во вторник накрыло? Слушай, без обид, я не знал, кто там сидит. Нужно было сбросить волну, ну ты же выжил."},  // viktor_meeting
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Драться нам с тобой незачем, свои замеры я уже снял. Хочешь знать, куда волну увели, забирай копию ведомости и разойдёмся."},  // viktor_papers
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Дверью не хлопай, замок и так на одном винте держится. Хлеб ещё с вечера вышел, сбегай в ларёк на пролёте, пока очередь не встала."},  // mother_meeting
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Ну наконец-то. Ведомость из сто третьего так и не принесли, коллегия уже через полчаса. Сходи сам, без неё не возвращайся."},  // chief_meeting
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Ремень подтяни, боец. Сходишь на правое крыло, проверишь заслонку и доложишь, какого чёрта датчик тяги опять мигает. Бегом."},  // sergeant_meeting
+    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "Руки от штатива убери, проба ещё тёплая! Сбегай во второй бокс за бланком цепочки, мне журнал до пересменки закрывать."},  // supervisor_meeting
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
@@ -1295,6 +1328,39 @@ inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswe
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_cryo_vault
     DialogueAnswer{{142, kNoCond}, Deed{}, kDialogueAnyResult, 0, 286},  // supply_fork
     DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 287},  // supply_fork
+    DialogueAnswer{{204, kNoCond}, Deed{}, kDialogueAnyResult, 0, 294},  // meeting_entry_fork
+    DialogueAnswer{{206, kNoCond}, Deed{}, kDialogueAnyResult, 0, 296},  // meeting_entry_fork
+    DialogueAnswer{{208, kNoCond}, Deed{}, kDialogueAnyResult, 0, 298},  // meeting_entry_fork
+    DialogueAnswer{{210, kNoCond}, Deed{}, kDialogueAnyResult, 0, 300},  // meeting_entry_fork
+    DialogueAnswer{{212, kNoCond}, Deed{}, kDialogueAnyResult, 0, 301},  // meeting_entry_fork
+    DialogueAnswer{{214, kNoCond}, Deed{}, kDialogueAnyResult, 0, 302},  // meeting_entry_fork
+    DialogueAnswer{{216, kNoCond}, Deed{}, kDialogueAnyResult, 0, 303},  // meeting_entry_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // meeting_entry_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 295},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 297},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 299},  // viktor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // viktor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // viktor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // mother_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // mother_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // mother_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // chief_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // chief_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // chief_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // sergeant_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // sergeant_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // sergeant_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // supervisor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // supervisor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // supervisor_meeting
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -1657,10 +1723,43 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "Назад",
     "",
     "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Что случилось на моём этаже?",
+    "Есть какая работёнка?",
+    "Давай меняться",
+    "Расспросить про дела",
+    "Пойду пройдусь",
+    "Ты говорил, волна шла не по графику?",
+    "Есть работа по мастерской?",
+    "Посмотрим, что у тебя на обмен",
+    "Расспросить про дела",
+    "Ладно, не отвлекаю",
+    "Из-за тебя там все легли.",
+    "Есть что на обмен?",
+    "Хватит болтать",
+    "Что ещё принести?",
+    "Гляну, что дома осталось",
+    "Скоро вернусь",
+    "Какое ещё поручение по кабинетам?",
+    "По бумагам и запасу сверимся",
+    "Пойду за ведомостью",
+    "Есть, готов к наряду",
+    "Нужно снаряжение со склада",
+    "Выполняю",
+    "Что ещё нужно по журналу?",
+    "Сверим расходники",
+    "Сейчас принесу",
 }};
 
 inline constexpr std::array<DialogueEntry, kDialogueEntryCount> kDialogueEntries = {{
-    DialogueEntry{kVerbSocial, DialogueCover::Npc, kNoCond, 0},  // meeting
+    DialogueEntry{kVerbSocial, DialogueCover::Npc, kNoCond, 293},  // meeting_entry_fork
 }};
 
 inline constexpr const char* kDialogueSlotNames[] = {
