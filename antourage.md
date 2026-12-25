@@ -28,7 +28,7 @@
 > `shaders/shard.{vert,frag}`, `shaders/particle.{vert,frag}` ·
 > Tests: `tests/suite_antourage.inl` ·
 > Related: [props.md](history/props.md), [destruct.md](history/destruct.md),
-> [render.md](render.md), [floors.md](floors.md)
+> [render.md](history/render.md), [floors.md](floors.md)
 
 Этаж строит геометрию — 128³ ячеек и 8³ субвокселей в каждой. **Антураж** —
 второй проход поверх готовой сетки: трубы вдоль стен, провисающие провода,
@@ -397,7 +397,7 @@ carve-а ([history/destruct.md]). Carve умеет только превраща
     `DetachedPiece` пока носят скалярный `yaw` — производитель пишет
     `quat_about_z(yaw)`; полная 3D-ориентация в данных антуража (и перевод
     сорванных труб на общий путь) — шаг 1б.
-* **Свет и спавн под правило §11 не приводились** ([problems.md]): «всё на
+* **Свет и спавн под правило §11 не приводились** ([history/problems.md]): «всё на
   первом этаже» проверено и опровергнуто только для труб.
 
 ## Известные границы (честно)

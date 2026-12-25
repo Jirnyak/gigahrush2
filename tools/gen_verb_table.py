@@ -5,7 +5,7 @@ THE VERB VOCABULARY (CANON S12.2-S12.3): one table of verbs is the shared
 language of five tables — what a prop PROVIDES, what an item SATISFIES, what a
 room OFFERS, what an agent WANTS, and what a deed IS (S19). K — the vector
 length every one of them speaks — comes from this CSV's row count and exists
-nowhere in code as a literal; that is the whole point (rooms-object gate A).
+nowhere in code as a literal; that is the whole point.
 
 Same contract as gen_effect_table.py / gen_material_table.py: the CSV is the
 truth, the generated header is committed so the build needs no Python, an

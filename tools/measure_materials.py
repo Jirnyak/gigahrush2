@@ -14,7 +14,7 @@ mottled; rubber tiles are genuinely flat; the numbers say so rather than a guess
     python tools/measure_materials.py [--pack <dir>]
 
 Colour space matters and is the easy thing to get wrong: source JPGs are sRGB-
-encoded, the shader works in LINEAR and encodes at the very end (render.md), so the
+encoded, the shader works in LINEAR and encodes at the very end, so the
 mean MUST be taken after linearising. Averaging sRGB values gives a systematically
 too-bright answer — for a mid-grey the error is about 2x.
 

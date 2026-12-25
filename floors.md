@@ -78,8 +78,8 @@ elevator target (floor number)  ──►  FloorRegistry  ──►  ModuleId  �
 
 **Global (engine-wide singletons), shared by all floors:**
 
-- Monster tables ([monsters.md](monsters.md))
-- Loot tables ([items.md](items.md))
+- Monster tables ([monsters.md](history/monsters.md))
+- Loot tables ([items.md](history/items.md))
 - Prop tables ([props.md](history/props.md))
 - Macro NPC population model ([macrosim.md](history/macrosim.md), [npcs.md](npcs.md))
 
@@ -108,7 +108,7 @@ CANON S23.
 
 - **`kRoomAffordance`** — intent → the RoomBit mask that satisfies it
   (eat/drink → Kitchen, toilet → Bathroom, sleep → Living). This is the table
-  that ended "IntentFlee is the only owning intent" ([history/ai.md], [problems.md] §27).
+  that ended "IntentFlee is the only owning intent" ([history/ai.md], [history/problems.md] §27).
 - **`kRoomRecovery`** — RoomBit → what one second inside does to a `Needs` row,
   ported from the reference's `needs.ts:253-280`. The kitchen CHARGES for itself:
   it queues the digestion that later wins `IntentToilet`, so kitchen → bathroom
@@ -344,7 +344,7 @@ dispatch tables — never a branch.
 **Why the fork exists at all.** Attaching anything to geometry that is about to
 change under it is the bug class this closes: pipes were routed and lamps hung
 against pristine geometry, and only then did the snapshot turn their anchors back
-into the holes the player had blown ([problems.md](problems.md) §42).
+into the holes the player had blown ([problems.md](history/problems.md) §42).
 
 **Шаг 4 не имеет ветки restore/generate сознательно.** До 2026-09-23 агрегаты
 сред печёл `medium_revive` только на restore, а генераторы считали их сами —
@@ -352,7 +352,7 @@ into the holes the player had blown ([problems.md](problems.md) §42).
 строки материала, отчего висящая куча рыхлого из сейва не просыпалась ничем).
 Вопрос «что в этой клетке» не зависит от того, пришла она с диска или из
 генератора. Прежде обходов такого рода было ЧЕТЫРЕ независимых, и каждый
-разрешал ту же страницу: 2015 мс на этаже в 1.54 млн страниц (problems.md §76).
+разрешал ту же страницу: 2015 мс на этаже в 1.54 млн страниц (history/problems.md §76).
 
 **Measured** (floor 0, Release, printed by every run as TWO lines —
 `[floor] N: laws … | … | rules …` and `[floor] N: awaken … | … страниц, …
@@ -397,8 +397,8 @@ revived:
 
 ## Connections
 
-Built on [world.md](history/world.md); consumes global [monsters.md](monsters.md) /
-[items.md](items.md) / [macrosim.md](history/macrosim.md); reached via
+Built on [world.md](history/world.md); consumes global [monsters.md](history/monsters.md) /
+[items.md](history/items.md) / [macrosim.md](history/macrosim.md); reached via
 [elevators.md](history/elevators.md); bakes [antourage.md](antourage.md) and
 `ZoneNav` + `LightVisBake` (`RebakeScheduler`) on load; places [props.md](history/props.md);
 may install [gravity.md](history/gravity.md) / [fields.md](history/fields.md) overrides.

@@ -4,7 +4,7 @@
 //
 // Cell material ids — the shared vocabulary between the generators that WRITE
 // cells and the render pass that gives them a colour. `CellType` is an opaque
-// uint16 to the engine ([voxels.md]); these constants are the game's meanings
+// uint16 to the engine; these constants are the game's meanings
 // for it. They live in world/ because the render pass needs them and render
 // must never include game/ ([ARCHITECTURE.md] layering). A material id is a
 // LABEL: the only tables keyed on it are generated siblings of this file.

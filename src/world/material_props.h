@@ -636,7 +636,7 @@ inline CellType material_detach_product(CellType t) {
     return t < kMatCount ? kMatDetachProduct[t] : t;
 }
 
-// СВЕТОМАТЕРИАЛЫ ([ddalight.md]): light_radius_mm != 0 — ячейки этого
+// СВЕТОМАТЕРИАЛЫ: light_radius_mm != 0 — ячейки этого
 // материала излучают; бейк этажа кластеризует их в статические эмиттеры
 // (game/light_bake.h). Цвет источника = альбедо материала, переведённое в
 // линейный (core/colour.h): нарисованный неон светит тем цветом, каким
@@ -1110,8 +1110,7 @@ inline bool material_emits_light(CellType t) {
     return t < kMatCount && kMatLightRadiusMm[t] != 0 && kMatLightIntensityE3[t] != 0;
 }
 
-// ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (data/materials.csv light_transparent; решение
-// владельца 2026-08-24, neon-topology): теневой луч и бейк видимости прощают
+// ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (data/materials.csv light_transparent): теневой луч и бейк видимости прощают
 // субвоксель, если его материал ПРОЗРАЧЕН — а не если светится. Воздух и
 // эмиттеры прозрачны по построению (выведено кодогеном); стекло — строкой
 // CSV: свет проходит, материя стоит. Оба места одного закона читают эту

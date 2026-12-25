@@ -54,7 +54,7 @@ PresenceId presence_register(const PresenceRegistration& reg) {
     if (reg.name == nullptr || *reg.name == '\0') {
         std::fprintf(stderr,
                      "[presence] ОТКАЗ: потребитель без имени. Белый список "
-                     "обязан быть поимённым (matwej.md §23.6) — строка в "
+                     "обязан быть поимённым — строка в "
                      "отчёте и есть доказательство, что регистрация законна.\n");
         return kInvalidPresenceId;
     }

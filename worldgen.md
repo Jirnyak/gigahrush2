@@ -54,4 +54,4 @@ separate `fluid_step` / `kFluidField` pipeline is gone: `padic_apply_rules`
 seeds standing water directly as `kMatWater` sub-voxels (`materialize_sub_page`
 + `medium_recount` in [src/world/medium.h](src/world/medium.h)) inside lattice
 pits (skipping lift shafts) and stair sumps, simulated by the cellular medium
-automaton. See [problems.md](problems.md) §13 for the historical context.
+automaton. See [problems.md](history/problems.md) §13 for the historical context.

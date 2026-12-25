@@ -289,7 +289,7 @@ INFRA — `cableCellBits` «32 КиБ» (256 КиБ); BIOMECH — «добавл
 - Новые среды (вчера разрешено): метан — строка `materials.csv` (газ, плотность ~0,66 кг/м³,
   `blast_g_per_kg` из теплоты сгорания), `transitions.csv` (`methane,fire,touch,fire` и `blast`),
   сосуд `gas_cylinder` в `props.csv` с `fill_mat=methane`. Расстановку в модуле — согласовать с
-  Jirnyak (геометрия и расстановка модулей — его, problems.md §90.5).
+  Jirnyak (геометрия и расстановка модулей — его, history/problems.md §90.5).
 - Портреты для З8 — 17 реальных файлов ГХ1 (`bandit_f_1`, `bandit_m_1`, `bandit_m_2`,
   `citizen_f_1`, `citizen_m_1`, `cultist_f_1`, `cultist_m_1`, `liquidator_f_1`, `liquidator_m_1/3/5/6`,
   `scientist_f_1/2`, `scientist_m_1/2/3`); копировать картинки вместе с читателем З8. Файлы

@@ -8,8 +8,8 @@ hard errors, never silent defaults.
     python tools/gen_prop_table.py
 
 WHY THIS TABLE EXISTS. Spawn sites must not hardcode PropShape ordinals,
-emissive, matId or RGB in .cpp (jirnyak.md data-driven content rules, same as
-items/mobs). One row per authored prop id; spawn sites look up by PropId / string id hash and
+emissive, matId or RGB in .cpp, same as items/mobs.
+One row per authored prop id; spawn sites look up by PropId / string id hash and
 never embed shape/emissive literals.
 
 shape is the PropShape ordinal from render/prop_mesh.h (0..28). game never

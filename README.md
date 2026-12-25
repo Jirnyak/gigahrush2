@@ -58,7 +58,7 @@
 ```
 
 ### 1. Active Floor Topology & Torus
-- **128³ Cell Grid:** Active floor is a $128 \times 128 \times 128$ toroidal world. `kMacroDim = 128` cells at `kCellSize = 2.0` m, so **`kWorldExtent = 256` m** — the wrap period is the METRE extent, never the cell count. (Writing 128 here is the half-period mistake `problems.md` §7 cost a month to find.)
+- **128³ Cell Grid:** Active floor is a $128 \times 128 \times 128$ toroidal world. `kMacroDim = 128` cells at `kCellSize = 2.0` m, so **`kWorldExtent = 256` m** — the wrap period is the METRE extent, never the cell count. (Writing 128 here is the half-period mistake `history/problems.md` §7 cost a month to find.)
 - **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by the material table (`data/materials.csv`, including honest `rubble_*` variants) and the transition table (`data/transitions.csv`).
 - **Engineering networks:** removed 2026-12-20 (route-and-node graph, lamp power, breakers). The form will be decided after the core frame is closed; visible pipes are antourage.
 - **Toroidal Wrapping:** X, Y, and Z axes wrap seamlessly (`wrap_macro` / `wrap_delta`). Falling off any face re-enters from the opposite side. Level stack (W axis) does not wrap.
@@ -94,7 +94,7 @@
 - **Probabilistic Voxel Erosion:** Material table maps damage types to destruction probability (zero-alloc, no per-voxel HP). Auto bursts on walls chip sub-voxel paint.
 
 ### 7. Inventory Grid, Craft & Body-Segment Equipment
-- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over the item table (`data/items.csv`), 185 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
+- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over the item table (`data/items.csv`), 185 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](history/items.md), [encumbrance.h](src/game/encumbrance.h)).
 - **Body-Segment Slots:** Equipment slots map directly to body segments in `data/prop_forms.csv` (`arm_l` / `arm_r` / `torso` … in [src/game/equip.h](src/game/equip.h); `off` bitmask toggles active items on any equipped segment such as hand lamps).
 - **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$) with zero item respawn.
 
@@ -113,7 +113,7 @@
 
 **Reference.** The live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) ·
 [CANON.md](CANON.md) (decision history by system, S1–S35) · [TECHDEBT.md](TECHDEBT.md) (live defects) · [STANDS.md](STANDS.md) (what the owner still has to see in a running build) ·
-[problems.md](problems.md) (the old defect registry, mostly about removed code) · `history/` (retired documents: read as a chronicle, never as current code).
+[problems.md](history/problems.md) (the old defect registry, mostly about removed code) · `history/` (retired documents: read as a chronicle, never as current code).
 
 **Team & Credits (equal revenue-share partners, 33/33/33):**
 - **Jirnyak** — **Creator, Game Director & Lead Architect** (franchise & world vision, `BASIS.md`/`GAME.md`, core engine architecture, final call on design & core).
@@ -160,9 +160,9 @@ from the reasoning half on purpose.
 
 | Layer | Documents |
 |---|---|
-| World / voxels | [voxels.md](voxels.md) · [ddalight.md](ddalight.md) |
-| Game layer | [floors.md](floors.md) · [npcs.md](npcs.md) · [monsters.md](monsters.md) · [items.md](items.md) · [inventory.md](inventory.md) · [antourage.md](antourage.md) · [conversation.md](conversation.md) |
-| Platform / UI / Audio | [render.md](render.md) · [camera.md](camera.md) · [audio.md](audio.md) · [hud.md](hud.md) |
+| World / voxels | [voxels.md](history/voxels.md) · [ddalight.md](history/ddalight.md) |
+| Game layer | [floors.md](floors.md) · [npcs.md](npcs.md) · [monsters.md](history/monsters.md) · [items.md](history/items.md) · [inventory.md](history/inventory.md) · [antourage.md](antourage.md) · [conversation.md](conversation.md) |
+| Platform / UI / Audio | [render.md](history/render.md) · [camera.md](camera.md) · [audio.md](audio.md) · [hud.md](hud.md) |
 | Cross-cutting / QA | [performance.md](performance.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |
 
 ---
@@ -209,7 +209,7 @@ cmake --install build --prefix dist/gigahrush2
 
 > Run from the repo root (or from the staged install directory with `shaders/` and
 > `data/textures/` beside the binary): `data/textures` is resolved relative to the
-> working directory or `GIGA_TEXTURE_DIR` ([problems.md](problems.md) §31).
+> working directory or `GIGA_TEXTURE_DIR` ([problems.md](history/problems.md) §31).
 
 ---
 

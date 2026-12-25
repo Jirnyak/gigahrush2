@@ -410,8 +410,8 @@ if(NOT _giga_lgrid_h MATCHES "kGridCellMeters = ([0-9.]+)f")
     message(FATAL_ERROR "cannot parse kGridCellMeters out of src/render/gpu_light_grid.h.")
 endif()
 set(_giga_lgrid_cell ${CMAKE_MATCH_1})
-# Байты клетки светосетки — КОРНЕВАЯ константа раскладки LightGridCell
-# (решение владельца: 256 Б = счётчик + 63 id, light-visibility-bake.md).
+# Байты клетки светосетки — КОРНЕВАЯ константа раскладки LightGridCell:
+# 256 Б = счётчик + 63 id.
 # Шейдеры выводят число слотов сами: GIGA_LIGHT_CELL_BYTES / 4 - 1.
 if(NOT _giga_lgrid_h MATCHES "kGridCellBytes = ([0-9]+)")
     message(FATAL_ERROR "cannot parse kGridCellBytes out of src/render/gpu_light_grid.h.")
@@ -523,8 +523,7 @@ foreach(_sh prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag 
     list(APPEND _giga_spv_files ${_giga_spv_dir}/${_sh}.spv)
 endforeach()
 
-# ПОЛУРЕЗНЫЙ СВЕТОВОЙ ПОЛУПАСС (ddalight.md, решение владельца 2026-08-24
-# после опровержения квад-теней): третий модуль raymarch.frag — производитель
+# ПОЛУРЕЗНЫЙ СВЕТОВОЙ ПОЛУПАСС: третий модуль raymarch.frag — производитель
 # света на полразрешения (свой первичный DDA + surface_light со всеми
 # теневыми лучами), фрагментов вчетверо меньше при любом разрешении рендера.
 add_custom_command(
@@ -661,11 +660,7 @@ endif()
 # гейт. Когда он стоял внутри, выключение тестов приводило к тому, что CMake
 # переставал ПИСАТЬ build/CTestTestfile.cmake, но и не УДАЛЯЛ старый: файл
 # переживал переконфигурацию, ctest находил его и запускал бинарники прошлой
-# сборки. Замерено 2026-09-23 в рабочем дереве владельца: `GIGA_BUILD_TESTS`
-# стоял OFF, `grep -c game_test build/Makefile` = 0 (сборка не производила ни
-# одной тестовой цели и молчала), а ctest печатал зелёные 8/8 на бинарниках от
-# 13-15 сентября. Это ровно «зелёная сюита на устаревших бинарниках» — класс
-# дефекта, которым соседний проект закрыл целую сессию (problems.md §22).
+# сборки.
 # Снаружи `if` CMake перезаписывает CTestTestfile.cmake БЕЗ тестов, и ctest
 # честно отвечает «No tests were found» вместо зелёного вранья.
 enable_testing()

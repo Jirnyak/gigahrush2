@@ -10,7 +10,7 @@
 
 > **Status: macro pool + embodiment + one-live-floor streaming built; macro tick
 > BUILT** (migration #10c + social #10d; `macroSim.step` runs every `kSimHz*2`
-> ticks — though from inside the 125 Hz loop, which [problems.md](problems.md)
+> ticks — though from inside the 125 Hz loop, which [problems.md](history/problems.md)
 > §21 files as a law violation). Aggregate trade/economy still pending. Game layer (`src/game/`, the `giga_game` library), on top of the ECS
 > ([ecs.md](history/ecs.md)) and macro simulation ([macrosim.md](history/macrosim.md)).
 >
@@ -118,7 +118,7 @@ Each NPC row carries (`src/game/npc_pool.h`):
   **вычисляемый** ([npcs.md], решение владельца 16.12.2026): источник один —
   `max_hp(id)` читается из RPG-листа записи, как в MMORPG; колонка
   `maxHp_` и её body-потолок снесены вместе с ней.
-- **Inventory** — a full **inline 8×8 `Inventory`** ([items.md](items.md)),
+- **Inventory** — a full **inline 8×8 `Inventory`** ([items.md](history/items.md)),
   carried by *every* NPC in the macro row, not just embodied ones (`512 B` =
   `8 B × 64` slots with `u16 count` and `u16 charge`). No macro/embodied
   special case: embodiment shares the same pool row. See [src/game/inventory.h](src/game/inventory.h).
@@ -286,5 +286,5 @@ and embodied ticks do O(1) reads, never per-NPC BFS/A* in the hot path
 ## Connections
 
 Advanced by [macrosim.md](history/macrosim.md); shares monster kinds with
-[monsters.md](monsters.md); weighted by [floors.md](floors.md); embodied onto
+[monsters.md](history/monsters.md); weighted by [floors.md](floors.md); embodied onto
 [ecs.md](history/ecs.md) systems.

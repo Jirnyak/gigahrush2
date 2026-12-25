@@ -25,7 +25,7 @@ That changes what "optimize" means, and the whole engine leans into it.
 |----------|--------|-------------|
 | **Disk / storage** | Effectively unlimited | Persist visited floors cleanly (`floor_<N>.sav` v9 uses delta geometry over deterministic generation + RLE fallback; `run.sav` v31 stores run state + macro pool). |
 | **GPU** | Effectively unlimited — **draw *and* compute** | Raymarch the `VoxelMirror`, run lighting/shadows, and run the S16 cellular medium automaton (`GpuMediumPass` + `medium_sim.comp`) in-place over `VoxelMirror::pagePool`. Pool capacity scales on demand via `fit_pool_` (`voxel_mirror.cpp`) within VRAM spill threshold and `maxStorageBufferRange`. |
-| **RAM** | ~8 GB soft guideline (16–32 GB hard, [problems.md](problems.md) §89.4) | Generous for dense 128³ macro structures and `ZoneNav` / `SubField`s without cramping systems. |
+| **RAM** | ~8 GB soft guideline (16–32 GB hard, [problems.md](history/problems.md) §89.4) | Generous for dense 128³ macro structures and `ZoneNav` / `SubField`s without cramping systems. |
 | **CPU** | **The real bottleneck — spent on _agents_** | Every per-tick cost matters. CPU runs live **agents** (player + embodied NPCs/mobs: `guide_step`, swept-AABB `physics_step`, `rigid_body_step` with F1 presence bubble). The agent tick must stay **O(n)** in live agents. |
 | **Load time** | **Unbounded / async-hidden** | Expensive precomputation runs at floor entry or asynchronously in `RebakeScheduler` / `start_prebuild` during elevator travel, not in the sim tick. |
 
@@ -49,7 +49,7 @@ the split is deliberate:
   old 8.33 ms budget. The `1.0f / 120.0f` literal is FIXED — `tests/sim_bench.cpp:60`
   is now `constexpr float kDt = kSimDt;` — but the benchmark's results-table header
   still prints `@120Hz @60Hz` over numbers computed at 125 Hz, and its `FAITHFUL`
-  verdict compares RUNTIMES, not trajectories ([problems.md] §36), so the multicore
+  verdict compares RUNTIMES, not trajectories ([history/problems.md] §36), so the multicore
   figure is not yet a number to quote either.
 
   **The agent tick is still SINGLE-THREADED.** `core/jobs.h`'s `parallel_for` is
@@ -64,7 +64,7 @@ the split is deliberate:
   / `"medium_mobile"` via a fenced two-way readback seam ([fluid.md](history/fluid.md)).
 
 **Everything is cells.** Fluids, gases, heat, destructibility — all of it is the
-same dense macro grid ([voxels.md](voxels.md)) advanced by GPU stencils, not
+same dense macro grid ([voxels.md](history/voxels.md)) advanced by GPU stencils, not
 bespoke systems. One uniform substrate, one code path.
 
 **The dense sub-voxel wall.** Dense fields are cheap *at macro resolution*: 128³
@@ -98,7 +98,7 @@ dense layout genuinely blows the RAM budget.
   front on sparse floors like Khrushi/Blame; `stainPool_` is capped at
   `kStainPageCap = 16384` pages = 32 MiB). Uniform/all-zero pages collapse via
   `floor_awaken`, `settle_uniform_pages`, and the background collapse cursor.
-- The macro grid itself is already dense SoA ([voxels.md](voxels.md)); keep new
+- The macro grid itself is already dense SoA ([voxels.md](history/voxels.md)); keep new
   world state in the same shape.
 
 **Elegance, universality, minimalism.** Data-oriented design is the aesthetic:
@@ -120,7 +120,7 @@ memory / tables that the tick reads in O(1):
   so `guide_step` reads two tables per tick.
 - **Lighting.** Bake light emitter fields (`EmitterField`) and lamp visibility
   (`LightVisBake`, with disk cache and partial `LightVisPatch` on carve);
-  dynamic lighting/shadows are a GPU concern ([render.md](render.md)), not a CPU
+  dynamic lighting/shadows are a GPU concern ([render.md](history/render.md)), not a CPU
   tick cost.
 - **The tick is O(n).** Each simulation step must be linear in the number of live
   entities and active cells — a single pass over contiguous arrays via EnTT
@@ -380,7 +380,7 @@ build-win\gigahrush2.exe --shot up.png --frames 200 --floor 6 --no-hud --no-soun
 
 ## Connections
 
-Shapes [voxels.md](voxels.md) (dense SoA grid), [fields.md](history/fields.md) (dense
+Shapes [voxels.md](history/voxels.md) (dense SoA grid), [fields.md](history/fields.md) (dense
 typed fields), [macrosim.md](history/macrosim.md) / [npcs.md](npcs.md) (baked macro
 model, O(n) tick), and the nav/lighting bakes referenced in
 [floors.md](floors.md). Governed by [AGENTS.md](AGENTS.md) §Performance first.

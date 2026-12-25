@@ -490,9 +490,6 @@ if(EXISTS "${_giga_props_csv}")
     endif()
 endif()
 # ---- Rule: РАССТОЯНИЕ ДО НАБЛЮДАТЕЛЯ ЧИТАЕТ ТОЛЬКО `presence` --------------
-# (matwej.md §23.6 «Единственность» + §23.6 «Изотропия не нарушена», инкремент
-#  H из §21; решение владельца 2026-11-05, правило поставлено с F0 2026-11-06.)
-#
 # ЗАКОН. Симуляция в этом движке ИЗОТРОПНА: каждый воплощённый получает проход
 # независимо от расстояния до игрока (CANON S16; подтверждено и уроком ГХ1
 # `alife.md:536` — «дешёвый бой, кэш целей и локальные кулдауны решений — это
@@ -529,8 +526,7 @@ endif()
 #   * `giga-check: allow` с причиной на той же строке — та же лазейка, что у
 #     всего файла, и она греппируема.
 #
-# БЕЛЫЙ СПИСОК ПОИМЁННЫЙ (§23.6: «список зарегистрированных — белый,
-# поимённый, и он печатается»). Сегодня в нём ДВА файла — владелец вопроса:
+# БЕЛЫЙ СПИСОК ПОИМЁННЫЙ, и он печатается. Сегодня в нём ДВА файла — владелец вопроса:
 #   * src/sim/presence.h
 #   * src/sim/presence.cpp
 # Сказано вслух: на 2026-11-06 оба файла проходят правило и БЕЗ исключения —
@@ -555,7 +551,7 @@ set(GIGA_PRESENCE_OWNER
 foreach(_po IN LISTS GIGA_PRESENCE_OWNER)
     if(NOT EXISTS "${GIGA_ROOT}/${_po}")
         list(APPEND GIGA_FAILURES
-            "${_po}:1: владельца вопроса «где наблюдатель» нет на месте — запрет на камерные радиусы в sim/game ослеп и охраняет пустоту. Либо система присутствия переехала и правило устарело, либо она снесена: и то и другое решает человек (matwej.md §24.8), молчать нельзя.")
+            "${_po}:1: владельца вопроса «где наблюдатель» нет на месте — запрет на камерные радиусы в sim/game ослеп и охраняет пустоту. Либо система присутствия переехала и правило устарело, либо она снесена: и то и другое решает человек, молчать нельзя.")
     endif()
 endforeach()
 
@@ -592,7 +588,7 @@ foreach(_bf IN LISTS _cand_bubble)
         if(_l MATCHES "${GIGA_BUBBLE_RE}")
             file(RELATIVE_PATH _bubble_rel "${GIGA_ROOT}" "${_bf}")
             list(APPEND GIGA_FAILURES
-                "${_bubble_rel}:${_ln}: '${CMAKE_MATCH_2}' — чтение расстояния до наблюдателя в sim/game. Симуляция ИЗОТРОПНА: каждый воплощённый получает проход независимо от расстояния до игрока (matwej.md §23.6, инкремент H). Удешевлять по удалённости можно ТОЛЬКО через систему присутствия [sim/presence.h]: presence_register с уровнем, классом, бюджетом и ЗАМЕРЕННОЙ ценой штуки, и только если суспенд КОММУТИРУЕТ с миром (§23.1). Регистрировать потребителя, чей выход читают навигация, клиренс, нужды или решатель, нельзя вовсе — это решение владельца (§24.8). Геймплейный радиус (`playerPos` обыска и охоты) — другой предмет и он жив.")
+                "${_bubble_rel}:${_ln}: '${CMAKE_MATCH_2}' — чтение расстояния до наблюдателя в sim/game. Симуляция ИЗОТРОПНА: каждый воплощённый получает проход независимо от расстояния до игрока. Удешевлять по удалённости можно ТОЛЬКО через систему присутствия [sim/presence.h]: presence_register с уровнем, классом, бюджетом и ЗАМЕРЕННОЙ ценой штуки, и только если суспенд КОММУТИРУЕТ с миром. Регистрировать потребителя, чей выход читают навигация, клиренс, нужды или решатель, нельзя вовсе — это решение владельца. Геймплейный радиус (`playerPos` обыска и охоты) — другой предмет и он жив.")
         endif()
     endforeach()
 endforeach()
@@ -1286,18 +1282,13 @@ message("GIGA_INCLUDE_FORM lines=${_inc_seen}")
 # is PARTIAL wrapping: a distance computed with wrap_delta_f on two axes and a
 # bare subtraction on the third. Every such window is a seam bug — the entity
 # 2 m across the seam reads as ~254 m away on the unwrapped axis.
-# markoaudit/systems/05-torus.md §1.2 lists the live instances and their
-# symptoms (interaction/loot/possession blind at the y seam, hearing and 3D
-# audio deaf through the z seam, grenade and ricochet leaving the world).
 #
 # Mechanics: every src/ line mentioning wrap_delta opens a window of 4 lines
 # above to 7 below (the shape of one distance computation). The window's
 # wrapped axes are the first arguments of its wrap_delta_f calls; its raw axes
 # are same-axis bare subtractions (`a.y - b.y`). Wrapping SOME axes while
 # subtracting ANOTHER bare is the finding. A window that wraps nothing is NOT:
-# purely local math is allowed to be flat; the crime is mixing. Ported
-# 2026-08-18 from the audit's python scan, whose 11 hits were each verified by
-# hand with 0 false positives (05-torus.md §7.3-B).
+# purely local math is allowed to be flat; the crime is mixing.
 #
 # Any finding fails at its line: wrap the missing axis.
 set(GIGA_TRIPLE_WINDOWS 0)
@@ -1400,7 +1391,7 @@ foreach(_file IN LISTS _cand_wrap_delta)
         list(JOIN _missing "," _ms)
         math(EXPR _lineno "${_i} + 1")
         list(APPEND GIGA_FAILURES
-            "${_rel}:${_lineno}: incomplete toroidal triple — this window wraps [${_ws}] but subtracts [${_ms}] bare. Wrap the missing axis with wrap_delta_f (AGENTS.md: x/y/z wrap, symptoms in markoaudit/systems/05-torus.md §1.2).")
+            "${_rel}:${_lineno}: incomplete toroidal triple — this window wraps [${_ws}] but subtracts [${_ms}] bare. Wrap the missing axis with wrap_delta_f (AGENTS.md: x/y/z wrap).")
         set(_skip ${_hi})
     endforeach()
 endforeach()
@@ -1696,5 +1687,5 @@ endif()
 # the count proves the glob still saw the tree. CTest's PASS_REGULAR_EXPRESSION is a
 # single regex over the whole output and a list of them ORs rather than ANDs, so the
 # only way to demand BOTH is to emit them adjacent. Keep them on one line, in this
-# order, and keep the `=` spellings — Docs/specs/05 §2.1 and problems.md quote them.
+# order, and keep the `=` spellings — Docs/specs/05 §2.1 quotes them.
 message("GIGA_SOURCE_RULES=PASS files_scanned=${GIGA_FILES_SCANNED}")

@@ -261,7 +261,7 @@ def main():
         if (mats[-1]["light_radius_mm"] == 0) != (mats[-1]["light_intensity_e3"] == 0):
             die("row %d (%s): light_radius_mm and light_intensity_e3 must be "
                 "both zero or both set" % (i, r["name"]))
-        # ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (решение владельца 2026-08-24, neon-topology):
+        # ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА:
         # колонка light_transparent руками ставится только стеклу; воздух и
         # эмиттеры прозрачны ПО ПОСТРОЕНИЮ (эмиттер не преграда своему свету,
         # воздух не преграда ничему) — их значение ВЫВОДИТСЯ, не назначается.
@@ -366,7 +366,7 @@ def main():
         fh.write("""//
 // Cell material ids — the shared vocabulary between the generators that WRITE
 // cells and the render pass that gives them a colour. `CellType` is an opaque
-// uint16 to the engine ([voxels.md]); these constants are the game's meanings
+// uint16 to the engine; these constants are the game's meanings
 // for it. They live in world/ because the render pass needs them and render
 // must never include game/ ([ARCHITECTURE.md] layering). A material id is a
 // LABEL: the only tables keyed on it are generated siblings of this file.
@@ -518,7 +518,7 @@ inline CellType material_detach_product(CellType t) {
     return t < kMatCount ? kMatDetachProduct[t] : t;
 }
 
-// СВЕТОМАТЕРИАЛЫ ([ddalight.md]): light_radius_mm != 0 — ячейки этого
+// СВЕТОМАТЕРИАЛЫ: light_radius_mm != 0 — ячейки этого
 // материала излучают; бейк этажа кластеризует их в статические эмиттеры
 // (game/light_bake.h). Цвет источника = альбедо материала, переведённое в
 // линейный (core/colour.h): нарисованный неон светит тем цветом, каким
@@ -542,8 +542,7 @@ inline bool material_emits_light(CellType t) {
     return t < kMatCount && kMatLightRadiusMm[t] != 0 && kMatLightIntensityE3[t] != 0;
 }
 
-// ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (data/materials.csv light_transparent; решение
-// владельца 2026-08-24, neon-topology): теневой луч и бейк видимости прощают
+// ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (data/materials.csv light_transparent): теневой луч и бейк видимости прощают
 // субвоксель, если его материал ПРОЗРАЧЕН — а не если светится. Воздух и
 // эмиттеры прозрачны по построению (выведено кодогеном); стекло — строкой
 // CSV: свет проходит, материя стоит. Оба места одного закона читают эту
@@ -776,7 +775,7 @@ inline constexpr int kTextureSetCount = %d;
 
         fh.write("// Самосвечение поверхности (albedo * kMatEmissive): нарисованный\n"
                  "// светоматериал читается источником даже в полной тьме; сам СВЕТ\n"
-                 "// от него в сетку кладёт бейк этажа ([ddalight.md]).\n")
+                 "// от него в сетку кладёт бейк этажа.\n")
         fh.write("const float kMatEmissive[%d] = float[%d](\n" % (n, n))
         fh.write(elements(["%.3f" % (m["emissive_e3"] * 0.001) for m in mats],
                           names))

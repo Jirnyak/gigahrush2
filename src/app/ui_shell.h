@@ -24,7 +24,6 @@ enum : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
 
 enum class UiWindow : std::uint8_t {
     None = 0,
-    // клеточная сетка ([inventory.md]); торговля — её deal-режим
     Inventory,
     // меню взаимодействия с NPC ([conversation.md]) — сменило
     Conversation,
