@@ -3,7 +3,7 @@
 Атом пишется `[!]вид:роль:объект:n`. Вид и роль — перечислители `CondAtomKind` и
 `CondRole` из src/game/condition_atom.h в нижнем регистре. У `deed` объект —
 `глагол[/таблица:имя строки]` (адрес разбирает object_ref), роль `world` — любой субъект. Виды до `BodyRungEnd` —
-вопросы ступени тел (их судит и читатель L7), после — ступени фракций. `debt` — долг, который названная роль помнит за другой. Читатель
+вопросы ступени тел (их судит и читатель L7), после — ступени фракций. `relation` и `debt` — отношение названной роли к другой и долг, который она за другой помнит. Читатель
 (перк, замок, разговор, контекст эффекта) объявляет, что он даёт
 условию: роли, предмет `@item`, ярус, суд каждый тик — и `check`
 отказывает строке, которую он не сможет судить или не по карману тику. Второй копии
@@ -249,12 +249,9 @@ def load():
                 if a.n is None or not (n_lo <= a.n <= n_hi):
                     raise CondError("%s: %s threshold %r outside [%d, %d]"
                                     % (cid, kind, a.n, n_lo, n_hi))
-                if kind == "relation" and role == "self":
-                    raise CondError("%s: relation of self to self is always the diagonal — "
-                                    "name the other role" % cid)
             c.atoms.append(a)
         c.roles = {a.role for a in c.atoms}
-        if any(a.kind == kinds["debt"][0] for a in c.atoms):
+        if any(a.kind in (kinds["relation"][0], kinds["debt"][0]) for a in c.atoms):
             c.roles |= {roles["self"], roles["partner"]}
         c.item = any(a.obj == "@item" for a in c.atoms)
         c.body = all(a.body for a in c.atoms)

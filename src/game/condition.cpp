@@ -6,6 +6,7 @@
 #include "game/chronicle.h"
 #include "game/faction_relations.h"
 #include "game/npc_pool.h"
+#include "game/prey.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
@@ -47,24 +48,23 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
             *v.chron, static_cast<VerbId>(a.arg), *v.body.tick, subject, a.obj));
         return true;
     }
+    const CondWho other = a.role == CondRole::Self ? c.partner : c.self;
+    NpcId mine = kInvalidNpc;
+    NpcId theirs = kInvalidNpc;
+    if (!cond_subject(v.body, who, mine) || !cond_subject(v.body, other, theirs)) return false;
+    const NpcPool& pool = *v.body.pool;
     if (a.kind == CondAtomKind::Debt) {
-        const CondWho other = a.role == CondRole::Self ? c.partner : c.self;
-        NpcId creditor = kInvalidNpc;
-        NpcId debtor = kInvalidNpc;
-        if (!cond_subject(v.body, who, creditor) || !cond_subject(v.body, other, debtor))
-            return false;
         constexpr std::uint32_t kMax = std::numeric_limits<std::int32_t>::max();
-        out = static_cast<std::int32_t>(std::min(v.body.pool->owed(creditor, debtor), kMax));
+        out = static_cast<std::int32_t>(std::min(pool.owed(mine, theirs), kMax));
         return true;
     }
-    NpcId them = kInvalidNpc;
-    NpcId me = kInvalidNpc;
-    if (a.kind != CondAtomKind::Relation || v.rel == nullptr ||
-        !cond_subject(v.body, who, them) || !cond_subject(v.body, c.self, me) ||
-        me == kInvalidNpc || them == kInvalidNpc)
+    if (a.kind != CondAtomKind::Relation || v.rel == nullptr || mine == kInvalidNpc ||
+        theirs == kInvalidNpc)
         return false;
-    out = v.rel->at(static_cast<std::uint8_t>(v.body.pool->faction(me)),
-                    static_cast<std::uint8_t>(v.body.pool->faction(them)));
+    out = relation_number(*v.body.reg, pool,
+                          v.rel->at(static_cast<std::uint8_t>(pool.faction(mine)),
+                                    static_cast<std::uint8_t>(pool.faction(theirs))),
+                          PairEnd{who.body, mine}, PairEnd{other.body, theirs});
     return true;
 }
 
