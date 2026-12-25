@@ -439,7 +439,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& trA = view.get<Transform>(ea);
         auto& trB = view.get<Transform>(eb);
         // Образ B у A — кратчайший вектор тора: пары через шов честные.
-        const vec3 dAB = wrap_delta3(trA.pos, trB.pos, kWorldExtent);
+        vec3 dAB = wrap_delta3(trA.pos, trB.pos, kWorldExtent);
         const float bound = rbA.radius + rbB.radius;
         if (dot(dAB, dAB) >= bound * bound) return;
         auto& vA = view.get<Velocity>(ea);
@@ -494,6 +494,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                     &trA, &rbA, rcA, n * -1.0f, depth);
                 else
                     contact_project(&trA, &rbA, rcA, &trB, &rbB, rcB, n, depth);
+                dAB = wrap_delta3(trA.pos, trB.pos, kWorldExtent);
                 const vec3 vpA = vA.v + cross(rbA.w, rcA);
                 const vec3 vpB = vB.v + cross(rbB.w, rcB);
                 const float vn = dot(vpB - vpA, n);
@@ -556,7 +557,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             return;
         const World* wG = stack.valid(trG.layer) ? &stack.layer(trG.layer) : nullptr;
         const AgentForm ag = agent_form(halfG);
-        const vec3 dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
+        vec3 dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
         const float bound = rb.radius + ag.bound;
         if (dot(dPG, dPG) >= bound * bound) return;
         const float agMassRaw =
@@ -597,7 +598,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 if (rb.asleep) {
                     rb.asleep = false; rb.sleepTicks = 0;
                 }
-                rb.touchedTick = true;
                 const float invSum = rb.invMass + invMassG;
                 if (invSum > 1e-9f) {
                     vec3 pushP = n * (-depth * (rb.invMass / invSum));
@@ -614,14 +614,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                             vec_axis(pushP, c) -= dc;
                     }
                     trP.pos += pushP;
+                    // Разность мест — заново: со старой уже вытолкнутую вещь толкает снова каждая пара сфер
+                    dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
                     moved = true;
                 }
                 const vec3 rcP = offP + n * rP;
                 const vec3 vpP = vP.v + cross(rb.w, rcP);
                 const float vn = dot(vG.v - vpP, n);
                 if (vn >= 0.0f) continue;
-                // Плоть агента: мягкая (почти не отдаёт) и цепкая. Вывод: у
-                // мяса нет упругого звона, а хват — это одежда и кожа.
                 constexpr float kFleshRestitution = 0.05f;
                 const float e_ =
                     (-vn > kBounceMinV)
