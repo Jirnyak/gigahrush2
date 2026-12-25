@@ -785,16 +785,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         reg.get<RigidBody>(e).chain = chain_root(e) + 1u;
 
     // Куча цепей по семь звеньев на решётке 0,7 м: 7,5 мкс на звено; 512 звеньев — 3,84 мс, половина тика 8 мс
-    static const PresenceId kLinkQueue = presence_register({
-        "rigid:links",
-        PresenceLevel::kFloor,
-        3.84f,
-        7.5f,
-        "проба очереди вне дерева: 256 цепей по 7 коробок падают кучей на решётке 0.7 м, считаются "
-        "ближние; одиночная коробка в такой же куче — 1.5 мкс",
-    });
+    constexpr std::uint32_t kLinkBudget = 512;
     // Без центров пузыря порядка «ближние первыми» нет: считаются все бодрые звенья
-    if (presence_center_count() != 0 && awakeCount > presence_budget_n(kLinkQueue)) {
+    if (presence_center_count() != 0 && awakeCount > kLinkBudget) {
         static thread_local std::vector<QueueLink> queueLinks;
         static thread_local std::vector<Entity> queueRoots;
         static thread_local std::vector<PresenceNear> queueNear;
@@ -812,10 +805,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         for (std::size_t i = 0; i < queueLinks.size(); ++i)
             if (i == 0 || queueLinks[i].root != queueLinks[i - 1].root)
                 queueRoots.push_back(queueLinks[i].root);
-        std::uint32_t left = presence_budget_n(kLinkQueue);
+        std::uint32_t left = kLinkBudget;
         queueNear.resize(std::min<std::size_t>(left, queueRoots.size()));
         const std::uint32_t got =
-            presence_query(kLinkQueue, queueRoots.data(), static_cast<std::uint32_t>(queueRoots.size()),
+            presence_query(queueRoots.data(), static_cast<std::uint32_t>(queueRoots.size()),
                            reg, queueNear.data(), static_cast<std::uint32_t>(queueNear.size()));
         std::uint32_t waiting = static_cast<std::uint32_t>(queueLinks.size());
         for (std::uint32_t i = 0; i < got; ++i) {

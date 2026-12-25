@@ -18,9 +18,6 @@ namespace giga::game {
 
 inline constexpr GravityRegime kBazaarGravity = GravityRegime::NegZ;
 
-inline constexpr int kBazaarGroundCoord = 3;
-
-
 inline constexpr std::uint32_t kBazaarGenVersion = 15;
 
 void bazaar_declare_rules(World& world, int number, std::uint32_t seed);

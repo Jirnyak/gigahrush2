@@ -17,7 +17,6 @@ class World;
 namespace giga::game {
 
 inline constexpr GravityRegime kHub_zeroGravity = GravityRegime::NegZ;
-inline constexpr int kHub_zeroGroundCoord = 3;
 inline constexpr std::uint32_t kHub_zeroGenVersion = 4u;
 
 inline constexpr int kHzSlabZ = 2;

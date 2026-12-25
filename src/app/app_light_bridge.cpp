@@ -15,7 +15,7 @@
 #include "game/light_table.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
-#include "sim/presence.h"
+#include "world/types.h"
 
 namespace giga::app {
 
@@ -69,7 +69,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
     }
     grid.clear_lights();
 
-    const float kFogRadius = giga::kPresenceVisibleRadius;
+    const float kFogRadius = kWorldExtent * kFogEndFrac;
     auto light_reaches_view = [&](const vec3& pos, float radius,
                                   float& outDistSq) {
         const float dx = wrap_delta_f(camPos.x, pos.x, kWorldExtent);

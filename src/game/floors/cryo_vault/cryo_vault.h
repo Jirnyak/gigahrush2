@@ -18,9 +18,6 @@ namespace giga::game {
 
 inline constexpr GravityRegime kCryo_vaultGravity = GravityRegime::NegZ;
 
-inline constexpr int kCryo_vaultGroundCoord = 3;
-
-
 inline constexpr std::uint32_t kCryo_vaultGenVersion = 13;
 
 inline constexpr int kCryoAtriumCx = 48;
