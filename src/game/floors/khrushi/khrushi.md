@@ -8,9 +8,9 @@
 
 | Файл | Назначение |
 |---|---|
-| `khrushi.h` | Константы модуля: гравитация `kKhrushiGravity = NegZ`, земля `kKhrushiGroundCoord = 3`, версия генерации `kKhrushiGenVersion = 24`, экспорт столбов, подъездов, крыш, тайников и переходов |
+| `khrushi.h` | Константы модуля: гравитация `kKhrushiGravity = NegZ`, земля `kKhrushiGroundCoord = 3`, версия генерации `kKhrushiGenVersion = 25`, экспорт столбов, подъездов, крыш, тайников и переходов |
 | `khrushi_gen.cpp` | Геометрия кварталов и панельных корпусов, подземные коллекторы, переходы между домами, `khrushi_rooms`, `khrushi_doorways`, `khrushi_bake_antourage` |
-| `khrushi_module.cpp` | `khrushi_place` (фонари, свет площадок и подъездов, мебель по глаголам `kKhrushiFurniture`, кнопки дверей) и `khrushi_points` (точки крыш и комнат) |
+| `khrushi_module.cpp` | `khrushi_place` (фонари, свет площадок и подъездов, мебель по глаголам `kKhrushiFurniture`, кнопки дверей) и `khrushi_points` (точки крыш и комнат, включая условную точку `is_mother_khrushi` в зале первого этажа) |
 
 ## Небо и уличная плита
 
@@ -80,6 +80,7 @@
 - `data/floors.csv` (строка `6,khrushi,1,...`): номер этажа, флаг старта
   (`kStartFloorNumber = 6`), лифт, материал двери `door_steel`, шахта `concrete`,
   население 380, доли фракций, опасность и возраст.
+- `data/personas.csv` и `data/conditions.csv`: в `khrushi_points` привязана одна условная точка `SpawnWho::ResidentCond` с `spawn_cond("is_mother_khrushi")` в первом жилом зале (`2x3` / `3x2`) на уровне `z = kKhrushiGroundCoord`.
 - `floor_gen.cpp` и `floor_modules.h`: привязка функций модуля (`place` в
   `khrushi_place`, `antourage` в `khrushi_bake_antourage`, `points` в
   `khrushi_points`), гравитация и версия генерации.
