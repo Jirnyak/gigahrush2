@@ -21,7 +21,6 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr float kPosePi = 3.14159265f;
 inline constexpr float kPoseTwoPi = 6.28318530f;
 
 vec3 axis_unit(int axis, float sign) {
@@ -33,22 +32,6 @@ vec3 axis_unit(int axis, float sign) {
 inline constexpr PoseDef kEmptyPose{};
 
 static_assert(kMaxFormSegs <= 32 && kMaxFormSockets <= 32, "сегменты и гнёзда формы — биты маски uint32");
-
-struct PoseWave {
-    float wave = 1.0f;
-    float osc = 0.0f;
-};
-
-PoseWave wave_at(const PoseDef& def, std::uint16_t phaseE3) {
-    PoseWave w;
-    const std::uint16_t clamped = phaseE3 > 1000u ? 1000u : phaseE3;
-    const float u = static_cast<float>(clamped) * 0.001f;
-    if (def.motion == PoseMotion::Cycle)
-        w.osc = std::sin(kPoseTwoPi * def.cycleFreq * u);
-    else if (def.motion == PoseMotion::Strike)
-        w.wave = 0.65f * std::sin(kPosePi * u) - 0.30f * std::sin(kPoseTwoPi * u);
-    return w;
-}
 
 float finite_or_zero(float v) { return std::isfinite(v) ? v : 0.0f; }
 
@@ -125,13 +108,17 @@ std::uint8_t aim_target(const FormDef& fd, const PoseSeg& ps, std::uint8_t socke
 std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& def,
                        std::uint16_t phaseE3, std::uint8_t holder, std::uint32_t reach,
                        float lookPitch, JointAngles& out, std::uint8_t* aim, std::uint32_t& posed) {
-    const PoseWave w = wave_at(def, phaseE3);
     std::uint32_t laid = 0;
+    if (def.keyCount == 0u) return laid;
+    std::uint8_t at = 0;
+    while (at + 1u < def.keyCount && def.key[at + 1u].phaseE3 <= phaseE3) ++at;
+    const PoseKey& key = def.key[at];
+    const float osc = std::sin(kPoseTwoPi * def.cycleFreq * 0.001f * static_cast<float>(phaseE3));
     for (std::uint16_t i = 0; i < fd.count; ++i) {
         const FormSegDef& sd = kFormSegs[fd.first + i];
         if (sd.parent == kFormNoParent) continue;
-        for (std::uint8_t k = 0; k < def.segCount && k < kPoseMaxSegs; ++k) {
-            const PoseSeg& ps = def.seg[k];
+        for (std::uint8_t k = 0; k < key.segCount; ++k) {
+            const PoseSeg& ps = key.seg[k];
             if (ps.driver != sd.partRole) continue;
             if (sd.socket != kFormNoSocket) {
                 if (sd.socket >= sockets || (reach & (1u << sd.socket)) == 0u) continue;
@@ -141,7 +128,7 @@ std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& d
                 laid |= 1u << sd.socket;
             }
             const float side = seg_side(sd);
-            out.pitch[i] = ps.pitch * w.wave + ps.swing * w.osc - ps.look * lookPitch;
+            out.pitch[i] = ps.pitch + ps.swing * osc - ps.look * lookPitch;
             out.yaw[i] = (side != 0.0f ? -side : 1.0f) * ps.yaw;
             aim[i] = ps.aim == FormRole::Count ? kNoAim : aim_target(fd, ps, sockets, holder, i);
             posed |= 1u << i;
@@ -217,14 +204,16 @@ void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, st
 
 static_assert(kMaxFormSegs <= kMaxPoseParts, "форма длиннее ёмкости PoseDrive — подними kMaxPoseParts");
 
-BodyFrame body_frame(const GravityFrame& g, vec3 look) {
+BodyFrame body_frame(const GravityFrame& g, vec3 look, const quat& held) {
     BodyFrame f;
     f.up = axis_unit(g.axis, static_cast<float>(g.upSign));
-    // Проекция взгляда на плоскость ходьбы: вертикальная доля взгляда (игрок
-    // смотрит под ноги) не наклоняет тело.
-    const vec3 flat = look - f.up * dot(look, f.up);
-    const float len = length(flat);
-    f.fwd = len > 1e-3f ? flat * (1.0f / len) : axis_unit(g.tanA, 1.0f);
+    // Ось мира — только телу, чей поворот ещё не стоит в режиме этажа
+    f.fwd = axis_unit(g.tanA, 1.0f);
+    for (const vec3& d : {quat_rotate(held, vec3{1.0f, 0.0f, 0.0f}), look}) {
+        const vec3 flat = d - f.up * dot(d, f.up);
+        const float len = length(flat);
+        if (len > 1e-3f) f.fwd = flat * (1.0f / len);
+    }
     f.left = cross(f.up, f.fwd);
     return f;
 }
@@ -270,23 +259,21 @@ const PoseDef& action_pose_def(ActionId id) {
     return id < kActionCount ? kPoseTable[static_cast<std::size_t>(kActionPose[id])] : kEmptyPose;
 }
 
-std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
+std::uint16_t form_drive_pose(FormId form, BodyScale s, const quat& body, vec3 rootPos,
                               const quat* q, PartPose* out) {
     const FormDef& def = form_def(form);
-    const quat qBody = body_frame_quat(f);
     for (std::uint16_t i = 0; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
         PartPose& p = out[i];
         p.half = part_half(sd, s);
         if (sd.parent == kFormNoParent) {
-            p.q = qBody;
-            p.pos = rootPos + f.fwd * (sd.ox * s.W) + f.left * (sd.oy * s.W) +
-                    f.up * (sd.oz * s.H);
+            p.q = body;
+            p.pos = rootPos + quat_rotate(body, vec3{sd.ox * s.W, sd.oy * s.W, sd.oz * s.H});
             continue;
         }
         const PartPose& par = out[sd.parent];
         const PartJoint pj = form_part_joint(form, s, i);
-        p.q = quat_normalize(quat_mul(qBody, q[i]));
+        p.q = quat_normalize(quat_mul(body, q[i]));
         p.pos = par.pos + quat_rotate(par.q, pj.inParent) - quat_rotate(p.q, pj.inPart);
     }
     return def.count;
@@ -315,10 +302,13 @@ void form_pose_targets(FormId form, BodyScale bs, const GaitState& g, const Acti
         lay_pose(fd, sockets, action_pose_def(act.body.action), act.body.phaseE3,
                  holder < sockets ? holder : std::uint8_t{0}, every, act.lookPitch, ja, aim, posed);
     }
-    for (std::uint8_t s = 0; s < sockets; ++s)
-        if (act.hand[s].active)
-            lay_pose(fd, sockets, action_pose_def(act.hand[s].action), act.hand[s].phaseE3, s,
-                     (1u << s) | holdLaid[s], act.lookPitch, ja, aim, posed);
+    for (std::uint8_t s = 0; s < sockets; ++s) {
+        const PoseDef& def = action_pose_def(act.hand[s].action);
+        // Поза-снимок — стойка, её выбирает держание: уложенная окном, она дёргала бы руку на каждый выстрел
+        if (act.hand[s].active && (def.keyCount > 1u || def.cycleFreq > 0.0f))
+            lay_pose(fd, sockets, def, act.hand[s].phaseE3, s, (1u << s) | holdLaid[s],
+                     act.lookPitch, ja, aim, posed);
+    }
     const float swing = gait_swing(form, g);
     const float standBlend = std::fmax(0.0f, 1.0f - clamp01(finite_or_zero(g.amp)));
     quat at[kMaxFormSegs];
@@ -339,19 +329,19 @@ void form_pose_targets(FormId form, BodyScale bs, const GaitState& g, const Acti
     for (std::uint16_t i = 0; i < fd.count; ++i) {
         if (aim[i] == kNoAim) continue;
         PartPose pose[kMaxFormSegs];
-        form_drive_pose(form, bs, BodyFrame{}, vec3{0.0f, 0.0f, 0.0f}, out.q, pose);
+        form_drive_pose(form, bs, quat{}, vec3{0.0f, 0.0f, 0.0f}, out.q, pose);
         aim_seg(form, bs, pose, i, aim[i], at[i]);
         lay_wish(fd, at, out);
     }
     keep_edges(fd, out.q);
 }
 
-static std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
+static std::uint16_t form_action_pose(FormId form, BodyScale s, const quat& body,
                                       vec3 rootPos, const GaitState& g,
                                       const ActingPoseState& act, PartPose* out) {
     FormWish wish;
     form_pose_targets(form, s, g, act, wish);
-    return form_drive_pose(form, s, f, rootPos, wish.q, out);
+    return form_drive_pose(form, s, body, rootPos, wish.q, out);
 }
 
 static void live_states(const Registry& reg, Entity e, const FormBodyRow& body, BodyState* out) {
@@ -486,7 +476,7 @@ Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf) {
     const Look* lk = reg.try_get<const Look>(carrier);
-    return body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
+    return body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f}, reg.get<const Transform>(carrier).q);
 }
 
 // Перёд вещи — от сустава к гнезду, верх — перёд сегмента: поднятая рука держит ствол мушкой вверх
@@ -609,23 +599,21 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
 
     const int hand = (freeHands & 0x1u) != 0 ? 0 : 1;
     const std::uint8_t node = body_hand_node(reg, carrier, hand);
-    const BodyFrame bf = carrier_frame(reg, carrier, gf);
     const quat bestQ = reg.get<Transform>(best).q;
     Frame local;
     if (node == 0u) {
-        const quat fq = body_frame_quat(bf);
         const float carrierR = reg.all_of<AABB>(carrier)
                                    ? 0.5f * body_scale(gf, reg.get<AABB>(carrier).half).W
                                    : 0.4f;
         local.pos = vec3{carrierR + reg.get<const RigidBody>(best).radius + 0.1f, 0.0f, 0.2f};
-        local.q = quat_normalize(quat_mul(quat_conj(fq), bestQ));
+        local.q = quat_normalize(quat_mul(quat_conj(ctr.q), bestQ));
     } else {
         const FormId form = reg.get<const BodyPlan>(carrier).form;
         const BodyScale scale = body_scale(gf, reg.get<const AABB>(carrier).half);
         ActingPoseState hold;
         if (hand < static_cast<int>(kMaxFormSockets)) hold.hold[hand] = &carry_pose_def(PoseId::Haul);
         PartPose pose[kMaxFormSegs];
-        form_action_pose(form, scale, bf, ctr.pos, GaitState{}, hold, pose);
+        form_action_pose(form, scale, ctr.q, ctr.pos, GaitState{}, hold, pose);
         const Frame socket = form_socket_frame(form, scale, node);
         const Frame grip = frame_mul(Frame{pose[node].pos, pose[node].q}, socket);
         const vec3 toHand = quat_rotate(grip.q, vec3{-1.0f, 0.0f, 0.0f});

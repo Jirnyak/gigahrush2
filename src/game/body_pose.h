@@ -25,7 +25,8 @@ struct BodyFrame {
     vec3 up{0.0f, 0.0f, 1.0f};
 };
 
-BodyFrame body_frame(const GravityFrame& g, vec3 look);
+// Рысканье хранит поворот тела held: взгляд у полюса его не несёт, и взятое с вектора крутило бы тело
+BodyFrame body_frame(const GravityFrame& g, vec3 look, const quat& held);
 
 // Поворот, кладущий оси части (x, y, z) на оси кадра (перёд, лево, верх).
 quat body_frame_quat(const BodyFrame& f);
@@ -97,7 +98,7 @@ struct FormWish {
 void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const ActingPoseState& act,
                        FormWish& out);
 
-std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
+std::uint16_t form_drive_pose(FormId form, BodyScale s, const quat& body, vec3 rootPos,
                               const quat* q, PartPose* out);
 
 struct Gait {

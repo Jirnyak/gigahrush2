@@ -49,7 +49,6 @@ namespace {
 
 struct PoseInput {
     BodyScale scale;
-    BodyFrame frame;
     GaitState gait;
     ActingPoseState act;
     ItemId held[kPersonSlots];
@@ -57,7 +56,6 @@ struct PoseInput {
 
 void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
                 FormId form, const vec3& half, std::uint64_t tick, PoseInput& in) {
-    const Look* lk = reg.try_get<const Look>(e);
     const BodyScale scale = body_scale(gf, half);
     in.scale = scale;
     GaitState& gs = in.gait;
@@ -95,10 +93,10 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
             aps.hand[s] = read_slot(s == 1u ? ActSlot::HandR : ActSlot::HandL);
         aps.body = read_slot(ActSlot::Body);
     }
-    in.frame = body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
-    if (lk != nullptr && dot(lk->dir, lk->dir) > 1e-8f)
-        aps.lookPitch = std::asin(
-            std::fmax(-1.0f, std::fmin(1.0f, dot(normalize(lk->dir), in.frame.up))));
+    if (const Look* lk = reg.try_get<const Look>(e)) {
+        const vec3 dir = quat_rotate(quat_conj(reg.get<const Transform>(e).q), lk->dir);
+        aps.lookPitch = std::atan2(dir.z, dir.x);
+    }
     ItemId* held = in.held;
     for (std::size_t r = 0; r < kPersonSlots; ++r) held[r] = kInvalidItem;
     const NpcRef* nr = reg.try_get<const NpcRef>(e);
@@ -148,7 +146,7 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
     FormWish wish;
     const bool driven = drive != nullptr && drive->count == def.count;
     if (!driven) form_pose_targets(form, in.scale, in.gait, in.act, wish);
-    const std::uint16_t n = form_drive_pose(form, in.scale, in.frame, tr.pos,
+    const std::uint16_t n = form_drive_pose(form, in.scale, tr.q, tr.pos,
                                             driven ? drive->q : wish.q, pose);
     BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
     std::uint16_t silFirst = kMeshNone;
@@ -301,7 +299,7 @@ void pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack
             d.invInertia[i] = inertia > 0.0f ? 1.0f / inertia : 0.0f;
             if (still) continue;
             const float vMax = lever > 0.0f ? kMotorSpeedMps / lever : 0.0f;
-            drive_joint(d, i, sd, wish.q[i], force * lever, vMax, dt);
+            drive_joint(d, i, sd, wish.q[i], force * sd.forceFrac * lever, vMax, dt);
         }
     }
 }

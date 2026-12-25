@@ -16,7 +16,7 @@
 
 namespace giga::game {
 
-// Цель ближе вылета глаза: взгляд уходит под ноги, а не за спину
+// Точка заходит за глаз не дальше этого — она над ним: взгляд отвесный, рысканье то же; ноль ловил бы округление
 inline constexpr float kLookNearM = 0.05f;
 
 inline void look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
@@ -24,39 +24,44 @@ inline void look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
     // Хранилище существует до обхода: первое тело рождает Look внутри цикла.
     (void)reg.storage<Look>();
-    auto aim = [&](Entity e, const Transform& tr, Look* look) {
+    // Рысканье, при котором луч из глаза проходит через точку; at и eye — от центра тела.
+    // Глаз едет с поворотом: забытый боковой вылет крутил бы тело с повёрнутым корпусом вечно
+    auto turn_to = [](BodyFrame& f, vec3& dir, const vec3& eye, const vec3& at) {
+        const float ahead = dot(eye, f.fwd);
+        const float side = dot(eye, f.left);
+        const float x = dot(at, f.fwd);
+        const float y = dot(at, f.left);
+        const float r2 = x * x + y * y;
+        float run = std::sqrt(std::fmax(r2 - side * side, 0.0f));
+        // Точку между осью и глазом за ней видно с двух рысканий; дальнее — прыжок на пол-оборота
+        if (x < 0.0f && run < kLookNearM - ahead) run = -run;
+        if (r2 > 1e-8f) {
+            f.fwd = normalize(f.fwd * (run * x + side * y) + f.left * (run * y - side * x));
+            f.left = cross(f.up, f.fwd);
+        }
+        const vec3 to = f.fwd * std::fmax(run - ahead, 0.0f) + f.up * dot(at - eye, f.up);
+        if (dot(to, to) > 1e-8f) dir = normalize(to);
+    };
+    auto visit = [&](Entity e, Transform& tr) {
+        if (tr.layer != layer) return;
+        vec3& dir = look_born(reg, e, gf).dir;
         if (const Aim* aim = reg.try_get<const Aim>(e);
             aim != nullptr && stamp - aim->tick < kAimFreshTicks) {
-            const vec3 up = body_frame(gf, look->dir).up;
-            const vec3 eye = wrap_delta3(tr.pos, body_sight(reg, e).pos, kWorldExtent);
-            const vec3 d = wrap_delta3(tr.pos, aim->point, kWorldExtent);
-            const vec3 flat = steer_tangent(gf, d.x, d.y, d.z);
-            const float run = length(flat);
-            // Рыскание — от оси тела: глаз едет вместе с поворотом, и вблизи цель перескакивала бы за спину
-            // Вылет глаза — со знаком: запрокинутая голова уводит глаз за ось, длина без знака тянула взгляд в зенит
-            if (run > 1e-4f) {
-                const float ahead = dot(steer_tangent(gf, eye.x, eye.y, eye.z), flat) / run;
-                look->dir = normalize(flat * (std::fmax(run - ahead, kLookNearM) / run) +
-                                      up * dot(d - eye, up));
-                return;
-            }
+            BodyFrame f = body_frame(gf, vec3{0.0f, 0.0f, 0.0f}, tr.q);
+            turn_to(f, dir, wrap_delta3(tr.pos, body_sight(reg, e).pos, kWorldExtent),
+                    wrap_delta3(tr.pos, aim->point, kWorldExtent));
+            tr.q = body_frame_quat(f);
+            return;
         }
-        const Velocity* vel = reg.try_get<Velocity>(e);
-        if (vel == nullptr) return;
-        const vec3 tan = steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z);
-        const float len = std::sqrt(tan.x * tan.x + tan.y * tan.y +
-                                    tan.z * tan.z);
-        if (len < kWalkSpeedMps * kLookMovingFrac) return;
-        look->dir = vec3{tan.x / len, tan.y / len, tan.z / len};
+        if (const Velocity* vel = reg.try_get<const Velocity>(e)) {
+            const vec3 tan = steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z);
+            const float len = length(tan);
+            if (len >= kWalkSpeedMps * kLookMovingFrac) dir = tan * (1.0f / len);
+        }
+        tr.q = body_frame_quat(body_frame(gf, dir, tr.q));
     };
-    auto visit = [&](Entity e, const Transform& tr) {
-        if (tr.layer != layer) return;
-        Look* look = &look_born(reg, e, gf);
-        aim(e, tr, look);
-        reg.get<Transform>(e).q = body_frame_quat(body_frame(gf, look->dir));
-    };
-    auto bodies = reg.view<const BodyKind, const Transform>();
-    for (auto e : bodies) visit(e, bodies.get<const Transform>(e));
+    auto bodies = reg.view<const BodyKind, Transform>();
+    for (auto e : bodies) visit(e, bodies.get<Transform>(e));
 }
 
 }
