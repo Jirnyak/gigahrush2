@@ -19,7 +19,6 @@ namespace {
 
 constexpr int kStaleSkips = 16;
 constexpr float kNudgeM = 1e-3f;
-constexpr std::int32_t kAtomRing = kMacroDim * kSubDim;
 
 struct StampDebt {
     Entity e;
@@ -215,26 +214,29 @@ float shot_birth(const Registry& reg, const MacroGrid& grid, Entity shooter,
 
     const vec3 d = dir * (reach / dl);
     float t0 = 0.0f;
-    float birth = 0.0f;
-    for (int pass = 0; pass < kAtomRing; ++pass) {
+    float foreign = 1.0f;
+    while (t0 < 1.0f) {
         SubRayHit out;
         if (!sub_march(grid, eye + d * t0, eye + d, out, RaySees::Strike)) break;
         out.t = t0 + out.t * (1.0f - t0);
-        if (!out.struck) break;
         bool own = false;
-        for_each_struck(grid, out, [&](const AtomOwner& o) {
-            const Entity e{o.id};
-            if (stamp_of(reg, e) == nullptr) return;
-            const Anchor* an = reg.try_get<const Anchor>(e);
-            own = own || e == shooter || (an != nullptr && an->to == shooter);
-        });
-        if (!own) break;
-        birth = atom_exit(out, eye, d).t;
-        t0 = birth + kNudgeM / reach;
-        if (!(t0 < 1.0f)) break;
+        if (out.struck)
+            for_each_struck(grid, out, [&](const AtomOwner& o) {
+                const Entity e{o.id};
+                if (stamp_of(reg, e) == nullptr) return;
+                const Anchor* an = reg.try_get<const Anchor>(e);
+                own = own || e == shooter || (an != nullptr && an->to == shooter);
+            });
+        if (!own) {
+            foreign = out.t;
+            break;
+        }
+        // Луч вдоль грани выходит из кубика там же, где вошёл: счёт от одной грани стоял бы на месте
+        t0 = std::max(t0, atom_exit(out, eye, d).t) + kNudgeM / reach;
     }
-    // плюс атом: штамп тела прыгает за тик на целый атом и догнал бы медленный снаряд у себя
-    return birth > 0.0f ? birth * reach + kVoxelSize : 0.0f;
+    // плюс атом: штамп тела прыгает за тик на целый атом и догнал бы медленный снаряд у себя;
+    // но не за первый чужой кубик: дальше по лучу снова лежат свои
+    return t0 > 0.0f ? std::min(t0 * reach + kVoxelSize, foreign * reach) : 0.0f;
 }
 
 }
