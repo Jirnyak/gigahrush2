@@ -7,7 +7,6 @@
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
-#include "game/body_kind.h"
 #include "game/body_sheet.h"
 #include "game/item_charge.h"
 #include "game/noise.h"
@@ -72,8 +71,8 @@ float armour_keep(const Registry& reg, Entity target, DamageChannel ch, const Np
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           ParticleBurstQueue* particles, const GravityField* gravity,
-                          std::uint8_t flags, std::uint64_t tick, NoiseField* noise,
-                          const vec3* woundAt, std::uint8_t woundPart) {
+                          std::uint8_t flags, NoiseField* noise, const vec3* woundAt,
+                          std::uint8_t woundPart) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
@@ -128,17 +127,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                               sound_noise(SoundRow::PlayerHurt), actor);
         }
     }
-
-    if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
-        reg.all_of<BodyKind>(source))
-        if (const Transform* st = reg.try_get<const Transform>(source);
-            st != nullptr && vec3_finite(st->pos)) {
-            const Offence* srcOff = reg.try_get<const Offence>(source);
-            const bool retaliatory = srcOff != nullptr && srcOff->who == target &&
-                                     !srcOff->retaliatory;
-            reg.emplace_or_replace<Offence>(
-                target, Offence{source, st->pos, tick, retaliatory});
-        }
 
     const BodyParts* bp = reg.try_get<const BodyParts>(target);
     if (particles != nullptr && out.applied > 0 && ch != DamageChannel::Psi && bp != nullptr &&

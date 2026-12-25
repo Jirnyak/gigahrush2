@@ -33,6 +33,8 @@ inline constexpr Entity kWorldActor{entt::null};
 struct Dead {
     Entity killer = kWorldActor;
     std::uint8_t channel = 0;
+    // судится в миг удара: к суду свидетеля ряд убитого уже снят вместе с телом
+    bool defence = false;
 };
 
 struct Corpse {};
@@ -50,21 +52,11 @@ struct DamageResult {
 
 inline constexpr std::uint8_t kDmgPremitigated = 1u;
 
-struct Offence {
-    Entity who = entt::null;
-    vec3 from{0.0f, 0.0f, 0.0f};
-    std::uint64_t tick = 0;
-    bool retaliatory = false;
-};
-
-inline constexpr std::uint64_t kNoTick = ~std::uint64_t{0};
-
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           ParticleBurstQueue* particles = nullptr,
                           const GravityField* gravity = nullptr,
                           std::uint8_t flags = 0u,
-                          std::uint64_t tick = kNoTick,
                           NoiseField* noise = nullptr,
                           const vec3* woundAt = nullptr,
                           std::uint8_t woundPart = 0);

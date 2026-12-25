@@ -94,18 +94,36 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
     }
 }
 
-std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
-                        const BodySide& self, Entity offender) {
-    std::uint16_t sides = foes.of[self.row];
-    if (self.id != kInvalidNpc)
-        if (const auto* rels = pool.relations_if_present(self.id))
+std::uint64_t feud_key(const BodySide& side, Entity e) {
+    return side.id != kInvalidNpc
+               ? std::uint64_t{side.id}
+               : (std::uint64_t{1} << 32) | static_cast<std::uint32_t>(entt::to_integral(e));
+}
+
+// с обоих концов: обиду держит один, а число у пары одно, и вторая сторона ищет врага так же
+void collect_feuds(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
+                   const std::vector<Body>& bodies, std::vector<PerceiveFeud>& out) {
+    out.clear();
+    const auto feud = [&](std::uint64_t a, std::uint8_t aSide, std::uint64_t b, std::uint8_t bSide) {
+        if (((foes.of[aSide] >> bSide) & 1u) != 0u) return;
+        out.push_back(PerceiveFeud{a, bSide});
+        out.push_back(PerceiveFeud{b, aSide});
+    };
+    for (const Body& b : bodies)
+        if (const auto* rels = pool.relations_if_present(b.side.id))
             for (const Relationship& r : *rels)
-                if ((r.affinity != 0 || r.fallen != 0) && pool.valid(r.target) &&
-                    rel_number(r, foes.rel[self.row][pool.faction(r.target)]) <= kHostileRelation)
-                    sides |= static_cast<std::uint16_t>(1u << pool.faction(r.target));
-    if (offender != entt::null)
-        sides |= static_cast<std::uint16_t>(1u << body_sheet(reg, pool, offender).side.row);
-    return sides;
+                if ((r.fallen != 0 || r.affinity < 0) && pool.embodied(r.target))
+                    feud(b.side.id, b.side.row, r.target,
+                         static_cast<std::uint8_t>(pool.faction(r.target)));
+    for (auto [e, own, kind] : reg.view<const BodyRelations, const BodyKind>().each()) {
+        const BodySide side = body_sheet(reg, pool, e).side;
+        for (const Relationship& r : own.rel) {
+            const Entity t = static_cast<Entity>(r.target);
+            if (r.fallen == 0 || !reg.valid(t) || !reg.all_of<BodyKind>(t)) continue;
+            const BodySide other = body_sheet(reg, pool, t).side;
+            feud(feud_key(side, e), side.row, feud_key(other, t), other.row);
+        }
+    }
 }
 
 // смерть уже оплачена ударами: стоимость «убить» — заслуга, и долг за неё взял бы цену тела дважды
@@ -330,10 +348,10 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
 
     (void)reg.storage<Senses>();
-    (void)reg.storage<Offence>();
     std::vector<Body>& bodies = scratch.bodies;
     float sideVis[kFactionCount];
     census_bodies(reg, pool, layer, tick, bodies, place, sideVis);
+    collect_feuds(reg, pool, foes, bodies, scratch.feuds);
     collect_said(reg, bus, layer, tick, scratch);
     collect_noises(noise, layer, scratch.noises);
     std::vector<WitnessDeed>& deeds = scratch.deeds;
@@ -356,18 +374,6 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
         sen.blind = blind ? 1u : 0u;
         sen.tick = stamp;
 
-        Entity offender = entt::null;
-        const Offence* off = reg.try_get<const Offence>(e);
-        if (off != nullptr) {
-            const Transform* ot = reg.valid(off->who) ? reg.try_get<const Transform>(off->who) : nullptr;
-            if (ot == nullptr || ot->layer != layer || reg.any_of<Dead, Corpse>(off->who)) {
-                reg.remove<Offence>(e);
-                off = nullptr;
-            } else {
-                offender = off->who;
-            }
-        }
-
         float bestDist2 = 1e30f;
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
         const Body* bestBody = nullptr;
@@ -376,7 +382,9 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
             auto check_candidate = [&](Body& other) {
                 const Entity t = other.e;
                 if (t == e) return;
-                if (t != offender && !foe_pair(pool, foes, self.side, other.side)) return;
+                if (pair_number(reg, pool, foes.rel[self.side.row][other.side.row],
+                                {e, self.side.id}, {t, other.side.id}) > kHostileRelation)
+                    return;
                 const SightCut cut =
                     sight_law(grid, subMat, w, other.pos, other.eye, other.vis, [&] {
                         if (other.light < 0.0f)
@@ -397,7 +405,10 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
                 }
             };
 
-            const std::uint16_t sides = foe_sides(reg, pool, foes, self.side, offender);
+            const std::uint64_t key = feud_key(self.side, e);
+            std::uint16_t sides = foes.of[self.side.row];
+            for (const PerceiveFeud& f : scratch.feuds)
+                if (f.who == key) sides = static_cast<std::uint16_t>(sides | (1u << f.side));
             float sideMaxVis = 0.0f;
             for (std::size_t sd = 0; sd < kFactionCount; ++sd)
                 if (((sides >> sd) & 1u) != 0u) sideMaxVis = std::max(sideMaxVis, sideVis[sd]);

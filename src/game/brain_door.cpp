@@ -100,14 +100,16 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
                            ? record_ref(npc_handle(who->id, who->gen))
                            : ObjectRef{ObjectKind::Body, {}, 0,
                                        static_cast<std::uint32_t>(entt::to_integral(sen->speaker))};
-            n.saidFoe = foe_pair(c.pool, c.foes, sheet.side,
-                                 body_sheet(reg, c.pool, sen->speaker).side);
+            const BodySide by = body_sheet(reg, c.pool, sen->speaker).side;
+            n.saidFoe = pair_number(reg, c.pool, c.foes.rel[sheet.side.row][by.row],
+                                    {e, sheet.side.id}, {sen->speaker, by.id}) <= kHostileRelation;
         }
     }
-    if (const Offence* off = reg.try_get<const Offence>(e); off != nullptr && c.tick >= off->tick) {
-        const std::uint64_t ago = c.tick - off->tick;
+    if (const BodyRelations* own = reg.try_get<const BodyRelations>(e);
+        own != nullptr && c.tick >= own->hitTick) {
+        const std::uint64_t ago = c.tick - own->hitTick;
         n.hitAge = ago < kBrainNever ? static_cast<std::uint32_t>(ago) : kBrainNever;
-        n.hitFrom = off->from;
+        n.hitFrom = own->hitFrom;
     }
 }
 
@@ -256,7 +258,9 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
             }
         }
         if (!blocked) return;
-        if (foe_pair(c.pool, c.foes, self, other.side)) return;
+        if (pair_number(reg, c.pool, c.foes.rel[self.row][other.side.row], {s.e, self.id},
+                        {other.e, other.side.id}) <= kHostileRelation)
+            return;
         const vec3 fwd = steer_tangent(c.gf, dir.x, dir.y, dir.z);
         const float fwdLen = length(fwd);
         vec3 up{0.0f, 0.0f, 0.0f};

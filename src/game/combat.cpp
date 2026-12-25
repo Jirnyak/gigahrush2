@@ -24,6 +24,7 @@
 #include "game/prop_system.h"
 #include "game/prop_table.h"
 #include "game/deed.h"
+#include "game/prey.h"
 #include "sim/cell_bins.h"
 #include "world/medium.h"
 #include "sim/rigid.h"
@@ -233,12 +234,6 @@ void land_matter(const HitSinks& s, const MatterHit& h, std::uint32_t carveSeed,
 
 }
 
-// судится в миг удара: к суду свидетеля память об обидчике уже снята вместе с убитым
-static std::uint8_t defence_flag(const Registry& reg, Entity victim, Entity actor) {
-    const Offence* o = reg.try_get<const Offence>(victim);
-    return o != nullptr && o->who == actor && o->retaliatory ? kFactDefence : std::uint8_t{0};
-}
-
 // разность долей, а не доля снятого: округления сходятся, и сумма ударов до нуля равна цене тела
 static std::uint32_t wound_price(const Registry& reg, const BodySheetView& s, Entity target,
                                  std::int16_t applied, std::uint64_t tick) {
@@ -249,6 +244,25 @@ static std::uint32_t wound_price(const Registry& reg, const BodySheetView& s, En
                static_cast<std::uint64_t>(full);
     };
     return static_cast<std::uint32_t>(part(*s.hp + applied) - part(*s.hp));
+}
+
+struct Harm {
+    std::uint32_t price = 0;
+    bool defence = false;
+};
+
+static Harm harm_land(Registry& reg, const NpcPool& pool, Entity target, Entity source,
+                      const DamageResult& dmg, std::uint64_t tick) {
+    Harm harm;
+    if (dmg.applied <= 0) return harm;
+    harm.price = wound_price(reg, body_sheet(std::as_const(reg), pool, target), target,
+                             dmg.applied, tick);
+    if (source == target || !reg.valid(source) || !reg.all_of<BodyKind>(source)) return harm;
+    const Transform* st = reg.try_get<const Transform>(source);
+    if (st == nullptr || !vec3_finite(st->pos)) return harm;
+    harm.defence = pair_harm(reg, target, source, st->pos, harm.price, tick);
+    if (dmg.lethal) reg.get<Dead>(target).defence = harm.defence;
+    return harm;
 }
 
 static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
@@ -263,16 +277,16 @@ static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Enti
     }
     const DamageChannel ch = kActionChannel[action];
     if (ch >= DamageChannel::Count) return out;
-    out = apply_damage(reg, pool, target, raw, ch, source, c.particles, c.gravity, 0u,
-                       c.tick, c.noise, &c.at, c.part);
+    out = apply_damage(reg, pool, target, raw, ch, source, c.particles, c.gravity, 0u, c.noise,
+                       &c.at, c.part);
     if (!out.hit) return out;
     if (source == entt::null || !reg.valid(source)) return out;
     if (out.lethal)
         if (PlayerMelee* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
-    const BodySheetView hurt = body_sheet(std::as_const(reg), pool, target);
-    deed_publish(*c.bus, Deed{body_ref(pool, hurt.side, target), 0, kVerbStrike}, source, c.at,
-                 c.tick, wound_price(reg, hurt, target, out.applied, c.tick),
-                 defence_flag(reg, target, source));
+    const Harm harm = harm_land(reg, pool, target, source, out, c.tick);
+    const BodySide hurt = body_sheet(std::as_const(reg), pool, target).side;
+    deed_publish(*c.bus, Deed{body_ref(pool, hurt, target), 0, kVerbStrike}, source, c.at, c.tick,
+                 harm.price, harm.defence ? kFactDefence : std::uint8_t{0});
     return out;
 }
 
@@ -371,7 +385,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
 
         if (const Transform* vt = reg.try_get<Transform>(e))
             deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price,
-                         defence_flag(reg, e, d.killer));
+                         d.defence ? kFactDefence : std::uint8_t{0});
 
         reg.remove<GodMode>(e);
         reg.remove<NoClip>(e);
@@ -912,9 +926,10 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
 
     for (const Caught& c : caught) {
         if (!reg.valid(c.e)) continue;
-        DamageResult r =
+        const DamageResult r =
             apply_damage(reg, pool, c.e, c.hp, channel, source, particles,
-                         &stack.layer(layer).gravity(), 0u, tick, nullptr, &c.pos, c.part);
+                         &stack.layer(layer).gravity(), 0u, nullptr, &c.pos, c.part);
+        (void)harm_land(reg, pool, c.e, source, r, tick);
         if (r.lethal && reg.valid(source))
             if (auto* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
     }
@@ -1537,7 +1552,7 @@ void material_damage_step(Registry& reg, NpcPool& pool, const LevelStack& stack,
         if (dmg <= 0) continue;
 
         apply_damage(reg, pool, h.e, dmg, ch, kWorldActor, particles, &w.gravity(),
-                     kDmgPremitigated, kNoTick, noise);
+                     kDmgPremitigated, noise);
     }
 }
 

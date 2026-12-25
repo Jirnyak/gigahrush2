@@ -95,7 +95,7 @@ inline constexpr std::uint16_t kProjTtlMs = 4000;
 struct LandCtx {
     ParticleBurstQueue* particles = nullptr;
     const GravityField* gravity = nullptr;
-    std::uint64_t tick = kNoTick;
+    std::uint64_t tick = 0;
     EventBus* bus = nullptr;
     vec3 at{0.0f, 0.0f, 0.0f};
     NoiseField* noise = nullptr;
