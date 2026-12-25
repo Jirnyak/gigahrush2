@@ -30,6 +30,7 @@
 #include "game/item_need.h"
 #include "game/noise.h"
 #include "game/perk_table.h"
+#include "game/prey.h"
 #include "game/prop_light.h"
 #include "game/prop_verb.h"
 #include "game/serve.h"
@@ -700,12 +701,14 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 : bpv.ok          ? "отказ: нет места в сумке"
                                   : "отказ: не хватает");
             if (done.ok) {
-                (void)ctx.pool.repay(nrB->id, bq.theirId,
-                                     static_cast<std::uint32_t>(done.creditUsed));
+                const game::PairEnd own{ctx.player, nrB->id};
+                const game::PairEnd their{bq.partner, bq.theirId};
+                (void)game::pair_repay(ctx.reg, ctx.pool, own, their,
+                                       static_cast<std::uint32_t>(done.creditUsed));
                 // переплата сверх цены сделки, а не убыль сумки: в убыли сидит наценка торговца
                 if (done.cash < 0)
-                    (void)ctx.pool.repay(bq.theirId, nrB->id,
-                                         static_cast<std::uint32_t>(-done.cash));
+                    (void)game::pair_repay(ctx.reg, ctx.pool, their, own,
+                                           static_cast<std::uint32_t>(-done.cash));
                 ctx.barterOffer = game::BarterOffer{};
                 game::sync_armour(ctx.reg, ctx.pool, ctx.player);
                 if (ctx.reg.valid(bq.partner))

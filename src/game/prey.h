@@ -35,6 +35,9 @@ int relation_number(const Registry& reg, const NpcPool& pool, int faction, const
 void pair_harm(Registry& reg, Entity victim, Entity doer, const vec3& from, std::uint32_t price,
                std::uint64_t tick);
 
+std::uint32_t pair_repay(Registry& reg, NpcPool& pool, const PairEnd& creditor,
+                         const PairEnd& debtor, std::uint32_t value);
+
 }
 
 GIGA_ROW(giga::game::BodyRelations);

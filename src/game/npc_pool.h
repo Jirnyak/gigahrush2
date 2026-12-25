@@ -79,6 +79,19 @@ static_assert(alignof(Relationship) == 4);
 inline int rel_number(const Relationship& r, int faction) {
     return (r.affinity != 0 ? r.affinity : faction) - r.fallen;
 }
+
+// выплата возвращает упавшее долей погашенного; место, где не осталось ничего, свободно
+inline std::uint32_t rel_repay(Relationship& r, std::uint32_t value) {
+    const std::uint32_t paid = value < r.debt ? value : r.debt;
+    if (paid == 0u) return 0u;
+    const int back = static_cast<int>(std::uint64_t{r.fallen} * paid / r.debt);
+    r.debt -= paid;
+    r.fallen = static_cast<std::uint8_t>(r.fallen - back);
+    if (r.debt == 0u && r.fallen == 0u && r.affinity == 0 && r.kind == RelKind::None)
+        r = Relationship{};
+    return paid;
+}
+
 // Масштаб фикспоинта: 65535 = 100% = kNeedMax (demand.h static_assert ниже)
 inline constexpr std::uint32_t kNeedsFixedMax = 65535;
 inline constexpr float kNeedsBarFull = 100.0f;

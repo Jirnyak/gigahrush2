@@ -14,6 +14,7 @@
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
+#include "game/prey.h"
 #include "game/room_supply.h"
 
 namespace giga::game {
@@ -206,7 +207,8 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
             given = static_cast<std::uint32_t>(held - stack_value(cell));
             flags = kFactKnown;
             const std::uint32_t due = given + (moved == deed.amount ? c.bonus : 0u);
-            c.pool.owe(own.rec, to.rec, due - c.pool.repay(to.rec, own.rec, due), 0);
+            c.pool.owe(own.rec, to.rec,
+                       due - pair_repay(c.reg, c.pool, {at, to.rec}, {e, own.rec}, due), 0);
         }
         pos = c.reg.get<const Transform>(at).pos;
         if (!to.body) {

@@ -69,4 +69,16 @@ void pair_harm(Registry& reg, Entity victim, Entity doer, const vec3& from, std:
     }
 }
 
+// вред записан дважды, в анкете и на теле этажа: одна выплата гасит оба места, а не делится между ними
+std::uint32_t pair_repay(Registry& reg, NpcPool& pool, const PairEnd& creditor,
+                         const PairEnd& debtor, std::uint32_t value) {
+    const std::uint32_t paid = pool.repay(creditor.rec, debtor.rec, value);
+    BodyRelations* const own =
+        creditor.body != entt::null ? reg.try_get<BodyRelations>(creditor.body) : nullptr;
+    if (own == nullptr) return paid;
+    for (Relationship& r : own->rel)
+        if (r.target == body_no(debtor.body)) return std::max(paid, rel_repay(r, value));
+    return paid;
+}
+
 }

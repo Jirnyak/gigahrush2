@@ -225,15 +225,7 @@ void NpcPool::owe(NpcId creditor, NpcId debtor, std::uint32_t value, std::uint8_
 std::uint32_t NpcPool::repay(NpcId creditor, NpcId debtor, std::uint32_t value) {
     if (!valid(creditor) || !valid(debtor)) return 0u;
     Relationship* const r = place_of(rel_[creditor], debtor);
-    if (r == nullptr) return 0u;
-    const std::uint32_t paid = std::min(value, r->debt);
-    if (paid == 0u) return 0u;
-    const int back = static_cast<int>(std::uint64_t{r->fallen} * paid / r->debt);
-    r->debt -= paid;
-    r->fallen = static_cast<std::uint8_t>(r->fallen - back);
-    if (r->debt == 0u && r->fallen == 0u && r->affinity == 0 && r->kind == RelKind::None)
-        *r = Relationship{};
-    return paid;
+    return r != nullptr ? rel_repay(*r, value) : 0u;
 }
 
 NpcId NpcPool::find_relation(NpcId id, RelKind kind, bool requireAlive) const {
