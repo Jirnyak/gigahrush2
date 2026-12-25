@@ -20,8 +20,8 @@ void deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus, Entity seat
         const BodySheet sheet = body_sheet(reg, pool, actor);
         if (sheet.rpg == nullptr) continue;
         const PerkMask perks = perk_free_mask();
-        // жребий от деяния, а не от номера сущности: после загрузки номер у тела другой
-        const GrowthLot lot{hash3(static_cast<std::uint32_t>(f.tick), f.cell, f.seq), perks};
+        // жребий от деяния и опыта деятеля: номер сущности после загрузки другой, номер факта сдвинет любой новый факт
+        const GrowthLot lot{hash3(static_cast<std::uint32_t>(f.tick), f.cell, sheet.rpg->xp), perks};
         sheet_grow(sheet, merit, body_e3(reg, actor, Quantity::Xp, f.tick),
                    actor != seat ? &lot : nullptr);
     }
