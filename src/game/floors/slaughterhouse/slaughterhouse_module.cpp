@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -67,21 +68,24 @@ inline bool sla_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
 }
 
 bool sla_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    if (!grid.mask(wrap_macro(wx + 1), wy, wz).empty() &&
+        !grid.mask(wrap_macro(wx - 1), wy, wz).empty())
         return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
+    if (!grid.mask(wx, wrap_macro(wy + 1), wz).empty() &&
+        !grid.mask(wx, wrap_macro(wy - 1), wz).empty())
         return true;
     static constexpr int kDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (int d = 0; d < 4; ++d) {
-        const int nx = cx + kDir[d][0];
-        const int ny = cy + kDir[d][1];
-        if (!grid.mask(nx, ny, cz).empty()) continue;
+        const int nx = wrap_macro(wx + kDir[d][0]);
+        const int ny = wrap_macro(wy + kDir[d][1]);
+        if (!grid.mask(nx, ny, wz).empty()) continue;
         const int px = kDir[d][1];
         const int py = kDir[d][0];
-        if (!grid.mask(nx + px, ny + py, cz).empty() &&
-            !grid.mask(nx - px, ny - py, cz).empty())
+        if (!grid.mask(wrap_macro(nx + px), wrap_macro(ny + py), wz).empty() &&
+            !grid.mask(wrap_macro(nx - px), wrap_macro(ny - py), wz).empty())
             return true;
     }
     return false;
@@ -96,7 +100,8 @@ bool sla_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
 Entity sla_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
                const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -109,14 +114,17 @@ Entity sla_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     const int backAxis = anchor_face_axis(backFace);
     const int backDir = anchor_face_dir(backFace);
     if (upAxis == backAxis) return entt::null;
+    const int fx = wrap_macro(floorCx);
+    const int fy = wrap_macro(floorCy);
+    const int fz = wrap_macro(floorCz);
     const MacroGrid& grid = world.grid();
-    const SurfaceFace sff = surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, floorFace);
     if (sff.columns == 0) return entt::null;
-    const int floorAt[3] = {floorCx, floorCy, floorCz};
-    int at[3] = {floorCx, floorCy, floorCz};
-    at[upAxis] += upSign;
+    const int floorAt[3] = {fx, fy, fz};
+    int at[3] = {fx, fy, fz};
+    at[upAxis] = wrap_macro(at[upAxis] + upSign);
     int wc[3] = {at[0], at[1], at[2]};
-    wc[backAxis] -= backDir;
+    wc[backAxis] = wrap_macro(wc[backAxis] - backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
     if (sfw.columns == 0) return entt::null;
     const auto& d = prop_def(id);
@@ -140,7 +148,8 @@ Entity sla_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat sla_orient_on_face(std::uint8_t face, float spin) {
@@ -176,23 +185,37 @@ Entity sla_hang(Registry& reg, const World& world, LayerId layer, int supCx, int
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     sla_orient_on_face(anchor_face_pack(axis, -dir), yaw));
+}
+
+bool sla_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 4; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
 }
 
 Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                               int wx, int wy, int wz, std::uint8_t wallFace,
-                              PropId pid, float depthM, float heightShiftM) {
+                              PropId pid, float depthM, float heightShiftM,
+                              bool allowLowObstruction = false) {
+    const int sx = wrap_macro(wx);
+    const int sy = wrap_macro(wy);
+    const int sz = wrap_macro(wz);
     const MacroGrid& grid = world.grid();
-    if (sla_cell_empty(grid, sla_ci(wx, wy, wz))) return entt::null;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
+    if (sla_cell_empty(grid, sla_ci(sx, sy, sz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, sx, sy, sz, wallFace);
     if (sf.columns < 16) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
-    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
-    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz);
-    if (!sla_cell_empty(grid, sla_ci(rx, ry, rz))) return entt::null;
+    const int rx = wrap_macro(sx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(sy + (ax == 1 ? dir : 0));
+    const int rz = sz;
+    const bool clear = allowLowObstruction
+        ? sla_cell_clear_at_hand(grid, rx, ry, rz)
+        : sla_cell_empty(grid, sla_ci(rx, ry, rz));
+    if (!clear) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
         kVoxelSize;
@@ -210,6 +233,70 @@ Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
         ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
                 : (dir > 0 ? kPi : 0.0f);
     return sla_put(reg, world, layer, pos, anchor_from_surface(sf), pid, yaw);
+}
+
+bool sla_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                         std::vector<std::uint64_t>& occupied, const Doorway& dw,
+                         int upAxis, int side, std::uint32_t group) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - static_cast<int>(dw.axis) - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = sla_ci(air[0], air[1], air[2]);
+        if (sla_bit_get(occupied, airCi)) continue;
+        const Entity e = sla_place_wall_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        sla_bit_set(occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t sla_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                      std::vector<std::uint64_t>& occupied,
+                                      std::vector<std::uint64_t>& doorGuard) {
+    std::vector<Doorway> doorways;
+    slaughterhouse_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            sla_bit_set(doorGuard, sla_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                sla_bit_set(doorGuard, sla_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (sla_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                    doorways[i], upAxis, side,
+                                    static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[slaughterhouse] door switches: %u placed, %zu missed",
+                 put, missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 constexpr float sla_prop_half_h(PropId id) {
@@ -516,8 +603,12 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed =
+        sla_place_door_switches(ctx, gf.axis, occupied, doorGuard);
+    for (std::size_t i = 0; i < doorGuard.size(); ++i)
+        occupied[i] |= doorGuard[i];
 
     for (int ay : kSlaModLiftY) {
         for (int ax : kSlaModSpineX) {
@@ -570,14 +661,18 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
         const RoomId id = static_cast<RoomId>(ri + 1u);
         const auto rboxes = ctx.rooms.room_boxes(id);
-        if (rboxes.empty()) continue;
+        if (rboxes.empty() || rboxes.size() >= 4u) continue;
         const auto decl = ctx.rooms.room_declared(id);
         const bool herm = (ctx.rooms.room_tags(id) & kRoomTagHermetic) != 0u;
         const std::uint32_t rh =
             hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
 
         const RoomBox& b0 = rboxes[0];
-        const int ceilZ = static_cast<int>(b0.z) + static_cast<int>(b0.sz);
+        const bool isNaveFloor = !herm && b0.sy == 56u;
+        const bool isHighGallery = !herm && b0.sy == 112u;
+        const int ceilZ = isNaveFloor
+            ? 11
+            : (isHighGallery ? 24 : (static_cast<int>(b0.z) + static_cast<int>(b0.sz)));
         const bool lowTier = static_cast<int>(b0.z) == kSlaModLowTierZ;
         const bool isButcherDock =
             decl[kVerbShelter] == 0 && decl[kVerbStore] == 18 &&
@@ -1042,13 +1137,14 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         for (int y = 0; y < kMacroDim; y += 16) {
             const PropId sig = ((y >> 4) & 1u) == 0u ? PropId::SignBiohazard
                                                      : PropId::SignQuarantine;
+            const int eastSignY = (y == 16 || y == 80) ? (y + 3) : y;
             if (sla_place_wall_fixture(reg, world, layer, nx - 27, wrap_macro(y + 8),
                                        3, anchor_face_pack(0, +1), sig,
-                                       0.040f, 0.30f) != entt::null)
+                                       0.040f, 0.30f, true) != entt::null)
                 ++placed;
-            if (sla_place_wall_fixture(reg, world, layer, nx + 27, y, 3,
+            if (sla_place_wall_fixture(reg, world, layer, nx + 27, eastSignY, 3,
                                        anchor_face_pack(0, -1), sig, 0.040f,
-                                       0.30f) != entt::null)
+                                       0.30f, true) != entt::null)
                 ++placed;
             if ((y & 31) == 0 &&
                 sla_place_wall_fixture(reg, world, layer, nx - 27, y, 4,

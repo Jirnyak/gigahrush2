@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -60,11 +61,14 @@ bool bo_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
 }
 
 bool bo_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    if (!grid.mask(wx + 1, wy, wz).empty() &&
+        !grid.mask(wx - 1, wy, wz).empty())
         return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
+    if (!grid.mask(wx, wy + 1, wz).empty() &&
+        !grid.mask(wx, wy - 1, wz).empty())
         return true;
     return false;
 }
@@ -145,7 +149,8 @@ void bo_attach_crate_kind(Registry& reg, Entity e, BoCrateKind kind, int number,
 Entity bo_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -158,14 +163,17 @@ Entity bo_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     const int backAxis = anchor_face_axis(backFace);
     const int backDir = anchor_face_dir(backFace);
     if (upAxis == backAxis) return entt::null;
+    const int fx = wrap_macro(floorCx);
+    const int fy = wrap_macro(floorCy);
+    const int fz = wrap_macro(floorCz);
     const MacroGrid& grid = world.grid();
-    const SurfaceFace sff = surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, floorFace);
     if (sff.columns == 0) return entt::null;
-    const int floorAt[3] = {floorCx, floorCy, floorCz};
-    int at[3] = {floorCx, floorCy, floorCz};
-    at[upAxis] += upSign;
+    const int floorAt[3] = {fx, fy, fz};
+    int at[3] = {fx, fy, fz};
+    at[upAxis] = wrap_macro(at[upAxis] + upSign);
     int wc[3] = {at[0], at[1], at[2]};
-    wc[backAxis] -= backDir;
+    wc[backAxis] = wrap_macro(wc[backAxis] - backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
     if (sfw.columns == 0) return entt::null;
     const auto& d = prop_def(id);
@@ -189,7 +197,8 @@ Entity bo_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat bo_orient_on_face(std::uint8_t face, float spin) {
@@ -225,7 +234,7 @@ Entity bo_hang(Registry& reg, const World& world, LayerId layer, int supCx, int 
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     bo_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -234,15 +243,18 @@ Entity bo_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                              PropId pid, float depthM, float heightShiftM,
                              BoCrateKind crateKind, int number,
                              std::uint32_t seed) {
+    const int sx = wrap_macro(wx);
+    const int sy = wrap_macro(wy);
+    const int sz = wrap_macro(wz);
     const MacroGrid& grid = world.grid();
-    if (bo_cell_empty(grid, bo_ci(wx, wy, wz))) return entt::null;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
+    if (bo_cell_empty(grid, bo_ci(sx, sy, sz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, sx, sy, sz, wallFace);
     if (sf.columns < 32) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
-    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
-    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz);
+    const int rx = wrap_macro(sx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(sy + (ax == 1 ? dir : 0));
+    const int rz = sz;
     if (!bo_cell_empty(grid, bo_ci(rx, ry, rz))) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -372,6 +384,59 @@ Entity bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     return e;
 }
 
+bool bo_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                        std::vector<std::uint64_t>& occupied, const Doorway& dw,
+                        int upAxis, int side, std::uint32_t group, int number,
+                        std::uint32_t seed) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - dw.axis - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = bo_ci(air[0], air[1], air[2]);
+        if (bo_bit_get(occupied, airCi)) continue;
+        const Entity e = bo_place_wall_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize, kBoCrateNone, number, seed);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        bo_bit_set(occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t bo_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                     std::vector<std::uint64_t>& occupied) {
+    std::vector<Doorway> doorways;
+    boiler_doorways(ctx.number, ctx.seed, doorways);
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (bo_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                   doorways[i], upAxis, side,
+                                   static_cast<std::uint32_t>(i), ctx.number,
+                                   ctx.seed))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[boiler] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
+}
+
 struct BoFurnSpec {
     PropId prop;
     InteractId interact;
@@ -410,10 +475,10 @@ int bo_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
         for (int dz = 0; dz < b.sz; ++dz)
             for (int dy = 0; dy < b.sy; ++dy)
                 for (int dx = 0; dx < b.sx; ++dx) {
-                    const int c[3] = {b.x + dx, b.y + dy, b.z + dz};
-                    const int wx = wrap_macro(c[0]);
-                    const int wy = wrap_macro(c[1]);
-                    const int wz = wrap_macro(c[2]);
+                    const int wx = wrap_macro(b.x + dx);
+                    const int wy = wrap_macro(b.y + dy);
+                    const int wz = wrap_macro(b.z + dz);
+                    const int c[3] = {wx, wy, wz};
                     if (rooms.roomAt[macro_index(wx, wy, wz)] != id) continue;
                     if (grid.mask(c[0], c[1], c[2]).full()) continue;
                     const std::uint32_t sc = spatial_hash(wx, wy, wz, salt);
@@ -423,7 +488,8 @@ int bo_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
                     int up = -1;
                     for (int i = 0; i < nFrames && up < 0; ++i) {
                         int s[3] = {c[0], c[1], c[2]};
-                        s[frames[i].axis] -= frames[i].upSign;
+                        s[frames[i].axis] =
+                            wrap_macro(s[frames[i].axis] - frames[i].upSign);
                         if (grid.cell(s[0], s[1], s[2]) == kCellAir) continue;
                         const SurfaceFace f = surface_face_at(
                             grid, s[0], s[1], s[2],
@@ -440,7 +506,7 @@ int bo_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
                         if (a == upAxis || !tangent[a]) continue;
                         for (int sg = -1; sg <= 1; sg += 2) {
                             int w[3] = {c[0], c[1], c[2]};
-                            w[a] += sg;
+                            w[a] = wrap_macro(w[a] + sg);
                             if (grid.cell(w[0], w[1], w[2]) == kCellAir) continue;
                             if (surface_face_at(grid, w[0], w[1], w[2],
                                                 anchor_face_pack(a, -sg))
@@ -456,7 +522,7 @@ int bo_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
                     }
                     score[at] = sc;
                     int sup[3] = {c[0], c[1], c[2]};
-                    sup[upAxis] -= upSign;
+                    sup[upAxis] = wrap_macro(sup[upAxis] - upSign);
                     out[at] = BoStandSpot{static_cast<std::int16_t>(sup[0]),
                                           static_cast<std::int16_t>(sup[1]),
                                           static_cast<std::int16_t>(sup[2]),
@@ -492,7 +558,8 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
+    // до мебели: клетка перед кнопкой помечается занятой
+    std::uint32_t placed = bo_place_door_switches(ctx, gf.axis, occupied);
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
@@ -886,12 +953,12 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   light_row("sodium_depot_lamp"), 0.18f, 0.0f))
                 ++placed;
             if (bo_try_hang_light(reg, world, layer, occupied,
-                                  sc.first, sc.second + s * 5, 18,
+                                  sc.first, sc.second + s * 4, 18,
                                   anchor_face_pack(1, s), PropId::FloodLamp,
                                   light_row("bunker_cage_lamp"), 0.18f, 0.0f))
                 ++placed;
             if (bo_try_hang_light(reg, world, layer, occupied,
-                                  sc.first + s * 4, sc.second, 30,
+                                  sc.first + s * 3, sc.second, 30,
                                   anchor_face_pack(0, s), PropId::FloodLamp,
                                   light_row("welding_floodlight"), 0.18f, 0.0f))
                 ++placed;
@@ -1010,7 +1077,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
     };
     for (int ti = 0; ti < 4; ++ti) {
         if (bo_try_hang_light(reg, world, layer, occupied,
-                              kTurbLights[ti][0], kTurbLights[ti][1], 45,
+                              kTurbLights[ti][0], kTurbLights[ti][1], 48,
                               downFace, PropId::FloodLamp,
                               (ti & 1) == 0 ? light_row("welding_floodlight")
                                             : light_row("sodium_depot_lamp"),
@@ -1273,14 +1340,14 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   kBoCrateNone) != entt::null)
                 ++placed;
         }
-        if (bo_place_wall_fixture(reg, world, layer, 67, 13, 4,
-                                  anchor_face_pack(0, +1),
+        if (bo_place_wall_fixture(reg, world, layer, 70, 9, 4,
+                                  anchor_face_pack(1, +1),
                                   PropId::MedicineCabinet, 0.159f, 0.24f,
                                   kBoCrateMed, ctx.number,
                                   salt ^ 0x5306u) != entt::null)
             ++placed;
-        if (bo_try_hang_light(reg, world, layer, occupied, 67, 13, 5,
-                              anchor_face_pack(0, +1), PropId::BareBulb,
+        if (bo_try_hang_light(reg, world, layer, occupied, 71, 9, 5,
+                              anchor_face_pack(1, +1), PropId::BareBulb,
                               light_row("drl_fluorescent"), 0.16f, 0.0f))
             ++placed;
     }
@@ -1382,18 +1449,19 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         struct BoDramaSpot {
             int cx, cy, fz;
             int hx, hy;
+            int lx, ly, lz, lAxis, lDir;
             PropId haz;
             BoCrateKind crate;
         };
         static constexpr BoDramaSpot kDramaSpots[8] = {
-            {112, 108, 2, 113, 108, PropId::GasCylinder, kBoCrateSteamChest},
-            {97, 103, 2, 98, 103, PropId::FuelBarrel, kBoCrateFuelLocker},
-            {79, 34, 26, 80, 34, PropId::GasCylinder, kBoCrateWeapon},
-            {108, 80, 14, 107, 80, PropId::FuelBarrel, kBoCrateMilitary},
-            {35, 43, 2, 36, 43, PropId::GasCylinder, kBoCrateBoilerBox},
-            {35, 53, 2, 36, 53, PropId::FuelBarrel, kBoCrateSteamChest},
-            {61, 43, 2, 60, 43, PropId::FuelBarrel, kBoCrateBoilerBox},
-            {61, 53, 2, 60, 53, PropId::GasCylinder, kBoCrateWorkshop},
+            {112, 108, 2, 113, 108, 112, 110, 4, 1, -1, PropId::GasCylinder, kBoCrateSteamChest},
+            {97, 103, 2, 98, 103, 96, 102, 4, 1, +1, PropId::FuelBarrel, kBoCrateFuelLocker},
+            {79, 34, 26, 80, 34, 81, 31, 29, 1, +1, PropId::GasCylinder, kBoCrateWeapon},
+            {108, 80, 14, 107, 80, 108, 84, 18, 1, -1, PropId::FuelBarrel, kBoCrateMilitary},
+            {35, 43, 2, 36, 43, 34, 42, 3, 0, +1, PropId::GasCylinder, kBoCrateBoilerBox},
+            {35, 53, 2, 36, 53, 34, 54, 3, 0, +1, PropId::FuelBarrel, kBoCrateSteamChest},
+            {61, 43, 2, 60, 43, 62, 42, 3, 0, -1, PropId::FuelBarrel, kBoCrateBoilerBox},
+            {61, 53, 2, 60, 53, 62, 54, 3, 0, -1, PropId::GasCylinder, kBoCrateWorkshop},
         };
         for (int di = 0; di < 8; ++di) {
             const BoDramaSpot& ds = kDramaSpots[di];
@@ -1410,8 +1478,9 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                     ds.hy, ds.fz, upFace, anchor_face_pack(0, +1), ds.haz,
                     kNoInteract, kNoLight, kBoCrateNone) != entt::null)
                 ++placed;
-            if (bo_try_hang_light(reg, world, layer, occupied, ds.cx,
-                                  ds.cy, ds.fz + 3, downFace, PropId::BareBulb,
+            if (bo_try_hang_light(reg, world, layer, occupied, ds.lx, ds.ly,
+                                  ds.lz, anchor_face_pack(ds.lAxis, ds.lDir),
+                                  PropId::BareBulb,
                                   (di & 1) == 0
                                       ? light_row("emergency_red_plafon")
                                       : light_row("duty_lantern"),

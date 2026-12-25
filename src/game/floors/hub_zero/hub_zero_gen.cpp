@@ -196,6 +196,12 @@ void hz_stamp_wall_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y,
         put_bits(g, sm, x, y, walkZ + 1, wz, mask, highMat);
 }
 
+void hz_stamp_wall_band(MacroGrid& g, SubField<CellType>& sm, int x, int y,
+                        int slabZ, std::uint64_t mask, CellType mat) {
+    for (int wz = 0; wz < kSubDim; ++wz)
+        put_bits(g, sm, x, y, slabZ, wz, mask, mat);
+}
+
 void hz_stamp_railing(MacroGrid& g, SubField<CellType>& sm, int x, int y,
                       int walkZ, std::uint64_t mask, CellType mat,
                       CellType capMat) {
@@ -340,7 +346,7 @@ void hz_stamp_hub_landmarks(MacroGrid& g, SubField<CellType>& sm) {
         m.ceramic_tile,
         m.lino,
         m.door_steel,
-        m.brick,
+        m.slab_tan,
     };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx8 = 0u, hy8 = 0u;
@@ -448,7 +454,7 @@ void hz_stamp_residential_quarter(MacroGrid& g, SubField<CellType>& sm,
     const bool isSeamGate = (q.qi == 3 && q.qj == 0);
     const bool isTerraced = (q.qi == 3 && q.qj == 1);
     const CellType extMat =
-        (isTransfer0 || isCommunalW) ? m.brick
+        (isTransfer0 || isCommunalW) ? m.concrete
                                      : (isHousing1 || isTerraced
                                             ? m.slab_tan
                                             : m.painted_concrete);
@@ -490,7 +496,12 @@ void hz_stamp_residential_quarter(MacroGrid& g, SubField<CellType>& sm,
         if (tier > 0) {
             for (int ly = 0; ly < kHzQSpan; ++ly) {
                 for (int lx = 0; lx < kHzQSpan; ++lx) {
-                    if (lx >= 8 && lx <= 15 && ly >= 8 && ly <= 15) continue;
+                    const int wx = bx + lx;
+                    const int wy = by + ly;
+                    const bool yakovCeil =
+                        isYakovQ && tier == 1 && hz_in_rect(wx, wy, kHzYakovRoom);
+                    if (lx >= 8 && lx <= 15 && ly >= 8 && ly <= 15 && !yakovCeil)
+                        continue;
                     if (hz_in_stair_cutout_res(q.qi, q.qj, lx, ly, tier))
                         continue;
                     const bool isBalcony =
@@ -502,7 +513,7 @@ void hz_stamp_residential_quarter(MacroGrid& g, SubField<CellType>& sm,
                     CellType top = isBalcony
                                        ? m.terrazzo
                                        : (isPlayerFlat ? m.parquet : flatFloor);
-                    hz_put_slab(g, sm, bx + lx, by + ly, slabZ, m.concrete, top);
+                    hz_put_slab(g, sm, wx, wy, slabZ, m.concrete, top);
                 }
             }
         }
@@ -639,10 +650,12 @@ void hz_stamp_residential_quarter(MacroGrid& g, SubField<CellType>& sm,
                                    partMat, partMat, false, m.glass);
             }
         }
-        for (int ly = cHi + 1; ly <= 22; ++ly) {
-            if (ly == 20) continue;
-            hz_stamp_wall_cell(g, sm, bx + 12, by + ly, walkZ, kHzWallX,
-                               partMat, partMat, false, m.glass);
+        if (!(isYakovQ && tier == 0)) {
+            for (int ly = cHi + 1; ly <= 22; ++ly) {
+                if (ly == 20) continue;
+                hz_stamp_wall_cell(g, sm, bx + 12, by + ly, walkZ, kHzWallX,
+                                   partMat, partMat, false, m.glass);
+            }
         }
 
         if (isTransfer0 && tier == 0) {
@@ -728,13 +741,13 @@ void hz_stamp_residential_quarter(MacroGrid& g, SubField<CellType>& sm,
     }
     for (int l = 0; l < kHzQSpan; ++l) {
         hz_stamp_railing(g, sm, bx + l, by, roofZ + 1, kHzRailS, extMat,
-                         m.dirty_concrete);
+                         m.slab_tan);
         hz_stamp_railing(g, sm, bx + l, by + 23, roofZ + 1, kHzRailN, extMat,
-                         m.dirty_concrete);
+                         m.slab_tan);
         hz_stamp_railing(g, sm, bx, by + l, roofZ + 1, kHzRailW, extMat,
-                         m.dirty_concrete);
+                         m.slab_tan);
         hz_stamp_railing(g, sm, bx + 23, by + l, roofZ + 1, kHzRailE, extMat,
-                         m.dirty_concrete);
+                         m.slab_tan);
     }
 }
 
@@ -774,6 +787,14 @@ void hz_stamp_public_quarters(MacroGrid& g, SubField<CellType>& sm) {
                                    m.glass);
         }
     }
+    for (int y = 21; y <= 34; ++y) {
+        hz_stamp_wall_band(g, sm, 85, y, 5, kHzWallX, m.concrete);
+        hz_stamp_wall_band(g, sm, 105, y, 5, kHzWallX, m.concrete);
+    }
+    for (int x = 85; x <= 105; ++x) {
+        hz_stamp_wall_band(g, sm, x, 21, 5, kHzWallY, m.concrete);
+        hz_stamp_wall_band(g, sm, x, 34, 5, kHzWallY, m.concrete);
+    }
     hz_fill_slab_rect(g, sm, 86, 22, 104, 24, 5, m.concrete, m.terrazzo);
     hz_fill_slab_rect(g, sm, 104, 25, 104, 26, 5, m.concrete, m.terrazzo);
     for (int x = 86; x <= 104; ++x) {
@@ -795,10 +816,10 @@ void hz_stamp_public_quarters(MacroGrid& g, SubField<CellType>& sm) {
 
     for (int y = 35; y <= 43; ++y) {
         if (y != 39)
-            hz_stamp_wall_cell(g, sm, 85, y, 3, kHzWallX, m.brick, m.brick,
-                               y == 37 || y == 41, m.glass);
+            hz_stamp_wall_cell(g, sm, 85, y, 3, kHzWallX, m.dirty_concrete,
+                               m.painted_concrete, y == 37 || y == 41, m.glass);
         if (y != 39)
-            hz_stamp_wall_cell(g, sm, 96, y, 3, kHzWallX, m.brick,
+            hz_stamp_wall_cell(g, sm, 96, y, 3, kHzWallX, m.dirty_concrete,
                                m.painted_concrete, false, m.glass);
         hz_stamp_wall_cell(g, sm, 106, y, 3, kHzWallX, m.painted_concrete,
                            m.concrete, y == 37 || y == 41, m.glass);
@@ -806,8 +827,8 @@ void hz_stamp_public_quarters(MacroGrid& g, SubField<CellType>& sm) {
     for (int x = 85; x <= 106; ++x) {
         if (x == 90 || (x >= 99 && x <= 103)) continue;
         hz_stamp_wall_cell(g, sm, x, 43, 3, kHzWallY,
-                           x <= 95 ? m.brick : m.painted_concrete,
-                           x <= 95 ? m.brick : m.concrete,
+                           x <= 95 ? m.dirty_concrete : m.painted_concrete,
+                           x <= 95 ? m.painted_concrete : m.concrete,
                            x == 87 || x == 93 || x == 97 || x == 104, m.glass);
     }
     hz_stamp_counter(g, sm, 87, 37, 92, 37, 3, m.wood, m.painted_wood);
@@ -830,16 +851,17 @@ void hz_stamp_public_quarters(MacroGrid& g, SubField<CellType>& sm) {
         }
         for (int y = 35; y <= 43; ++y) {
             if (!(tier == 2 && (y == 36 || y == 37)))
-                hz_stamp_wall_cell(g, sm, 85, y, walkZ, kHzWallX, m.brick,
-                                   m.slab_tan, y == 38 || y == 41, m.glass);
-            hz_stamp_wall_cell(g, sm, 106, y, walkZ, kHzWallX, m.brick,
+                hz_stamp_wall_cell(g, sm, 85, y, walkZ, kHzWallX,
+                                   m.dirty_concrete, m.slab_tan,
+                                   y == 38 || y == 41, m.glass);
+            hz_stamp_wall_cell(g, sm, 106, y, walkZ, kHzWallX, m.dirty_concrete,
                                m.slab_tan, y == 38 || y == 41, m.glass);
         }
         for (int x = 85; x <= 106; ++x) {
             if (tier == 2 && (x == 95 || x == 96)) continue;
             hz_stamp_wall_cell(g, sm, x, 35, walkZ, kHzWallY, m.plaster,
                                m.slab_tan, x == 89 || x == 99, m.glass);
-            hz_stamp_wall_cell(g, sm, x, 43, walkZ, kHzWallY, m.brick,
+            hz_stamp_wall_cell(g, sm, x, 43, walkZ, kHzWallY, m.dirty_concrete,
                                m.slab_tan, (x % 3) == 1, m.glass);
         }
         for (int y = 36; y <= 42; ++y) {
@@ -950,13 +972,13 @@ void hz_stamp_technical_quarters(MacroGrid& g, SubField<CellType>& sm) {
     hz_fill_slab_rect(g, sm, 21, 97, 42, 106, kHzSlabZ, m.concrete,
                       m.dirty_concrete);
 
-    for (int zStep = 0; zStep < 2; ++zStep) {
+    for (int zStep = 0; zStep < 3; ++zStep) {
         const int walkZ = kHzTierWalkZ[zStep];
         for (int y = 85; y <= 96; ++y) {
             if (!(zStep == 0 && y >= 89 && y <= 92))
                 hz_stamp_wall_cell(g, sm, 21, y, walkZ, kHzWallX,
                                    m.dirty_concrete, m.factory_wall,
-                                   zStep == 1 && (y % 3) == 1, m.glass);
+                                   zStep >= 1 && (y % 3) == 1, m.glass);
             if (!(zStep == 0 && y == 91))
                 hz_stamp_wall_cell(g, sm, 33, y, walkZ, kHzWallX,
                                    m.dirty_concrete, m.factory_wall, false,
@@ -966,11 +988,25 @@ void hz_stamp_technical_quarters(MacroGrid& g, SubField<CellType>& sm) {
             if (!(zStep == 1 && x >= 29 && x <= 32))
                 hz_stamp_wall_cell(g, sm, x, 85, walkZ, kHzWallY,
                                    m.dirty_concrete, m.factory_wall,
-                                   zStep == 1 && (x % 3) == 1, m.glass);
+                                   zStep >= 1 && (x % 3) == 1, m.glass);
             if (!(zStep == 0 && x == 27))
                 hz_stamp_wall_cell(g, sm, x, 96, walkZ, kHzWallY,
                                    m.dirty_concrete, m.factory_wall, false,
                                    m.glass);
+        }
+    }
+    for (int bandZ : {5, 8}) {
+        for (int y = 85; y <= 96; ++y) {
+            hz_stamp_wall_band(g, sm, 21, y, bandZ, kHzWallX, m.dirty_concrete);
+            hz_stamp_wall_band(g, sm, 33, y, bandZ, kHzWallX, m.dirty_concrete);
+        }
+        for (int x = 21; x <= 33; ++x) {
+            if (bandZ == 5 && x >= 29 && x <= 32)
+                hz_put_slab(g, sm, x, 85, 5, m.rust, m.tread);
+            else
+                hz_stamp_wall_band(g, sm, x, 85, bandZ, kHzWallY,
+                                   m.dirty_concrete);
+            hz_stamp_wall_band(g, sm, x, 96, bandZ, kHzWallY, m.dirty_concrete);
         }
     }
     hz_fill_slab_rect(g, sm, 22, 86, 32, 88, 5, m.rust, m.tread);
@@ -1010,16 +1046,24 @@ void hz_stamp_technical_quarters(MacroGrid& g, SubField<CellType>& sm) {
                     hz_put_slab(g, sm, x, y, slabZ, m.concrete, m.tread);
                 }
             hz_fill_slab_rect(g, sm, 34, 85, 42, 96, slabZ, m.concrete, m.tread);
+            for (int y = 85; y <= 96; ++y) {
+                if (tier == 1 && (y == 94 || y == 95)) continue;
+                hz_stamp_wall_cell(g, sm, 42, y, walkZ, kHzWallX,
+                                   m.dirty_concrete, m.factory_wall,
+                                   (y % 3) == 1, m.glass);
+            }
+            for (int x = 34; x <= 42; ++x)
+                hz_stamp_wall_cell(g, sm, x, 85, walkZ, kHzWallY,
+                                   m.dirty_concrete, m.factory_wall,
+                                   (x % 3) == 1, m.glass);
         }
         for (int y = 97; y <= 106; ++y) {
             if (!(tier == 0 && (y == 100 || y == 101)))
                 hz_stamp_wall_cell(g, sm, 21, y, walkZ, kHzWallX,
                                    m.dirty_concrete, m.factory_wall, false,
                                    m.glass);
-            if (!(tier == 1 && (y == 94 || y == 95)))
-                hz_stamp_wall_cell(g, sm, 42, y, walkZ, kHzWallX,
-                                   m.dirty_concrete, m.factory_wall, false,
-                                   m.glass);
+            hz_stamp_wall_cell(g, sm, 42, y, walkZ, kHzWallX, m.dirty_concrete,
+                               m.factory_wall, false, m.glass);
         }
         for (int x = 21; x <= 42; ++x) {
             if (!(tier == 0 && (x == 31 || x == 32)))
@@ -1065,6 +1109,21 @@ void hz_stamp_technical_quarters(MacroGrid& g, SubField<CellType>& sm) {
             if (!(zStep == 0 && x == 63))
                 hz_stamp_wall_cell(g, sm, x, 100, walkZ, kHzWallY,
                                    m.dirty_concrete, m.brick, false, m.glass);
+        }
+    }
+    for (int bandZ : {5, 8}) {
+        for (int y = 85; y <= 100; ++y) {
+            if (bandZ == 5 && (y == 93 || y == 94))
+                hz_put_slab(g, sm, 53, y, 5, m.rust, m.tread);
+            else
+                hz_stamp_wall_band(g, sm, 53, y, bandZ, kHzWallX,
+                                   m.dirty_concrete);
+            hz_stamp_wall_band(g, sm, 71, y, bandZ, kHzWallX, m.dirty_concrete);
+        }
+        for (int x = 53; x <= 71; ++x) {
+            hz_stamp_wall_band(g, sm, x, 85, bandZ, kHzWallY, m.dirty_concrete);
+            hz_stamp_wall_band(g, sm, x, 100, bandZ, kHzWallY,
+                               m.dirty_concrete);
         }
     }
     for (int x = 54; x <= 70; ++x) {
@@ -1211,6 +1270,8 @@ void hz_stamp_abandoned_quarter(MacroGrid& g, SubField<CellType>& sm,
             }
         }
 
+        const CellType abWall =
+            ((q.qi + q.qj) & 1) == 0 ? m.concrete : m.painted_concrete;
         for (int ly = 0; ly < kHzQSpan; ++ly) {
             const bool breachW = (tier == 0 && (ly >= 10 && ly <= 13)) ||
                                  (tier > 0 && ly >= 16 && ly <= 18);
@@ -1218,10 +1279,10 @@ void hz_stamp_abandoned_quarter(MacroGrid& g, SubField<CellType>& sm,
                                  (tier > 0 && ly >= 5 && ly <= 7);
             if (!breachW)
                 hz_stamp_wall_cell(g, sm, bx, by + ly, walkZ, kHzWallX,
-                                   m.dirty_concrete, m.brick, false, m.glass);
+                                   m.dirty_concrete, abWall, false, m.glass);
             if (!breachE)
                 hz_stamp_wall_cell(g, sm, bx + 23, by + ly, walkZ, kHzWallX,
-                                   m.dirty_concrete, m.brick, false, m.glass);
+                                   m.dirty_concrete, abWall, false, m.glass);
         }
         for (int lx = 0; lx < kHzQSpan; ++lx) {
             const bool breachN = (tier == 0 && (lx >= 10 && lx <= 13)) ||
@@ -1230,10 +1291,10 @@ void hz_stamp_abandoned_quarter(MacroGrid& g, SubField<CellType>& sm,
                                  (tier > 0 && lx >= 15 && lx <= 18);
             if (!breachN)
                 hz_stamp_wall_cell(g, sm, bx + lx, by, walkZ, kHzWallY,
-                                   m.dirty_concrete, m.brick, false, m.glass);
+                                   m.dirty_concrete, abWall, false, m.glass);
             if (!breachS)
                 hz_stamp_wall_cell(g, sm, bx + lx, by + 23, walkZ, kHzWallY,
-                                   m.dirty_concrete, m.brick, false, m.glass);
+                                   m.dirty_concrete, abWall, false, m.glass);
         }
 
         for (int lx = 1; lx <= 6; ++lx) {
@@ -1336,8 +1397,8 @@ void hz_stamp_sky_bridges(MacroGrid& g, SubField<CellType>& sm) {
 
     bridge_x(44, 51, 29, 32, 6, m.terrazzo, m.painted_concrete);
     bridge_x(76, 83, 29, 32, 9, m.terrazzo, m.painted_concrete);
-    bridge_y(29, 32, 44, 51, 6, m.terrazzo, m.brick);
-    bridge_y(61, 64, 44, 51, 9, m.terrazzo, m.brick);
+    bridge_y(29, 32, 44, 51, 6, m.terrazzo, m.concrete);
+    bridge_y(61, 64, 44, 51, 9, m.terrazzo, m.slab_tan);
     bridge_y(125, 128, 44, 51, 6, m.terrazzo, m.slab_tan);
     bridge_x(44, 51, 93, 96, 6, m.tread, m.factory_wall);
     bridge_y(29, 32, 76, 84, 6, m.tread, m.factory_wall);

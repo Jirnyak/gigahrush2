@@ -950,7 +950,7 @@ void infirmary_declare_rules(World& world, int, std::uint32_t) {
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
 }
 
-void infirmary_apply_rules(World& world, int, std::uint32_t) {
+void infirmary_apply_rules(World& world, int number, std::uint32_t seed) {
     const InfMats& m = inf_mats();
 
     static constexpr InfRect kAlcoholSpills[5] = {
@@ -980,6 +980,7 @@ void infirmary_apply_rules(World& world, int, std::uint32_t) {
                     for (int sx = 0; sx < kSubDim; sx += 2)
                         put_atom(world, x, y, 3, sx, sy, 0, m.blood);
     }
+    inf_stamp_breach_spills(world, number, seed);
 }
 
 void inf_stamp_diagonals_and_acoustics(MacroGrid& g, SubField<CellType>& sm,
@@ -1097,7 +1098,6 @@ void generate_infirmary_floor(World& world, int number, std::uint32_t seed) {
     inf_stamp_diagonals_and_acoustics(g, sm, number, seed);
     inf_stamp_stair_towers(g, sm);
     inf_stamp_corridor_dressing(g, sm);
-    inf_stamp_breach_spills(world, number, seed);
 }
 
 std::uint32_t infirmary_doorways(int, std::uint32_t,
@@ -1120,7 +1120,7 @@ std::uint32_t infirmary_doorways(int, std::uint32_t,
         out.push_back(d);
     }
     for (const InfAtrium& a : kInfAtriums) {
-        for (int ti = 0; ti < 3; ++ti) {
+        for (int ti = 0; ti < kInfTierCount; ++ti) {
             const int wz0 = kInfTierWalkZ[ti];
             for (int by0 = a.outer.y0 + 2; by0 + 6 <= a.outer.y1 - 2;
                  by0 += 8) {

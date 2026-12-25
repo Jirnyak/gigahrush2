@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <utility>
 #include <vector>
@@ -97,21 +98,24 @@ inline bool co_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
 }
 
 bool co_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    if (!grid.mask(wrap_macro(wx + 1), wy, wz).empty() &&
+        !grid.mask(wrap_macro(wx - 1), wy, wz).empty())
         return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
+    if (!grid.mask(wx, wrap_macro(wy + 1), wz).empty() &&
+        !grid.mask(wx, wrap_macro(wy - 1), wz).empty())
         return true;
     static constexpr int kDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (int d = 0; d < 4; ++d) {
-        const int nx = cx + kDir[d][0];
-        const int ny = cy + kDir[d][1];
-        if (!grid.mask(nx, ny, cz).empty()) continue;
+        const int nx = wrap_macro(wx + kDir[d][0]);
+        const int ny = wrap_macro(wy + kDir[d][1]);
+        if (!grid.mask(nx, ny, wz).empty()) continue;
         const int px = kDir[d][1];
         const int py = kDir[d][0];
-        if (!grid.mask(nx + px, ny + py, cz).empty() &&
-            !grid.mask(nx - px, ny - py, cz).empty())
+        if (!grid.mask(wrap_macro(nx + px), wrap_macro(ny + py), wz).empty() &&
+            !grid.mask(wrap_macro(nx - px), wrap_macro(ny - py), wz).empty())
             return true;
     }
     return false;
@@ -145,7 +149,8 @@ int co_room_kind(int bcx, int bcy, int bsx, int bsy) {
 Entity co_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -158,14 +163,17 @@ Entity co_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     const int backAxis = anchor_face_axis(backFace);
     const int backDir = anchor_face_dir(backFace);
     if (upAxis == backAxis) return entt::null;
+    const int fx = wrap_macro(floorCx);
+    const int fy = wrap_macro(floorCy);
+    const int fz = wrap_macro(floorCz);
     const MacroGrid& grid = world.grid();
-    const SurfaceFace sff = surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, floorFace);
     if (sff.columns == 0) return entt::null;
-    const int floorAt[3] = {floorCx, floorCy, floorCz};
-    int at[3] = {floorCx, floorCy, floorCz};
-    at[upAxis] += upSign;
+    const int floorAt[3] = {fx, fy, fz};
+    int at[3] = {fx, fy, fz};
+    at[upAxis] = wrap_macro(at[upAxis] + upSign);
     int wc[3] = {at[0], at[1], at[2]};
-    wc[backAxis] -= backDir;
+    wc[backAxis] = wrap_macro(wc[backAxis] - backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
     if (sfw.columns == 0) return entt::null;
     const auto& d = prop_def(id);
@@ -189,7 +197,8 @@ Entity co_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat co_orient_on_face(std::uint8_t face, float spin) {
@@ -225,23 +234,37 @@ Entity co_hang(Registry& reg, const World& world, LayerId layer, int supCx, int 
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     co_orient_on_face(anchor_face_pack(axis, -dir), yaw));
+}
+
+bool co_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 4; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
 }
 
 Entity co_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                              int wx, int wy, int wz, std::uint8_t wallFace,
-                             PropId pid, float depthM, float heightShiftM) {
+                             PropId pid, float depthM, float heightShiftM,
+                             bool allowLowObstruction = false) {
+    const int sx = wrap_macro(wx);
+    const int sy = wrap_macro(wy);
+    const int sz = wrap_macro(wz);
     const MacroGrid& grid = world.grid();
-    if (co_cell_empty(grid, co_ci(wx, wy, wz))) return entt::null;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
+    if (co_cell_empty(grid, co_ci(sx, sy, sz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, sx, sy, sz, wallFace);
     if (sf.columns < 16) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
-    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
-    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz);
-    if (!co_cell_empty(grid, co_ci(rx, ry, rz))) return entt::null;
+    const int rx = wrap_macro(sx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(sy + (ax == 1 ? dir : 0));
+    const int rz = sz;
+    const bool clear = allowLowObstruction
+        ? co_cell_clear_at_hand(grid, rx, ry, rz)
+        : co_cell_empty(grid, co_ci(rx, ry, rz));
+    if (!clear) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
         kVoxelSize;
@@ -259,6 +282,70 @@ Entity co_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
         ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
                 : (dir > 0 ? kPi : 0.0f);
     return co_put(reg, world, layer, pos, anchor_from_surface(sf), pid, yaw);
+}
+
+bool co_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                        std::vector<std::uint64_t>& occupied, const Doorway& dw,
+                        int upAxis, int side, std::uint32_t group) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - static_cast<int>(dw.axis) - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = co_ci(air[0], air[1], air[2]);
+        if (co_bit_get(occupied, airCi)) continue;
+        const Entity e = co_place_wall_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        co_bit_set(occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t co_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                     std::vector<std::uint64_t>& occupied,
+                                     std::vector<std::uint64_t>& doorGuard) {
+    std::vector<Doorway> doorways;
+    collector_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            co_bit_set(doorGuard, co_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                co_bit_set(doorGuard, co_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (co_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                   doorways[i], upAxis, side,
+                                   static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[collector] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 bool co_try_hang_light(Registry& reg, const World& world, LayerId layer,
@@ -485,11 +572,15 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                  0xC011D5u);
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard(kMacroCells / 64u, 0ull);
     const GravityFrame gf = steer_frame_of(&world.gravity());
     const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
     constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed =
+        co_place_door_switches(ctx, gf.axis, occupied, doorGuard);
+    for (std::size_t i = 0; i < doorGuard.size(); ++i)
+        occupied[i] |= doorGuard[i];
 
     for (std::size_t ri = 0u; ri < ctx.rooms.size(); ++ri) {
         const RoomId id = static_cast<RoomId>(ri + 1u);
@@ -534,8 +625,8 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   hubSec[hubIdx & 3], 0.14f, 0.0f))
                 ++placed;
         } else if (kind == 1) {
-            if (co_try_hang_light(reg, world, layer, occupied, bcx - 2,
-                                  bcy - 2, 12, downFace, PropId::BareBulb,
+            if (co_try_hang_light(reg, world, layer, occupied, bcx - 4,
+                                  bcy - 4, 12, downFace, PropId::BareBulb,
                                   light_row("sodium_depot_lamp"), 0.14f,
                                   0.0f))
                 ++placed;
@@ -573,6 +664,15 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ++placed;
                 break;
             }
+        } else if (kind == 3) {
+            const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
+            const bool southBank = static_cast<int>(b0.y) < kCoMainAxis[0];
+            const int wallY = southBank ? (kCoMainAxis[0] - 7) : (kCoMainAxis[0] + 7);
+            const std::uint8_t face = anchor_face_pack(1, southBank ? +1 : -1);
+            if (co_try_hang_light(reg, world, layer, occupied, mx, wallY, 5,
+                                  face, PropId::FloodLamp,
+                                  light_row("sodium_depot_lamp"), 0.16f, 0.0f))
+                ++placed;
         } else {
             const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
             const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
@@ -656,7 +756,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
             const Entity nb = co_place_wall_fixture(
                 reg, world, layer, bcx + 3, bcy, ceilZ - 1,
-                anchor_face_pack(0, +1), PropId::NoticeBoard, 0.080f, 0.26f);
+                anchor_face_pack(0, -1), PropId::NoticeBoard, 0.080f, 0.26f);
             if (nb != entt::null) ++placed;
         }
         if (kind == 6 && bcx == 100 && b0.z == kCoTierWalkZ[0]) {
@@ -682,7 +782,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
             const Entity mc = co_place_wall_fixture(
                 reg, world, layer, bcx - 3, bcy, ceilZ - 1,
-                anchor_face_pack(0, -1), PropId::MedicineCabinet, 0.159f,
+                anchor_face_pack(0, +1), PropId::MedicineCabinet, 0.159f,
                 0.28f);
             if (mc != entt::null) {
                 (void)attach_crate(reg, mc, container_row("med_cabinet"));
@@ -754,15 +854,16 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             }
         }
         if (kind == 0 && !isLiftRing) {
+            const int signZ = static_cast<int>(b0.z) + 1;
             Entity sg = co_place_wall_fixture(
-                reg, world, layer, bcx + 3, bcy, 4,
-                anchor_face_pack(0, +1),
+                reg, world, layer, bcx + 3, bcy, signZ,
+                anchor_face_pack(0, -1),
                 herm ? PropId::SignQuarantine : PropId::SignBiohazard, 0.04f,
                 0.28f);
             if (sg == entt::null)
                 sg = co_place_wall_fixture(
-                    reg, world, layer, bcx - 3, bcy, 4,
-                    anchor_face_pack(0, -1),
+                    reg, world, layer, bcx - 3, bcy, signZ,
+                    anchor_face_pack(0, +1),
                     herm ? PropId::SignQuarantine : PropId::SignBiohazard,
                     0.04f, 0.28f);
             if (sg != entt::null) ++placed;
@@ -977,7 +1078,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         const bool isAcid = v.isAcid ^ (((vatFlipMask >> vi) & 1u) != 0u);
         const LightId vLid = isAcid ? light_row("quartz_uv_lamp")
                                     : light_row("sodium_depot_lamp");
-        if (co_try_hang_light(reg, world, layer, occupied, v.cx, v.cy, 12,
+        if (co_try_hang_light(reg, world, layer, occupied, v.cx, v.cy, 11,
                               downFace, PropId::BareBulb, vLid, 0.14f, 0.0f))
             ++placed;
         if (co_try_hang_light(reg, world, layer, occupied, v.cx + 2, v.cy + 2,
@@ -1037,10 +1138,10 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 reg, world, layer, ax - 4, ay + 2, 4, anchor_face_pack(0, -1),
                 PropId::SignDanger6000v, 0.04f, 0.28f);
             if (s6000 != entt::null) ++placed;
-            if (co_try_hang_light(reg, world, layer, occupied, ax + 7, ay, 12,
+            if (co_try_hang_light(reg, world, layer, occupied, ax + 5, ay, 12,
                                   downFace, PropId::BareBulb, qLid, 0.14f, 0.0f))
                 ++placed;
-            if (co_try_hang_light(reg, world, layer, occupied, ax + 11, ay, 15,
+            if (co_try_hang_light(reg, world, layer, occupied, ax + 11, ay, 18,
                                   downFace, PropId::BareBulb,
                                   light_row("duty_lantern"), 0.14f, 0.0f))
                 ++placed;

@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/rng.h"
@@ -82,12 +83,15 @@ inline void ar_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
 struct ArLightBudget {
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard =
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
 
 Entity ar_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -131,7 +135,8 @@ Entity ar_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat ar_orient_on_face(std::uint8_t face, float spin) {
@@ -167,7 +172,7 @@ Entity ar_hang(Registry& reg, const World& world, LayerId layer, int supCx, int 
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     ar_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -196,7 +201,8 @@ Entity ar_place_stand(const FloorPlaceCtx& ctx, ArLightBudget& budget, int cx,
     const int fz = wrap_macro(floorZ);
     const int az = wrap_macro(floorZ + 1);
     const std::uint32_t ci = ar_ci(fx, fy, az);
-    if (ar_bit_get(budget.occupied, ci)) return entt::null;
+    if (ar_bit_get(budget.occupied, ci) || ar_bit_get(budget.doorGuard, ci))
+        return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!grid.mask(fx, fy, az).empty()) return entt::null;
     Entity e = ar_stand(ctx.reg, ctx.world, ctx.layer, fx, fy, fz, kFacePosZ,
@@ -235,8 +241,16 @@ Entity ar_place_crate(const FloorPlaceCtx& ctx, ArLightBudget& budget, int cx,
     return e;
 }
 
-Entity ar_place_wall_sign(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
-                          int wallCz, std::uint8_t face, PropId id) {
+bool ar_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 2; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
+}
+
+Entity ar_place_wall_fixture(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                             int wallCz, std::uint8_t face, PropId id,
+                             float heightShiftM, bool allowPlinth) {
     const MacroGrid& grid = ctx.world.grid();
     const int wx = wrap_macro(wallCx);
     const int wy = wrap_macro(wallCy);
@@ -248,7 +262,9 @@ Entity ar_place_wall_sign(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const int rx = wrap_macro(wx + (axis == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (axis == 1 ? dir : 0));
     const int rz = wrap_macro(wz);
-    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    const bool clear = allowPlinth ? ar_cell_clear_at_hand(grid, rx, ry, rz)
+                                   : grid.mask(rx, ry, rz).empty();
+    if (!clear) return entt::null;
     const float halfDepth = static_cast<float>(prop_def(id).sizeYMm) * 0.0005f;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -256,7 +272,7 @@ Entity ar_place_wall_sign(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
     vec3 pos{(static_cast<float>(rx) + 0.5f) * kCellSize,
              (static_cast<float>(ry) + 0.5f) * kCellSize,
-             (static_cast<float>(rz) + 0.5f) * kCellSize};
+             (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM};
     if (axis == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
     else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
@@ -266,6 +282,68 @@ Entity ar_place_wall_sign(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                   : (dir > 0 ? kPi : 0.0f);
     return ar_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf), id,
                   yaw);
+}
+
+Entity ar_place_wall_sign(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                          int wallCz, std::uint8_t face, PropId id) {
+    return ar_place_wall_fixture(ctx, wallCx, wallCy, wallCz, face, id, 0.0f,
+                                 false);
+}
+
+bool ar_put_door_switch(const FloorPlaceCtx& ctx, ArLightBudget& budget,
+                        const Doorway& dw, int side, std::uint32_t group) {
+    if (dw.axis >= 2u) return false;
+    const int tanAxis = 1 - static_cast<int>(dw.axis);
+    constexpr float kHandM = 1.2f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        const Entity e = ar_place_wall_fixture(
+            ctx, wall[0], wall[1], wall[2], anchor_face_pack(dw.axis, side),
+            PropId::LiftButton, kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        ar_bit_set(budget.occupied, ar_ci(air[0], air[1], air[2]));
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t ar_place_door_switches(const FloorPlaceCtx& ctx,
+                                     ArLightBudget& budget) {
+    std::vector<Doorway> doorways;
+    archive_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            ar_bit_set(budget.doorGuard, ar_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                ar_bit_set(budget.doorGuard, ar_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (ar_put_door_switch(ctx, budget, doorways[i], side,
+                                   static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[archive] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
@@ -366,7 +444,8 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
                            101u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
             ++placed;
-        if (ar_place_crate(ctx, budget, shX + 1, shY, 2, 0u, PropId::WoodBox,
+        const int shBox2X = (hub == 0 || hub == 2) ? (shX - 1) : (shX + 1);
+        if (ar_place_crate(ctx, budget, shBox2X, shY, 2, 0u, PropId::WoodBox,
                            container_row("guard_locker"),
                            201u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
@@ -474,11 +553,11 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                            PropId::FloodLamp, light_row("cherenkov_blue"),
                            0.75f) != entt::null)
             ++placed;
-        if (ar_place_light(ctx, budget, ox + 3, oy + 16, 10, kFaceNegZ,
+        if (ar_place_light(ctx, budget, ox + 2, oy + 16, 10, kFaceNegZ,
                            PropId::BareBulb, light_row("duty_lantern"),
                            0.30f) != entt::null)
             ++placed;
-        if (ar_place_light(ctx, budget, ox + 27, oy + 16, 10, kFaceNegZ,
+        if (ar_place_light(ctx, budget, ox + 28, oy + 16, 10, kFaceNegZ,
                            PropId::BareBulb, light_row("duty_lantern"),
                            0.30f) != entt::null)
             ++placed;
@@ -507,7 +586,7 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
             entt::null)
             ++placed;
 
-        const Entity tUp = ar_place_stand(ctx, budget, ox + 1, oy + 16, 10, 1u,
+        const Entity tUp = ar_place_stand(ctx, budget, ox + 1, oy + 18, 10, 1u,
                                           PropId::Terminal);
         if (tUp != entt::null) {
             attach_prop_interact(ctx.reg, tUp, iTerm);
@@ -516,7 +595,7 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
             }
             ++placed;
         }
-        const Entity tUp2 = ar_place_stand(ctx, budget, ox + 29, oy + 16, 10, 0u,
+        const Entity tUp2 = ar_place_stand(ctx, budget, ox + 29, oy + 18, 10, 0u,
                                            PropId::Terminal);
         if (tUp2 != entt::null) {
             attach_prop_interact(ctx.reg, tUp2, iTerm);
@@ -525,10 +604,10 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
             }
             ++placed;
         }
-        if (ar_place_stand(ctx, budget, ox + 1, oy + 17, 10, 1u, PropId::MetalChair) !=
+        if (ar_place_stand(ctx, budget, ox + 1, oy + 19, 10, 1u, PropId::MetalChair) !=
             entt::null)
             ++placed;
-        if (ar_place_stand(ctx, budget, ox + 29, oy + 17, 10, 0u, PropId::MetalChair) !=
+        if (ar_place_stand(ctx, budget, ox + 29, oy + 19, 10, 0u, PropId::MetalChair) !=
             entt::null)
             ++placed;
         if (ar_place_stand(ctx, budget, ox + 1, oy + 12, 10, 1u, PropId::CableDrum) !=
@@ -1087,7 +1166,7 @@ void ar_place_chief_office(const FloorPlaceCtx& ctx, ArLightBudget& budget,
     if (ar_place_crate(ctx, budget, 62, 33, 2, 0u, PropId::WoodBox,
                        container_row("archive_sysop_desk"), 911u) != entt::null)
         ++placed;
-    if (ar_place_crate(ctx, budget, 60, 31, 2, 1u, PropId::SupplyCrate,
+    if (ar_place_crate(ctx, budget, 62, 34, 2, 1u, PropId::SupplyCrate,
                        container_row("military_locker"), 912u) != entt::null)
         ++placed;
     if (const Entity cs = ar_place_stand(ctx, budget, 61, 34, 2, 3u, PropId::Sofa);
@@ -1213,7 +1292,7 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
 std::uint32_t archive_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     ArLightBudget budget;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = ar_place_door_switches(ctx, budget);
     ar_place_lift_beacons_and_foyers(ctx, budget, placed);
     ar_place_mainframe_aquariums(ctx, budget, placed);
     ar_place_canyon_lights_and_props(ctx, budget, placed);

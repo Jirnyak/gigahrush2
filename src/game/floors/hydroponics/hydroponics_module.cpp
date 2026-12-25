@@ -3,11 +3,13 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/rng.h"
 #include "core/math.h"
 #include "core/wrap.h"
+#include "world/gravity.h"
 #include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -78,7 +80,8 @@ struct HpLightBudget {
 Entity hp_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -86,6 +89,9 @@ Entity hp_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
                 int floorCy, int floorCz, std::uint8_t floorFace,
                 std::uint8_t backFace, PropId id) {
     if (floorFace >= 6 || backFace >= 6) return entt::null;
+    floorCx = wrap_macro(floorCx);
+    floorCy = wrap_macro(floorCy);
+    floorCz = wrap_macro(floorCz);
     const int upAxis = anchor_face_axis(floorFace);
     const int upSign = anchor_face_dir(floorFace);
     const int backAxis = anchor_face_axis(backFace);
@@ -96,9 +102,9 @@ Entity hp_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     if (sff.columns == 0) return entt::null;
     const int floorAt[3] = {floorCx, floorCy, floorCz};
     int at[3] = {floorCx, floorCy, floorCz};
-    at[upAxis] += upSign;
+    at[upAxis] = wrap_macro(at[upAxis] + upSign);
     int wc[3] = {at[0], at[1], at[2]};
-    wc[backAxis] -= backDir;
+    wc[backAxis] = wrap_macro(wc[backAxis] - backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
     if (sfw.columns == 0) return entt::null;
     const auto& d = prop_def(id);
@@ -122,7 +128,8 @@ Entity hp_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat hp_orient_on_face(std::uint8_t face, float spin) {
@@ -144,6 +151,9 @@ quat hp_orient_on_face(std::uint8_t face, float spin) {
 Entity hp_hang(Registry& reg, const World& world, LayerId layer, int supCx, int supCy,
                int supCz, std::uint8_t hangFace, PropId id, float dropM, float yaw) {
     if (hangFace >= 6 || !std::isfinite(dropM) || !std::isfinite(yaw)) return entt::null;
+    supCx = wrap_macro(supCx);
+    supCy = wrap_macro(supCy);
+    supCz = wrap_macro(supCz);
     const SurfaceFace sf = surface_face_at(world.grid(), supCx, supCy, supCz, hangFace);
     if (sf.columns == 0) return entt::null;
     const int axis = anchor_face_axis(hangFace);
@@ -158,7 +168,7 @@ Entity hp_hang(Registry& reg, const World& world, LayerId layer, int supCx, int 
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     hp_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -257,6 +267,80 @@ Entity hp_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                   : (dir > 0 ? kPi : 0.0f);
     return hp_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf),
                   id, yaw);
+}
+
+bool hp_put_door_switch(const FloorPlaceCtx& ctx, HpLightBudget& budget,
+                        const GravityFrame& gf, const Doorway& dw, int side,
+                        std::uint32_t group) {
+    if (dw.axis == gf.axis) return false;
+    const int tanAxis = 3 - dw.axis - gf.axis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float halfDepth = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.0005f;
+    const MacroGrid& grid = ctx.world.grid();
+    const std::uint8_t face = anchor_face_pack(dw.axis, side);
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = hp_ci(air[0], air[1], air[2]);
+        if (hp_bit_get(budget.occupied, airCi)) continue;
+        if (!grid.mask(air[0], air[1], air[2]).empty()) continue;
+        const SurfaceFace sf = surface_face_at(grid, wall[0], wall[1], wall[2], face);
+        if (sf.columns < 32u) continue;
+        const SubVoxelAnchor anchor = anchor_from_surface(sf);
+        if (!anchor_alive(ctx.world, anchor)) continue;
+        const float recess =
+            static_cast<float>(side > 0 ? kSubDim - 1 - static_cast<int>(sf.layer)
+                                        : static_cast<int>(sf.layer)) *
+            kVoxelSize;
+        const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
+        vec3 pos{
+            (static_cast<float>(air[0]) + 0.5f) * kCellSize,
+            (static_cast<float>(air[1]) + 0.5f) * kCellSize,
+            (static_cast<float>(air[2]) + 0.5f) * kCellSize,
+        };
+        vec_axis(pos, dw.axis) += static_cast<float>(-side) * (slide + recess);
+        vec_axis(pos, gf.axis) +=
+            static_cast<float>(gf.upSign) * (kHandM - 0.5f * kCellSize);
+        vec3 up{};
+        vec_axis(up, gf.axis) = static_cast<float>(gf.upSign);
+        vec3 back{};
+        vec_axis(back, dw.axis) = static_cast<float>(-side);
+        const Entity e = put_prop(
+            ctx.reg, ctx.layer, kSwitch, anchor, wrap_pos(pos, kWorldExtent),
+            quat_from_basis(cross(back, up), back, up));
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        hp_bit_set(budget.occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t hp_place_door_switches(const FloorPlaceCtx& ctx,
+                                     HpLightBudget& budget) {
+    std::vector<Doorway> doorways;
+    hydroponics_doorways(ctx.number, ctx.seed, doorways);
+    const GravityFrame gf = steer_frame_of(&ctx.world.gravity());
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (hp_put_door_switch(ctx, budget, gf, doorways[i], side,
+                                   static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[hydroponics] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 void hp_place_hubs_and_galleries(const FloorPlaceCtx& ctx,
@@ -779,15 +863,19 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
     const InteractId iTerm = interact_row("terminal");
 
     for (int i = 16; i < kMacroDim; i += 24) {
-        if (hp_place_light(ctx, budget, 16, i, 10, kFaceNegZ, PropId::BareBulb,
+        // Сдвиг из лифтовых шахт (16,16)/(80,16)/(16,80) и лестничного колодца {12,40} на целые плиты галерей.
+        const int wy = (i == 16) ? 24 : (i == 40 ? 48 : i);
+        const int ey = (i == 16) ? 24 : i;
+        const int nx = (i == 16) ? 12 : i;
+        if (hp_place_light(ctx, budget, 16, wy, 10, kFaceNegZ, PropId::BareBulb,
                            lDrl, 0.35f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, 80, i, 17, kFaceNegZ, PropId::BareBulb,
+        if (hp_place_light(ctx, budget, 80, ey, 17, kFaceNegZ, PropId::BareBulb,
                            lDrl, 1.20f) != entt::null)
             ++placed;
-        if (hp_place_light(ctx, budget, i, 80, (i >= 74 && i <= 86) ? 17 : 10,
+        if (hp_place_light(ctx, budget, nx, 80, (nx >= 74 && nx <= 86) ? 17 : 10,
                            kFaceNegZ, PropId::BareBulb, lSodium,
-                           (i >= 74 && i <= 86) ? 1.20f : 0.35f) != entt::null)
+                           (nx >= 74 && nx <= 86) ? 1.20f : 0.35f) != entt::null)
             ++placed;
     }
 
@@ -961,7 +1049,7 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
 std::uint32_t hydroponics_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     HpLightBudget budget;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = hp_place_door_switches(ctx, budget);
     hp_place_hubs_and_galleries(ctx, budget, placed);
     hp_place_irrigation_beacons(ctx, budget, placed);
     hp_place_domes(ctx, budget, placed);

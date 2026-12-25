@@ -669,7 +669,7 @@ const CellType* hub_accents() {
         mats().ceramic_tile,
         mats().lino,
         mats().door_steel,
-        mats().brick,
+        mats().painted_concrete,
     };
     return a;
 }
@@ -748,26 +748,38 @@ void stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
             const int wz0 = kTierWalkZ[t];
             const int fz = wz0 - 1;
             const int ceilZ = wz0 + kRoomH;
-            for (int dy = -2; dy <= 2; ++dy) {
-                for (int dx = -2; dx <= 2; ++dx) {
-                    if (t == 1)
-                        put_cell(g, sm, sc.cx + dx, sc.cy + dy, fz, mats().dirty_concrete);
-                    put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, 7, kAllBits,
-                             herm ? mats().terrazzo : mats().slab_tan);
-                    put_cell(g, sm, sc.cx + dx, sc.cy + dy, ceilZ, mats().concrete);
+            for (int dy = -3; dy <= 3; ++dy) {
+                for (int dx = -3; dx <= 3; ++dx) {
+                    const bool rim = (std::abs(dx) == 3 || std::abs(dy) == 3);
+                    if (t == 1 || rim || herm)
+                        put_cell(g, sm, sc.cx + dx, sc.cy + dy, fz,
+                                 mats().dirty_concrete);
+                    if (!rim) {
+                        put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, 7, kAllBits,
+                                 herm ? mats().terrazzo : mats().slab_tan);
+                    }
+                    put_cell(g, sm, sc.cx + dx, sc.cy + dy, ceilZ,
+                             mats().concrete);
                 }
             }
-            for (int z = wz0; z <= ceilZ; ++z) {
+            for (int sy : {-3, 3}) {
+                for (int sx : {-3, 3}) {
+                    for (int z = wz0; z < ceilZ; ++z) {
+                        put_cell(g, sm, sc.cx + sx, sc.cy + sy, z,
+                                 mats().dirty_concrete);
+                    }
+                }
+            }
+            for (int z = wz0; z < ceilZ; ++z) {
                 for (int d = -2; d <= 2; ++d) {
                     auto side = [&](int wx, int wy, int axis, bool doorSide) {
                         if (doorSide && d == 0 && (z == wz0 || z == wz0 + 1)) return;
-                        const CellType mat = z == ceilZ
-                            ? mats().concrete
-                            : (doorSide && d == 0 && z == wz0 + 2
-                                   ? (herm ? mats().door_hermetic : mats().tin)
-                                   : (z == wz0 + 1 && (d == -1 || d == 1)
-                                          ? mats().glass
-                                          : mats().brick));
+                        const CellType mat =
+                            (doorSide && d == 0 && z == wz0 + 2
+                                 ? (herm ? mats().door_hermetic : mats().tin)
+                                 : (z == wz0 + 1 && (d == -1 || d == 1)
+                                        ? mats().glass
+                                        : mats().brick));
                         stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
                     };
                     side(sc.cx + 3, sc.cy + d, 0, sc.doorDirX > 0);

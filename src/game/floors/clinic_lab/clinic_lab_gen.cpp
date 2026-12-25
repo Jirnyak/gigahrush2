@@ -114,11 +114,11 @@ inline bool lab_in_collector_zone(int x, int y) {
 
 inline bool lab_is_hatch(int x, int y) {
     return ((x >= 34) && (x <= 35) && (y >= 34) && (y <= 35)) ||
-           ((x >= 92) && (x <= 93) && (y >= 92) && (y <= 93));
+           ((x >= 81) && (x <= 82) && (y >= 92) && (y <= 93));
 }
 
 inline bool lab_in_gallery_ramp_well(int x, int y) {
-    return lab_in_rect(x, y, {16, 44, 23, 45}) ||
+    return lab_in_rect(x, y, {16, 54, 23, 55}) ||
            lab_in_rect(x, y, {104, 44, 111, 45}) ||
            lab_in_rect(x, y, {44, 16, 45, 23}) ||
            lab_in_rect(x, y, {44, 104, 45, 111});
@@ -126,6 +126,16 @@ inline bool lab_in_gallery_ramp_well(int x, int y) {
 
 inline bool lab_in_s1_interior(int x, int y) {
     return lab_in_rect(x, y, kClinicS1Safe);
+}
+
+inline bool lab_in_s1_alcove(int x, int y) {
+    return (x == kClinicS1Safe.x0 - 2) &&
+           (y >= kClinicS1Safe.y0) && (y <= kClinicS1Safe.y1);
+}
+
+inline bool lab_in_s1_front(int x, int y) {
+    return (x == kClinicS1Safe.x0 - 1) &&
+           (y >= kClinicS1Safe.y0) && (y <= kClinicS1Safe.y1);
 }
 
 inline bool lab_in_lift_shaft(int x, int y) {
@@ -145,7 +155,7 @@ inline bool lab_camera_door_gap(int cam, int x, int y) {
     const ClinicCamera& c = kClinicCameras[cam];
     const int dx = wrap_delta(c.cx, x, kMacroDim);
     const int dy = wrap_delta(c.cy, y, kMacroDim);
-    return (dy == kClinicCameraHalf) && (dx >= -1) && (dx <= 0);
+    return (dy == kClinicCameraHalf) && (dx == 0);
 }
 
 inline bool lab_camera_flank_gap(int cam, int x, int y) {
@@ -161,7 +171,7 @@ inline bool lab_tray_door_gap(const ClinicCamera& c, int x, int y) {
 }
 
 inline constexpr ClinicRect kLabS2Cands[3] = {
-    {8, 96, 20, 108},
+    {8, 92, 20, 104},
     {108, 8, 120, 20},
     {110, 110, 122, 122},
 };
@@ -482,21 +492,21 @@ void lab_stamp_structure(MacroGrid& g, SubField<CellType>& sm) {
                 continue;
             }
 
-            put_cell(g, sm, x, y, 8, m.painted_concrete);
-
-            if (lab_in_s1_interior(x, y)) {
-                for (int z = 14; z <= kClinicLabCapZ; ++z)
-                    put_cell(g, sm, x, y, z, m.concrete);
-                continue;
-            }
-
             if (lab_in_gallery_ramp_well(x, y)) {
                 for (int z = 11; z <= kClinicLabCapZ; ++z)
                     put_cell(g, sm, x, y, z, m.concrete);
                 continue;
             }
 
-            if (lab_in_ring(x, y)) {
+            put_cell(g, sm, x, y, 8, m.painted_concrete);
+
+            if (lab_in_s1_interior(x, y) || lab_in_s1_front(x, y)) {
+                for (int z = 14; z <= kClinicLabCapZ; ++z)
+                    put_cell(g, sm, x, y, z, m.concrete);
+                continue;
+            }
+
+            if (lab_in_ring(x, y) || lab_in_s1_alcove(x, y)) {
                 put_cell(g, sm, x, y, 12, m.concrete);
                 for (int z = 13; z <= kClinicLabCapZ; ++z)
                     put_cell(g, sm, x, y, z, m.concrete);
@@ -608,7 +618,7 @@ void lab_stamp_ramps(MacroGrid& g, SubField<CellType>& sm) {
     const int galleryTop = (kClinicLabGalleryZ - 1) * kSubDim + 7;
     const int trayTop = (kClinicLabSluiceZ - 1) * kSubDim + 7;
 
-    lab_stamp_ramp(g, sm, m, 16, 44, 1, 0, 8, groundTop,
+    lab_stamp_ramp(g, sm, m, 16, 54, 1, 0, 8, groundTop,
                    galleryTop - groundTop);
     lab_stamp_ramp(g, sm, m, 111, 44, -1, 0, 8, groundTop,
                    galleryTop - groundTop);
@@ -620,8 +630,15 @@ void lab_stamp_ramps(MacroGrid& g, SubField<CellType>& sm) {
     for (int i = 0; i < 4; ++i) {
         const ClinicCamera& c = kClinicCameras[i];
         const int rx = c.cx - 2;
-        lab_stamp_ramp(g, sm, m, rx, c.cy + kClinicCameraHalf + 1, 1, 0, 8,
+        lab_stamp_ramp(g, sm, m, rx, c.cy + kClinicCameraHalf + 2, 1, 0, 8,
                        groundTop, trayTop - groundTop);
+        for (int dx = 4; dx <= 5; ++dx) {
+            for (int wz = 0; wz < 7; ++wz)
+                put_bits(g, sm, c.cx + dx, c.cy + kClinicCameraHalf + 1, 12, wz,
+                         kLabAllBits, m.concrete);
+            put_bits(g, sm, c.cx + dx, c.cy + kClinicCameraHalf + 1, 12, 7,
+                     kLabAllBits, m.tread);
+        }
     }
 }
 
@@ -698,7 +715,7 @@ void lab_stamp_s1_and_s2(MacroGrid& g, SubField<CellType>& sm, int number,
 
 void lab_stamp_collector_hatches(MacroGrid& g, SubField<CellType>& sm) {
     const LabMats& m = lab_mats();
-    const int hatches[2][2] = {{34, 34}, {92, 92}};
+    const int hatches[2][2] = {{34, 34}, {81, 92}};
     for (const auto& h : hatches) {
         for (int s = 0; s < 8; ++s) {
             const int x = h[0] + 2 + (s >> 2);
@@ -784,6 +801,25 @@ void lab_stamp_gallery_rails(MacroGrid& g, SubField<CellType>& sm) {
         for (int y = 94; y <= 99; ++y) {
             put_cell(g, sm, 68, y, z, m.white_tile);
         }
+    }
+
+    const std::uint64_t postY7 =
+        lab_rect_mask(0, 0, 7, 7) | lab_rect_mask(7, 7, 7, 7);
+    for (int y = 40; y <= 47; ++y) {
+        for (int x = 28; x <= 37; ++x) {
+            put_bits(g, sm, x, y, 8, 6, kLabAllBits, m.concrete);
+            const bool edge = (y == 40 || y == 47 || x == 37);
+            put_bits(g, sm, x, y, 8, 7, kLabAllBits,
+                     edge ? m.white_tile : m.terrazzo);
+        }
+    }
+    for (int x = 28; x <= 37; ++x) {
+        for (int wz = 0; wz < 4; ++wz) {
+            put_bits(g, sm, x, 40, kClinicLabGalleryZ, wz, postY0, m.rust);
+            put_bits(g, sm, x, 47, kClinicLabGalleryZ, wz, postY7, m.rust);
+        }
+        put_bits(g, sm, x, 40, kClinicLabGalleryZ, 4, kLabRailS, m.tin);
+        put_bits(g, sm, x, 47, kClinicLabGalleryZ, 4, kLabRailN, m.tin);
     }
 }
 
@@ -921,6 +957,8 @@ struct LabRoomPlan {
     RoomBox box;
     std::uint16_t tags;
     std::array<std::int16_t, kVerbCount> verbs;
+    std::uint16_t condRow = 0u;
+    bool hasCond = false;
 };
 
 void lab_room_plan(int number, std::uint32_t seed, std::vector<LabRoomPlan>& out) {
@@ -983,10 +1021,15 @@ void lab_room_plan(int number, std::uint32_t seed, std::vector<LabRoomPlan>& out
     decl(92, 38, 3, 6, 30, 6, 0u, vVivarium);
     decl(51, 51, 3, 26, 26, 6, 0u, vVivarium);
 
-    for (const ClinicCamera& c : kClinicCameras)
+    const int breach = clinic_lab_breach_camera(number, seed);
+    for (int cam = 0; cam < 4; ++cam) {
+        const ClinicCamera& c = kClinicCameras[cam];
+        const std::uint16_t camTags =
+            (cam == breach) ? std::uint16_t{0u} : kRoomTagHermetic;
         decl(c.cx - kClinicCameraHalf + 1, c.cy - kClinicCameraHalf + 1, 3,
-             kClinicCameraHalf * 2 - 1, kClinicCameraHalf * 2 - 1, 6,
-             kRoomTagHermetic, vCamera);
+             kClinicCameraHalf * 2 - 1, kClinicCameraHalf * 2 - 1, 6, camTags,
+             vCamera);
+    }
 
     decl(24, 30, kClinicLabGalleryZ, 4, 38, 2, 0u, vGallery);
     decl(100, 30, kClinicLabGalleryZ, 4, 38, 2, 0u, vGallery);
@@ -994,12 +1037,14 @@ void lab_room_plan(int number, std::uint32_t seed, std::vector<LabRoomPlan>& out
     decl(30, 100, kClinicLabGalleryZ, 38, 4, 2, 0u, vGallery);
 
     decl(6, 36, 3, 15, 13, 5, 0u, vLab);
+    out.back().condRow = spawn_cond("is_supervisor_nii");
+    out.back().hasCond = true;
     decl(107, 75, 3, 15, 13, 5, 0u, vLab);
     decl(55, 8, 3, 13, 12, 5, 0u, vOper);
     decl(4, 4, 3, 6, 6, 4, kRoomTagHermetic, vSanlock);
     decl(8, 110, 3, 12, 10, 5, 0u, vPost);
 
-    decl(28, 40, kClinicLabGalleryZ, 11, 8, 3, 0u, vArchive);
+    decl(28, 40, kClinicLabGalleryZ, 10, 8, 3, 0u, vArchive);
 
     const ClinicRect s2 = clinic_lab_s2(number, seed);
     decl(s2.x0, s2.y0, 3, s2.x1 - s2.x0 + 1, s2.y1 - s2.y0 + 1, 5, 0u,
@@ -1212,6 +1257,8 @@ std::uint32_t lab_dweller_points(const World& world, const LabFrame& f,
         const int off = static_cast<int>(
             hash_u32(seed ^ (static_cast<std::uint32_t>(r) * 0x9E3779B9u)) %
             static_cast<std::uint32_t>(n));
+        bool needCond = plan[r].hasCond;
+        const std::uint16_t condRow = plan[r].condRow;
         for (int k = 0; k < quota; ++k) {
             const int lo = k * n / quota;
             const int hi = (k + 1) * n / quota;
@@ -1225,7 +1272,13 @@ std::uint32_t lab_dweller_points(const World& world, const LabFrame& f,
                     fc[d] = wrapi(foot.v[d], kMacroDim * kSubDim) / kSubDim;
                 if (!owned(fc)) continue;
                 if (!lab_dweller_fits(world, f, foot)) continue;
-                if (spawn_point(out, lab_place(foot), SpawnWho::Resident)) ++placed;
+                const SpawnWho who =
+                    needCond ? SpawnWho::ResidentCond : SpawnWho::Resident;
+                const std::uint16_t row = needCond ? condRow : std::uint16_t{0};
+                if (spawn_point(out, lab_place(foot), who, row)) {
+                    ++placed;
+                    needCond = false;
+                }
                 break;
             }
         }

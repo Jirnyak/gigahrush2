@@ -550,31 +550,42 @@ void sla_stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
             const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;
             const bool herm = (role == kSlaRoleColdVault || role == kSlaRoleVetLab ||
                                role == kSlaRoleGuardPost);
-            for (int dy = -3; dy <= 3; ++dy) {
-                for (int dx = -3; dx <= 3; ++dx) {
-                    if (t == 1)
+            for (int dy = -4; dy <= 4; ++dy) {
+                for (int dx = -4; dx <= 4; ++dx) {
+                    const bool rim = (std::abs(dx) == 4 || std::abs(dy) == 4);
+                    if (t == 1 || rim)
                         put_cell(g, sm, sc.cx + dx, sc.cy + dy, fz,
                                  sla_mats().concrete);
-                    const bool coldFloorSafe =
-                        (t == 0 && role == kSlaRoleColdVault);
-                    if (coldFloorSafe) {
-                        for (int wz = 0; wz < 7; ++wz)
-                            put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, wz,
-                                     kSlaAllBits, sla_mats().asphalt);
+                    if (!rim) {
+                        const bool coldFloorSafe =
+                            (t == 0 && role == kSlaRoleColdVault);
+                        if (coldFloorSafe) {
+                            for (int wz = 0; wz < 7; ++wz)
+                                put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, wz,
+                                         kSlaAllBits, sla_mats().asphalt);
+                        }
+                        const CellType topMat = role == kSlaRoleColdVault
+                            ? (coldFloorSafe ? sla_mats().rubber_floor
+                                             : sla_mats().tread)
+                            : (role == kSlaRoleGuardPost
+                                   ? sla_mats().rubber_floor
+                                   : sla_mats().terrazzo);
+                        put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, 7, kSlaAllBits,
+                                 topMat);
                     }
-                    const CellType topMat = role == kSlaRoleColdVault
-                        ? (coldFloorSafe ? sla_mats().rubber_floor
-                                         : sla_mats().tread)
-                        : (role == kSlaRoleGuardPost
-                               ? sla_mats().rubber_floor
-                               : sla_mats().terrazzo);
-                    put_bits(g, sm, sc.cx + dx, sc.cy + dy, fz, 7, kSlaAllBits,
-                             topMat);
                     put_cell(g, sm, sc.cx + dx, sc.cy + dy, ceilZ,
                              sla_mats().concrete);
                 }
             }
-            for (int z = wz0; z <= ceilZ; ++z) {
+            for (int sy : {-4, 4}) {
+                for (int sx : {-4, 4}) {
+                    for (int z = wz0; z < ceilZ; ++z)
+                        put_cell(g, sm, sc.cx + sx, sc.cy + sy, z,
+                                 (z & 3) == 0 ? sla_mats().rust
+                                              : sla_mats().concrete);
+                }
+            }
+            for (int z = wz0; z < ceilZ; ++z) {
                 for (int d = -3; d <= 3; ++d) {
                     auto side = [&](int wx, int wy, int axis, bool doorSide,
                                     bool flankExitSide) {
@@ -583,16 +594,15 @@ void sla_stamp_side_chambers(MacroGrid& g, SubField<CellType>& sm) {
                         const bool flankGlass =
                             flankExitSide && d == 0 &&
                             (z == wz0 || z == wz0 + 1);
-                        const CellType mat = z == ceilZ
-                            ? sla_mats().concrete
-                            : (doorSide && d == 0 && z == wz0 + 2 && herm
-                                   ? sla_mats().door_hermetic
-                                   : ((flankGlass ||
-                                       (z == wz0 + 1 && (d == -2 || d == 2)))
-                                          ? sla_mats().glass
-                                          : (role == kSlaRoleColdVault
-                                                 ? sla_mats().white_ceramic_tile
-                                                 : sla_mats().dirty_concrete)));
+                        const CellType mat =
+                            (doorSide && d == 0 && z == wz0 + 2 && herm
+                                 ? sla_mats().door_hermetic
+                                 : ((flankGlass ||
+                                     (z == wz0 + 1 && (d == -2 || d == 2)))
+                                        ? sla_mats().glass
+                                        : (role == kSlaRoleColdVault
+                                               ? sla_mats().white_ceramic_tile
+                                               : sla_mats().dirty_concrete)));
                         sla_stamp_thin_wall(g, sm, wx, wy, z, axis, mat);
                     };
                     side(sc.cx + 4, sc.cy + d, 0, sc.doorDirX > 0,
@@ -1128,6 +1138,24 @@ template <typename F>
 void sla_room_plan(int number, std::uint32_t seed, F&& decl) {
     const SlaPlan plan = sla_build_plan(seed, number);
     std::int16_t verbs[kVerbCount] = {};
+
+    for (int ay : kSlaLiftY) {
+        for (int ax : kSlaSpineX) {
+            for (int t = 0; t < kSlaTierCount; ++t) {
+                sla_fill_declared(kSlaRoleVetAirlock, verbs);
+                const std::uint8_t z0 =
+                    static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
+                const RoomBox ring[4] = {
+                    RoomBox{sla_w8(ax - 4), sla_w8(ay - 4), z0, 9u, 3u, kSlaRoomH},
+                    RoomBox{sla_w8(ax - 4), sla_w8(ay + 2), z0, 9u, 3u, kSlaRoomH},
+                    RoomBox{sla_w8(ax - 4), sla_w8(ay - 1), z0, 3u, 3u, kSlaRoomH},
+                    RoomBox{sla_w8(ax + 2), sla_w8(ay - 1), z0, 3u, 3u, kSlaRoomH},
+                };
+                decl(ring, 4, kRoomTagHermetic, verbs);
+            }
+        }
+    }
+
     for (const SlaSideChamber& sc : kSlaChambers) {
         for (int t = 0; t < kSlaTierCount; ++t) {
             const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;
@@ -1135,8 +1163,9 @@ void sla_room_plan(int number, std::uint32_t seed, F&& decl) {
             const std::uint16_t tag =
                 sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
             const std::uint8_t z0 = static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-            decl(RoomBox{sla_w8(sc.cx - 3), sla_w8(sc.cy - 3), z0, 7u, 7u, kSlaRoomH},
-                 tag, verbs);
+            const RoomBox box{sla_w8(sc.cx - 3), sla_w8(sc.cy - 3), z0, 7u, 7u,
+                              kSlaRoomH};
+            decl(&box, 1, tag, verbs);
         }
     }
 
@@ -1144,11 +1173,14 @@ void sla_room_plan(int number, std::uint32_t seed, F&& decl) {
         for (int half = 0; half < 2; ++half) {
             const int y0 = half == 0 ? 8 : 72;
             sla_fill_declared(kSlaRoleButcherDock, verbs);
-            decl(RoomBox{sla_w8(nx - 6), sla_w8(y0), 3u, 13u, 56u, kSlaRoomH}, 0u, verbs);
+            const RoomBox box{sla_w8(nx - 6), sla_w8(y0), 3u, 13u, 56u,
+                              kSlaRoomH};
+            decl(&box, 1, 0u, verbs);
         }
         sla_fill_declared(kSlaRoleGuardPost, verbs);
-        decl(RoomBox{sla_w8(nx - 1), sla_w8(8), kSlaHighWalkZ, 3u, 112u, kSlaRoomH}, 0u,
-             verbs);
+        const RoomBox gal{sla_w8(nx - 1), sla_w8(8), kSlaHighWalkZ, 3u, 112u,
+                          kSlaRoomH};
+        decl(&gal, 1, 0u, verbs);
     }
 
     for (int si = 0; si < 3; ++si) {
@@ -1156,7 +1188,8 @@ void sla_room_plan(int number, std::uint32_t seed, F&& decl) {
         const SlaSecretChamber& ss = kSlaS1Candidates[pick];
         sla_fill_declared(kSlaRoleVetLab, verbs);
         const int x0 = ss.openDirX > 0 ? ss.cx - 1 : ss.cx - 4;
-        decl(RoomBox{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH}, 0u, verbs);
+        const RoomBox box{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH};
+        decl(&box, 1, 0u, verbs);
     }
 }
 
@@ -1475,9 +1508,13 @@ std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
                                    FloorRooms& out) {
     std::uint32_t n = 0u;
     sla_room_plan(number, seed,
-                  [&](const RoomBox& box, std::uint16_t tag, const std::int16_t* verbs) {
-                      const std::uint16_t owner = floor_room_owner(seed, number, n, tag);
-                      if (room_declare(out, &box, 1, tag, owner, verbs) != kNoRoom) ++n;
+                  [&](const RoomBox* boxes, int count, std::uint16_t tag,
+                      const std::int16_t* verbs) {
+                      const std::uint16_t owner =
+                          floor_room_owner(seed, number, n, tag);
+                      if (room_declare(out, boxes, count, tag, owner, verbs) !=
+                          kNoRoom)
+                          ++n;
                   });
     return n;
 }
@@ -1486,9 +1523,11 @@ std::uint32_t slaughterhouse_points(const World& world, int number, std::uint32_
                                     SpawnPoints& out) {
     const GravityFrame f = regime_frame(kSlaughterhouseGravity);
     std::vector<RoomBox> plan;
-    sla_room_plan(number, seed, [&](const RoomBox& box, std::uint16_t, const std::int16_t*) {
-        plan.push_back(box);
-    });
+    sla_room_plan(number, seed,
+                  [&](const RoomBox* boxes, int count, std::uint16_t,
+                      const std::int16_t*) {
+                      for (int i = 0; i < count; ++i) plan.push_back(boxes[i]);
+                  });
     const std::uint32_t salt = hash2(seed, static_cast<std::uint32_t>(number));
     std::uint32_t placed = 0u;
     for (std::size_t i = 0; i < plan.size(); ++i)

@@ -551,7 +551,7 @@ void stamp_lift_vestibule(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
         mats().ceramic_tile,
         mats().lino,
         mats().door_steel,
-        mats().brick,
+        mats().rust,
     };
     const CellType pillarMat = hubAccent[hub & 3];
     const CellType deckMat = hub == 0 ? mats().ceramic_tile
@@ -1108,6 +1108,15 @@ void stamp_workshop_and_pump(MacroGrid& g, SubField<CellType>& sm) {
             put_bits(g, sm, x, y, 2, 7, kAllBits, mats().ceramic_tile);
         }
     }
+    for (int x = 68; x <= 73; ++x) {
+        for (int z = 3; z <= 5; ++z) {
+            put_cell(g, sm, x, 9, z,
+                     z == 3 ? mats().ceramic_tile : mats().painted_concrete);
+        }
+        for (int y = 10; y <= 15; ++y) {
+            put_bits(g, sm, x, y, 2, 7, kAllBits, mats().ceramic_tile);
+        }
+    }
 }
 
 void stamp_upper_east_collector(MacroGrid& g, SubField<CellType>& sm) {
@@ -1652,17 +1661,20 @@ std::uint32_t boiler_points(const World& world, int number, std::uint32_t seed,
                             SpawnPoints& out) {
     const MacroGrid& g = world.grid();
     std::vector<BoPlanBox> plan;
+    std::vector<std::uint16_t> roomTags;
     std::uint32_t rooms = 0u;
     bo_room_plan(number, seed,
-                 [&](const RoomBox* boxes, int count, std::uint16_t,
+                 [&](const RoomBox* boxes, int count, std::uint16_t tags,
                      const std::int16_t*) {
                      for (int b = 0; b < count; ++b) plan.push_back(BoPlanBox{boxes[b], rooms});
+                     roomTags.push_back(tags);
                      ++rooms;
                  });
     const std::uint32_t salt =
         hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0x50544E53u);
     const int ta = kBoFrame.tanA, tb = kBoFrame.tanB, ax = kBoFrame.axis;
     std::uint32_t placed = 0u;
+    bool sgtPut = false;
 
     std::vector<Place> spots;
     for (std::uint32_t r = 0; r < rooms; ++r) {
@@ -1701,7 +1713,14 @@ std::uint32_t boiler_points(const World& world, int number, std::uint32_t seed,
             const std::size_t b = (q + 1) * valid / quota;
             const std::uint32_t h =
                 hash_u32(salt ^ (r * 0x85EBCA6Bu) ^ (static_cast<std::uint32_t>(q) * 0x27220A95u));
-            if (spawn_point(out, spots[a + h % (b - a)], SpawnWho::Resident)) ++placed;
+            const bool sgt =
+                (q == 0u && !sgtPut && (roomTags[r] & kRoomTagHermetic) != 0u);
+            if (spawn_point(out, spots[a + h % (b - a)],
+                            sgt ? SpawnWho::ResidentCond : SpawnWho::Resident,
+                            sgt ? spawn_cond("is_sergeant_garrison") : std::uint16_t{0})) {
+                if (sgt) sgtPut = true;
+                ++placed;
+            }
         }
     }
 

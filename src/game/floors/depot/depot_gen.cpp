@@ -592,6 +592,28 @@ void stamp_repair_docks(MacroGrid& g, SubField<CellType>& sm,
                              mats().concrete);
                 }
             }
+            if (t == 1) {
+                for (int d = -3; d <= 3; ++d) {
+                    put_cell(g, sm, rd.cx + 4, rd.cy + d, fz,
+                             mats().dirty_concrete);
+                    put_cell(g, sm, rd.cx - 4, rd.cy + d, fz,
+                             mats().dirty_concrete);
+                    put_cell(g, sm, rd.cx + d, rd.cy + 4, fz,
+                             mats().dirty_concrete);
+                    put_cell(g, sm, rd.cx + d, rd.cy - 4, fz,
+                             mats().dirty_concrete);
+                }
+            }
+            for (int sy : {-4, 4}) {
+                for (int sx : {-4, 4}) {
+                    for (int z = fz; z <= ceilZ; ++z) {
+                        const CellType colMat = (z >= wz0 && z <= wz0 + 2)
+                            ? (herm ? mats().dirty_concrete : mats().brick)
+                            : ((z & 3) == 0 ? mats().rust : mats().concrete);
+                        put_cell(g, sm, rd.cx + sx, rd.cy + sy, z, colMat);
+                    }
+                }
+            }
             for (int z = wz0; z <= ceilZ; ++z) {
                 for (int d = -3; d <= 3; ++d) {
                     auto side = [&](int wx, int wy, int axis, bool doorSide,

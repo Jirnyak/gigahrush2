@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <numeric>
 #include <vector>
 
@@ -330,6 +331,85 @@ bool hz_mob_point(const World& world, SpawnPoints& out, int cx, int cy, int cz) 
            spawn_point(out, place_of(wx, wy, cz, 4, 4, 0), SpawnWho::Mob, fit);
 }
 
+bool hz_put_door_switch(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
+                        const Doorway& dw, int upAxis, int side,
+                        std::uint32_t group) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - dw.axis - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    const std::uint8_t wallFace = anchor_face_pack(dw.axis, side);
+    const int ax = anchor_face_axis(wallFace);
+    const int dir = anchor_face_dir(wallFace);
+    const MacroGrid& grid = ctx.world.grid();
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw =
+        ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi) : (dir > 0 ? kPi : 0.0f);
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        const int wx = wrap_macro(wall[0]);
+        const int wy = wrap_macro(wall[1]);
+        const int wz = wrap_macro(wall[2]);
+        if (grid.mask(wx, wy, wz).empty()) continue;
+        const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
+        if (sf.columns < 32u) continue;
+        const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
+        const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
+        const int rz = wz;
+        if (!grid.mask(rx, ry, rz).empty()) continue;
+        const std::uint32_t ci = hz_ci(rx, ry, rz);
+        if (hz_bit_get(budget.occupied, ci)) continue;
+        const float recess =
+            static_cast<float>(dir > 0 ? kSubDim - 1 - static_cast<int>(sf.layer)
+                                       : static_cast<int>(sf.layer)) *
+            kVoxelSize;
+        const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
+        vec3 pos{
+            (static_cast<float>(rx) + 0.5f) * kCellSize,
+            (static_cast<float>(ry) + 0.5f) * kCellSize,
+            (static_cast<float>(rz) + 0.5f) * kCellSize +
+                (kHandM - 0.5f * kCellSize),
+        };
+        if (ax == 0)
+            pos.x += static_cast<float>(-dir) * (slide + recess);
+        else
+            pos.y += static_cast<float>(-dir) * (slide + recess);
+        const Entity e = hz_put(ctx.reg, ctx.world, ctx.layer,
+                                wrap_pos(pos, kWorldExtent),
+                                anchor_from_surface(sf), kSwitch, yaw);
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        hz_bit_set(budget.occupied, ci);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t hz_place_door_switches(const FloorPlaceCtx& ctx,
+                                     HzPlaceBudget& budget) {
+    std::vector<Doorway> doorways;
+    hub_zero_doorways(ctx.number, ctx.seed, doorways);
+    const GravityFrame gf = regime_frame(kHub_zeroGravity);
+    std::uint32_t put = 0u;
+    std::uint32_t missed = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (hz_put_door_switch(ctx, budget, doorways[i], gf.axis, side,
+                                   static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                ++missed;
+        }
+    }
+    std::fprintf(stderr, "[hub_zero] door switches: %u placed, %u missed\n",
+                 put, missed);
+    return put;
+}
+
 void hz_place_hubs_and_avenues(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
                                std::uint32_t& placed) {
     const LightId lCyan = light_row("lift_beacon_cyan");
@@ -508,10 +588,10 @@ void hz_place_public_center(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     if (hz_place_light(ctx, budget, 99, 28, 8, kFaceNegZ, PropId::FloodLamp,
                        lFlood, 0.90f) != entt::null)
         ++placed;
-    if (hz_place_light(ctx, budget, 86, 27, 5, kFaceNegZ, PropId::BareBulb,
+    if (hz_place_light(ctx, budget, 85, 27, 5, kFacePosX, PropId::BareBulb,
                        lEmerg, 0.35f) != entt::null)
         ++placed;
-    if (hz_place_light(ctx, budget, 95, 33, 5, kFaceNegZ, PropId::BareBulb,
+    if (hz_place_light(ctx, budget, 95, 34, 5, kFaceNegY, PropId::BareBulb,
                        lEmerg, 0.35f) != entt::null)
         ++placed;
 
@@ -656,6 +736,7 @@ void hz_place_yakov_and_tech(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
                              std::uint32_t& placed) {
     const LightId lDuty = light_row("duty_lantern");
     const LightId lFlat = light_row("flat_bulb");
+    const LightId lFlood = light_row("flood_lamp");
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lBunker = light_row("bunker_cage_lamp");
@@ -693,11 +774,17 @@ void hz_place_yakov_and_tech(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
                        302u) != entt::null)
         ++placed;
 
-    if (hz_place_light(ctx, budget, 26, 91, 8, kFaceNegZ, PropId::FloodLamp,
-                       lDrl, 0.90f) != entt::null)
+    if (hz_place_light(ctx, budget, 26, 91, 11, kFaceNegZ, PropId::FloodLamp,
+                       lFlood, 1.20f) != entt::null)
         ++placed;
-    if (hz_place_light(ctx, budget, 30, 93, 8, kFaceNegZ, PropId::FloodLamp,
-                       lSodium, 0.90f) != entt::null)
+    if (hz_place_light(ctx, budget, 30, 93, 11, kFaceNegZ, PropId::FloodLamp,
+                       lSodium, 1.20f) != entt::null)
+        ++placed;
+    if (hz_place_light(ctx, budget, 26, 87, 5, kFaceNegZ, PropId::BareBulb,
+                       lDrl, 0.35f) != entt::null)
+        ++placed;
+    if (hz_place_light(ctx, budget, 28, 96, 4, kFaceNegY, PropId::FloodLamp,
+                       lDrl, 0.35f) != entt::null)
         ++placed;
     if (hz_place_interact(ctx, budget, 24, 94, kHzSlabZ, kFaceNegY,
                           PropId::Workbench, iWork) != entt::null)
@@ -1049,7 +1136,7 @@ void hz_place_abandoned_wing(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
 
 std::uint32_t hub_zero_place(const FloorPlaceCtx& ctx) {
     HzPlaceBudget budget;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = hz_place_door_switches(ctx, budget);
     hz_place_hubs_and_avenues(ctx, budget, placed);
     hz_place_olga_and_transfer(ctx, budget, placed);
     hz_place_public_center(ctx, budget, placed);
@@ -1161,15 +1248,25 @@ std::uint32_t hub_zero_points(const World& world, int number, std::uint32_t seed
     std::vector<RoomBox> boxes;
     hub_zero_room_boxes(boxes);
     bool olgaPut = false;
+    bool yakovPut = false;
     for (std::size_t i = 0; i < boxes.size(); ++i) {
         const RoomBox& b = boxes[i];
-        const bool med = !olgaPut && b.x >= kHzOlgaMed.x0 && b.x <= kHzOlgaMed.x1 &&
+        const bool med = !olgaPut && b.z == kHub_zeroGroundCoord &&
+                         b.x >= kHzOlgaMed.x0 && b.x <= kHzOlgaMed.x1 &&
                          b.y >= kHzOlgaMed.y0 && b.y <= kHzOlgaMed.y1;
+        const bool yakov = !med && !yakovPut && b.z == kHub_zeroGroundCoord &&
+                           b.x >= kHzYakovRoom.x0 && b.x <= kHzYakovRoom.x1 &&
+                           b.y >= kHzYakovRoom.y0 && b.y <= kHzYakovRoom.y1;
         olgaPut = olgaPut || med;
+        yakovPut = yakovPut || yakov;
+        const SpawnWho who =
+            (med || yakov) ? SpawnWho::ResidentCond : SpawnWho::Resident;
+        const std::uint16_t condRow =
+            med ? spawn_cond("is_olga")
+                : (yakov ? spawn_cond("is_yakov") : std::uint16_t{0});
         n += hz_room_residents(world, frame, b,
                                seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
-                               out, med ? SpawnWho::ResidentCond : SpawnWho::Resident,
-                               med ? spawn_cond("is_olga") : std::uint16_t{0});
+                               out, who, condRow);
     }
     return n;
 }

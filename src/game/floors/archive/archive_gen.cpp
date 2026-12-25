@@ -397,8 +397,8 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
 
             const int midX = (r.x0 + r.x1) / 2;
             const int midY = (r.y0 + r.y1) / 2;
-            const bool doorWE = (onW || onE) && (y >= midY - 1 && y <= midY + 1);
-            const bool doorSN = (onS || onN) && (x >= midX - 1 && x <= midX + 1);
+            const bool doorWE = (onW || onE) && (y == midY);
+            const bool doorSN = (onS || onN) && (x == midX);
             const bool corner = (onW || onE) && (onS || onN);
             const bool mullion =
                 corner || ((onW || onE) && ((y - r.y0) % 4 == 0)) ||
@@ -1080,7 +1080,7 @@ void ar_room_plan(int number, std::uint32_t seed, F&& decl) {
          kArHome);
 
     static constexpr int kZoneCoords[8][2] = {
-        {64, 30}, {100, 12}, {102, 50}, {32, 62},
+        {64, 30}, {100, 12}, {102, 52}, {32, 62},
         {42, 106}, {64, 100}, {12, 48}, {110, 112},
     };
     for (int i = 0; i < 8; ++i) {
@@ -1105,13 +1105,13 @@ void ar_room_plan(int number, std::uint32_t seed, F&& decl) {
 
     decl(ar_box(33, 107, 3, 8, 5, 3), 0u, vWc, kArHome);
     const ArRect s1Zone = ar_pick_s1(number, seed);
-    decl(ar_box(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0,
-                s1Zone.y1 - s1Zone.y0, 4),
-         kRoomTagHermetic, vStack, kArHome);
+    decl(ar_box(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0 + 1,
+                s1Zone.y1 - s1Zone.y0 + 1, 4),
+         0u, vStack, kArHome);
     const ArRect s2Zone = ar_pick_s2(number, seed);
-    decl(ar_box(s2Zone.x0, s2Zone.y0, 3, s2Zone.x1 - s2Zone.x0,
-                s2Zone.y1 - s2Zone.y0, 4),
-         kRoomTagHermetic, vStack, kArHome);
+    decl(ar_box(s2Zone.x0, s2Zone.y0, 3, s2Zone.x1 - s2Zone.x0 + 1,
+                s2Zone.y1 - s2Zone.y0 + 1, 4),
+         0u, vStack, kArHome);
     decl(ar_box(61, 31, 3, 2, 4, 4), 0u, vChief, kArHome);
 }
 
@@ -1245,7 +1245,8 @@ bool ar_mob_point(const World& w, const GravityFrame& f,
 }
 
 std::uint32_t ar_home_points(const World& w, const GravityFrame& f, const RoomBox& b,
-                             std::uint32_t salt, SpawnPoints& out) {
+                             std::uint32_t salt, SpawnPoints& out,
+                             std::uint16_t condRow = 0u, bool hasCond = false) {
     const int s[3] = {b.sx, b.sy, b.sz};
     const int na = s[f.tanA];
     const int nb = s[f.tanB];
@@ -1270,7 +1271,13 @@ std::uint32_t ar_home_points(const World& w, const GravityFrame& f, const RoomBo
                     ar_atom_cell(p, cell);
                     if (!ar_box_holds(b, cell)) continue;
                     done = true;
-                    if (spawn_point(out, ar_place_at(p), SpawnWho::Resident)) ++placed;
+                    const SpawnWho who =
+                        hasCond ? SpawnWho::ResidentCond : SpawnWho::Resident;
+                    const std::uint16_t row = hasCond ? condRow : std::uint16_t{0};
+                    if (spawn_point(out, ar_place_at(p), who, row)) {
+                        ++placed;
+                        hasCond = false;
+                    }
                 }
             }
         }
@@ -1479,11 +1486,29 @@ std::uint32_t archive_points(const World& world, int number, std::uint32_t seed,
                  });
     const std::uint32_t salt = hash2(seed, static_cast<std::uint32_t>(number));
     std::uint32_t placed = 0u;
+    bool viktorPut = false;
+    bool chiefPut = false;
     for (std::size_t i = 0; i < plan.size(); ++i) {
         const std::uint32_t rs = hash2(salt, static_cast<std::uint32_t>(i));
-        placed += plan[i].use == kArHome
-                      ? ar_home_points(world, f, plan[i].box, rs, out)
-                      : ar_tech_point(world, f, plan, plan[i].box, rs, out);
+        if (plan[i].use == kArHome) {
+            const RoomBox& b = plan[i].box;
+            const bool isViktor = !viktorPut && b.z == kArchiveGroundCoord &&
+                                  b.x == kArAquaWest.x0 + 2 &&
+                                  b.y == kArAquaWest.y0 + 2;
+            const bool isChief = !isViktor && !chiefPut &&
+                                 b.z == kArchiveGroundCoord && b.x == 64 &&
+                                 b.y == 30;
+            viktorPut = viktorPut || isViktor;
+            chiefPut = chiefPut || isChief;
+            const std::uint16_t condRow =
+                isViktor ? spawn_cond("is_viktor")
+                         : (isChief ? spawn_cond("is_chief_ministry")
+                                    : std::uint16_t{0});
+            placed += ar_home_points(world, f, b, rs, out, condRow,
+                                     isViktor || isChief);
+        } else {
+            placed += ar_tech_point(world, f, plan, plan[i].box, rs, out);
+        }
     }
     return placed + ar_sector_points(world, f, plan, salt, out);
 }
