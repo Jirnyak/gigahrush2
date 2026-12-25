@@ -26,8 +26,6 @@ constexpr bool has_flag(std::uint32_t set, AiFlag bit) noexcept {
     return (set & static_cast<std::uint32_t>(bit)) != 0u;
 }
 
-enum class MobPackMode : std::uint8_t { Loner = 0, Crowd, Territorial, Roamer, Count };
-
 inline constexpr std::size_t kMobActsMax = 3;
 inline constexpr ActionId kNoMobAct = static_cast<ActionId>(kActionCount);
 inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
@@ -56,19 +54,13 @@ struct MobDef {
     std::uint8_t tier;
     // 23  ProjType
     std::uint8_t projType;
-    // 24  MobPackMode
-    std::uint8_t packMode;
-    std::uint8_t packMin;
-    std::uint8_t packMax;
-    // 27  клетки сетки (2 м), 0..10
-    std::uint8_t packSpread;
-    // 28  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
+    // 24  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
     std::uint8_t silhouette;
     std::uint16_t value;
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;
     std::uint8_t lootProfile;
-    // 37  строки actions.csv по имени, хвост — kNoMobAct
+    // 33  строки actions.csv по имени, хвост — kNoMobAct
     ActionId acts[kMobActsMax];
     std::uint8_t sightM;
     std::uint8_t fovDeg;
@@ -76,25 +68,25 @@ struct MobDef {
     std::uint16_t visE3;
     std::uint16_t widthMm;
     std::uint16_t heightMm;
-    // 50  строка props.csv снаряда, 255 — не стреляет
+    // 46  строка props.csv снаряда, 255 — не стреляет
     std::uint8_t projProp;
     std::uint8_t darkPct;
-    // 52  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
+    // 48  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
     std::uint8_t climbPct;
-    // 53  строка factions.csv
+    // 49  строка factions.csv
     std::uint8_t faction;
-    // 54  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
+    // 50  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
     std::uint8_t attr[8];
-    // 64  маска строк perks.csv
+    // 60  маска строк perks.csv
     std::uint32_t perks[12];
     // груз без штрафа, граммы: он же сила мотора поз
     std::uint32_t carryG;
     std::uint16_t runMmps;
     std::uint16_t psi;
 };
-static_assert(sizeof(MobDef) == 120 && offsetof(MobDef, perks) == 64,
-              "MobDef: 61 байт с двумя выравниваниями, маска, груз, бег и пси");
-static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
+static_assert(sizeof(MobDef) == 116 && offsetof(MobDef, perks) == 60,
+              "MobDef: 57 байт с двумя выравниваниями, маска, груз, бег и пси");
+static_assert(offsetof(MobDef, massG) == 28 && offsetof(MobDef, lootProfile) == 32,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);
