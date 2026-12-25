@@ -37,7 +37,7 @@ struct LoadResult {
 
 class FloorStreamer {
 public:
-    void init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas);
+    void init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas, EventBus& bus);
 
     LoadResult ensure_loaded(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                              NpcPool& pool, int number, NpcId& playerId,
@@ -72,8 +72,8 @@ public:
 
     bool cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                       Registry& ecs, const NpcPool& pool, Entity rider,
-                      int fromFloor, int hub, CabinCargo& out,
-                      NoiseField* noise = nullptr) const;
+                      int fromFloor, int toFloor, int hub, std::uint64_t tick,
+                      CabinCargo& out, NoiseField* noise = nullptr) const;
     RideResult cabin_arrive(LevelStack& stack, const FloorRegistry& reg,
                             Registry& ecs, NpcPool& pool,
                             const CabinCargo& cargo, int toFloor, int hub,
@@ -119,8 +119,11 @@ private:
                       int number, const FloorRow& row, LayerId layer, NpcId seat,
                       Entity& outPlayer, std::uint64_t tick);
 
+    void body_arrives(const Registry& ecs, Entity e, int floor, std::uint64_t tick) const;
+
     FloorColumn* column_ = nullptr;
     FloorDeltas* deltas_ = nullptr;
+    EventBus* bus_ = nullptr;
     std::shared_ptr<FloorEntityState> things_[kMaxModules];
     std::shared_ptr<FloorEntityState> prebuildThings_;
     bool restored_[kMaxModules] = {};

@@ -84,10 +84,9 @@ static quat cabin_frame_rotation(const GravityFrame& fromFrame,
     return quat_normalize(quat_mul(qDst, qFromInv));
 }
 
-bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
-                  LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
-                  Entity rider, CabinCargo& out, NoiseField* noise) {
-    out.fromFloor = fromFloor;
+bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer, CabinCell from,
+                  const GravityFrame& fromFrame, Entity rider, CabinCargo& out,
+                  NoiseField* noise) {
     out.e.clear();
     out.clampToCabin.clear();
     out.from = from;
@@ -152,9 +151,8 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
     return true;
 }
 
-RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
-                        const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
-                        CabinCell dst,
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
+                        int dstFloor, LayerId dstLayer, CabinCell dst,
                         const GravityFrame& dstFrame, Entity* outMovedBodies,
                         std::uint32_t outMovedCap,
                         std::uint32_t* outMovedWritten,
@@ -231,12 +229,6 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
             if (outMovedBodies && written < outMovedCap)
                 outMovedBodies[written++] = e;
         } else {
-            if (reg.all_of<OwnSheet>(e) && !reg.all_of<Dead>(e)) {
-                if (FloorRow* left = floors.at(cargo.fromFloor);
-                    left != nullptr && left->mobs != 0)
-                    --left->mobs;
-                if (FloorRow* came = floors.at(dstFloor)) ++came->mobs;
-            }
             ++r.movedOther;
         }
         ++r.movedTotal;

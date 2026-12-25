@@ -1,6 +1,7 @@
 #include "game/floor_stream.h"
 
 #include "game/body_kind.h"
+#include "game/deed.h"
 #include "game/faction.h"
 #include "game/needs.h"
 
@@ -54,9 +55,11 @@ std::unique_ptr<FloorLightFields> bake_light_fields(const World& world) {
 
 }
 
-void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas) {
+void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
+                         EventBus& bus) {
     column_ = &column;
     deltas_ = &deltas;
+    bus_ = &bus;
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildPoints_.reset();
@@ -619,17 +622,25 @@ void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
     if (m != kInvalidModule && e != entt::null) bodies_[m].push_back(e);
 }
 
+void FloorStreamer::body_arrives(const Registry& ecs, Entity e, int floor,
+                                 std::uint64_t tick) const {
+    const ObjectRef where{ObjectKind::None, {}, static_cast<std::int16_t>(floor), 0};
+    deed_publish(*bus_, Deed{where, 1, kVerbArrive}, e, ecs.get<const Transform>(e).pos, tick);
+}
+
 std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs,
                                          const World& world, int number,
                                          const SpawnPoint* points,
                                          std::uint32_t count,
                                          std::uint64_t tick) {
     const ModuleId m = reg.module_at(number);
-    FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
+    const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
     const LayerId layer = reg.layer_at(number);
     if (m == kInvalidModule || row == nullptr || layer == kInvalidLayer ||
         !points_[m])
         return 0;
+    std::vector<Entity>& bodies = bodies_[m];
+    const std::size_t before = bodies.size();
     SpawnPoints& pts = *points_[m];
     const std::uint32_t first = pts.count;
     for (std::uint32_t i = 0; i < count; ++i)
@@ -639,14 +650,14 @@ std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs
         ecs, nullptr, nullptr, world, layer, pts, first, pts.count,
         EmbodyOrder{declared, hash2(row->seed, static_cast<std::uint32_t>(tick)),
                     row->tier},
-        tick, bodies_[m]);
+        tick, bodies);
     pts.count = first;
-    row->mobs += c.mobs;
+    for (std::size_t i = before; i < bodies.size(); ++i)
+        body_arrives(ecs, bodies[i], number, tick);
     std::fprintf(stderr,
                  "[voploshenie] этаж %d, тик %llu: добавлено мобов %u из %u точек, не "
-                 "влезло %u; мобов в столбе %u\n",
-                 number, static_cast<unsigned long long>(tick), c.mobs, declared,
-                 c.unfit, row->mobs);
+                 "влезло %u\n",
+                 number, static_cast<unsigned long long>(tick), c.mobs, declared, c.unfit);
     return c.mobs;
 }
 
@@ -705,14 +716,19 @@ void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& e
 
 bool FloorStreamer::cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                                  Registry& ecs, const NpcPool& pool,
-                                 Entity rider, int fromFloor, int hub,
-                                 CabinCargo& out, NoiseField* noise) const {
+                                 Entity rider, int fromFloor, int toFloor, int hub,
+                                 std::uint64_t tick, CabinCargo& out,
+                                 NoiseField* noise) const {
     const LayerId fromLayer = reg.layer_at(fromFloor);
     if (fromLayer == kInvalidLayer) return false;
     const GravityFrame frame = steer_frame_of(&stack.layer(fromLayer).gravity());
-    return game::cabin_depart(ecs, pool, fromFloor, fromLayer,
-                              lift_cabin_cell(frame, hub, kFloorArrivalCoord), frame, rider,
-                              out, noise);
+    if (!game::cabin_depart(ecs, pool, fromLayer,
+                            lift_cabin_cell(frame, hub, kFloorArrivalCoord), frame, rider, out,
+                            noise))
+        return false;
+    for (const Entity e : out.e)
+        if (ecs.all_of<BodyKind>(e)) body_arrives(ecs, e, toFloor, tick);
+    return true;
 }
 
 RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
@@ -720,7 +736,7 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
                                        NpcPool& pool, const CabinCargo& cargo,
                                        int toFloor, int hub, NoiseField* noise) {
     const LayerId dstLayer = reg.layer_at(toFloor);
-    if (dstLayer == kInvalidLayer || column_ == nullptr) {
+    if (dstLayer == kInvalidLayer) {
         RideResult r;
         r.player = cargo.rider;
         return r;
@@ -731,7 +747,7 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
     Entity movedBodies[kMovedBufCap];
     std::uint32_t movedWritten = 0u;
     RideResult ride = game::cabin_arrive(
-        ecs, pool, *column_, cargo, toFloor, dstLayer,
+        ecs, pool, cargo, toFloor, dstLayer,
         lift_cabin_cell(dstFrame, hub, kFloorArrivalCoord), dstFrame,
         movedBodies, kMovedBufCap, &movedWritten, noise);
     bool riderListed = false;

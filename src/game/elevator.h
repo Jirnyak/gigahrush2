@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "game/fast_travel.h"
-#include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/npc_pool.h"
 #include "world/gravity.h"
@@ -30,19 +29,17 @@ std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 struct CabinCargo {
     std::vector<Entity> e;
     std::vector<std::uint8_t> clampToCabin;
-    int fromFloor = 0;
     CabinCell from{};
     GravityFrame frame{};
     Entity rider = entt::null;
 };
 
 // Груз уходит со слоя (layer = kInvalidLayer) до cabin_arrive: этаж отправления пишется без него, назначения готовится до него
-bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
-                  LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
-                  Entity rider, CabinCargo& out, NoiseField* noise = nullptr);
-RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
-                        const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
-                        CabinCell dst,
+bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer, CabinCell from,
+                  const GravityFrame& fromFrame, Entity rider, CabinCargo& out,
+                  NoiseField* noise = nullptr);
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
+                        int dstFloor, LayerId dstLayer, CabinCell dst,
                         const GravityFrame& dstFrame,
                         Entity* outMovedBodies = nullptr,
                         std::uint32_t outMovedCap = 0,

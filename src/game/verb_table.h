@@ -74,8 +74,9 @@ inline constexpr VerbId kVerbWear = 28;  // деяние: надеть — об�
 inline constexpr VerbId kVerbFill = 29;  // деяние: пополнить — объект вещь сумки, до полного тем, что называет её строка: патроны, батарейка, фильтр; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSwitch = 30;  // деяние: включить или выключить — объект выключатель-интерактор, сколько 1 или 0; что значит "включено" для вещества, говорит объявление группы; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbTake = 31;  // деяние: взять вещь — объект интерактор: ящик, труп, житель или сама вещь на полу; место — ячейка источника, 0 — всё, что влезет; сколько — штук, 0 — вся стопка; чужое ложится фактом «обобрать»; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbArrive = 32;  // деяние: прибыть — этаж адреса объекта называет, куда: чужой этаж — тело уехало на него с этого (лифт), свой — тело встало на нём словом ядра (аномалия, событие); число тварей столба меняет сборщик по этому факту; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 
-inline constexpr std::size_t kVerbCount = 32;
+inline constexpr std::size_t kVerbCount = 33;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -111,6 +112,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // fill
     1000,  // switch
     1000,  // take
+    1000,  // arrive
 };
 
 // СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
@@ -154,6 +156,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // fill (none)
     0x00u,  // switch (none)
     0x00u,  // take (none)
+    0x00u,  // arrive (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -189,6 +192,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
+    0,  // arrive
 };
 
 inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
@@ -224,6 +228,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
+    0,  // arrive
 };
 
 // Колонка rel_delta: меньше нуля — деяние вредит, и отнятое им становится долгом.
@@ -260,6 +265,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
+    0,  // arrive
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -296,6 +302,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // fill
     SoundRow::Count,  // switch
     SoundRow::Count,  // take
+    SoundRow::Count,  // arrive
 };
 
 // Колонка xp: идёт ли стоимость факта этого глагола (Fact.value) в опыт деятеля и в
@@ -333,6 +340,7 @@ inline constexpr bool kVerbXp[kVerbCount] = {
     false,  // fill
     false,  // switch
     false,  // take
+    false,  // arrive
 };
 
 // Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как
@@ -374,6 +382,7 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // fill
     VerbSteer::None,  // switch
     VerbSteer::None,  // take
+    VerbSteer::None,  // arrive
 };
 
 inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
@@ -409,6 +418,7 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
+    0,  // arrive
 };
 
 inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
@@ -444,6 +454,7 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
+    0,  // arrive
 };
 
 inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
@@ -479,6 +490,7 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
+    0,  // arrive
 };
 
 inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
@@ -514,6 +526,7 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::Fill,  // fill
     VerbDoor::Switch,  // switch
     VerbDoor::Deal,  // take
+    VerbDoor::None,  // arrive
 };
 
 // «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение
@@ -554,6 +567,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "fill",
     "switch",
     "take",
+    "arrive",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -590,6 +604,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "пополнить",
     "включить",
     "взять",
+    "прибыть",
 };
 
 // Каналы дрожжа скоринга (бывш. kIntentScoreChannel): "score:" + id.
@@ -628,6 +643,7 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:fill",
     "score:switch",
     "score:take",
+    "score:arrive",
 };
 
 } // namespace giga::game

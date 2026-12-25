@@ -115,8 +115,8 @@ void lift_swap(Core& c) {
     const int hub = l.hub;
     const LayerId dstLayer = l.swapLayer;
     if (dstLayer == fromLayer ||
-        !c.streamer.cabin_depart(f.stack, t.registry, f.reg, t.pool, f.player, fromFloor,
-                                 hub, l.cargo, &f.noise)) {
+        !c.streamer.cabin_depart(f.stack, t.registry, f.reg, t.pool, f.player, fromFloor, dst,
+                                 hub, tick_of(c), l.cargo, &f.noise)) {
         c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, fromFloor);
         if (const MaskGroup* leaf = lift_leaf(f, hub))
             (void)group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
@@ -743,17 +743,6 @@ InputDeath input_death(Core& c) {
 void step_deaths(Core& c) {
     ActiveFloor& f = c.floor;
     f.tally.inputDeath = input_death(c);
-    {
-        FloorColumn& col = c.tower.floors;
-        auto dead = f.reg.view<const Dead, const OwnSheet, const Transform>();
-        for (auto e : dead) {
-            const ModuleId m =
-                c.tower.registry.module_on_layer(dead.get<const Transform>(e).layer);
-            if (m == kInvalidModule || m >= col.count) continue;
-            FloorRow& row = col.rows[col.numbers[m] - kMinFloor];
-            if (row.mobs != 0) --row.mobs;
-        }
-    }
     finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
 }
 
@@ -804,7 +793,7 @@ void design_plan_cast(Tower& t, const CondView& view, std::uint64_t shift) {
 
 void collect_facts(Core& c, bool leaving) {
     facts_collect(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.witnessed.data(), c.tower.chron,
-                  static_cast<std::int16_t>(c.floor.number), tick_of(c), leaving);
+                  c.tower.floors, static_cast<std::int16_t>(c.floor.number), tick_of(c), leaving);
 }
 
 void step_world_clock(Core& c) {
@@ -1002,7 +991,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     c.floor.stack = LevelStack{};
     c.streamer = FloorStreamer{};
     t.deltas.clear();
-    c.streamer.init(c.floor.stack, t.floors, t.deltas);
+    c.streamer.init(c.floor.stack, t.floors, t.deltas, c.floor.bus);
     t.passport = WorldPassport{};
     t.passport.seed = worldSeed;
     t.chron.init();
