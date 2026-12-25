@@ -45,16 +45,6 @@ inline constexpr ParticleDef kParticleTable[kParticleKindCount] = {
     {"shard", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.997f, 0.2f, 0.15f, 12.0f, 2.2f, 2u},
 };
 
-constexpr ParticleKind particle_id_by_name(const char* name) {
-    for (std::uint8_t i = 0; i < kParticleKindCount; ++i) {
-        const char* x = kParticleTable[i].id;
-        const char* y = name;
-        while (*x && *x == *y) { ++x; ++y; }
-        if (*x == 0 && *y == 0) return static_cast<ParticleKind>(i);
-    }
-    return ParticleKind::Count;
-}
-
 // materials.csv `particle`: the row a broken atom of this material flies as; Count = never breaks
 inline constexpr std::uint16_t kMaterialParticleCount = 90u;
 inline constexpr ParticleKind kMaterialParticle[kMaterialParticleCount] = {
@@ -152,14 +142,6 @@ inline constexpr ParticleKind kMaterialParticle[kMaterialParticleCount] = {
 
 inline ParticleKind material_particle(std::uint16_t mat) {
     return mat < kMaterialParticleCount ? kMaterialParticle[mat] : ParticleKind::Count;
-}
-
-// имя без строки particles.csv — ошибка компиляции
-void no_such_particle_row();
-consteval ParticleKind particle_row(const char* name) {
-    const ParticleKind k = particle_id_by_name(name);
-    if (k == ParticleKind::Count) no_such_particle_row();
-    return k;
 }
 
 } // namespace giga::game

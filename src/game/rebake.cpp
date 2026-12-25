@@ -181,10 +181,9 @@ struct RebakeSection {
 
     static void bake_sound(Self& s, int) {
         if (s.shadowGrid_ == nullptr || cancelled(s)) return;
-        bake_sound_field(s.snapRooms_, s.snapClear_, *s.shadowGrid_,
+        bake_sound_field(s.snapRooms_, *s.shadowGrid_,
                          s.doorsSnap_.list.empty() ? nullptr : s.doorsSnap_.list.data(),
-                         s.doorsSnap_.list.size(), s.soundFieldPending_, nullptr,
-                         &s.cancel_);
+                         s.doorsSnap_.list.size(), s.soundFieldPending_, &s.cancel_);
     }
 
     static void swap_sound(Self& s) {
@@ -199,8 +198,8 @@ struct RebakeSection {
         const std::size_t doorCount =
             s.liveDoors_ != nullptr ? s.liveDoors_->list.size() : 0u;
         if (n != 0u)
-            sound_field_patch_cells(s.soundField_, *s.liveGrid_, s.navClear_, cells,
-                                    n, doors, doorCount, s.liveSubMat_);
+            sound_field_patch_cells(s.soundField_, *s.liveGrid_, cells, n, doors,
+                                    doorCount, s.liveSubMat_);
         if (replay && doors != nullptr)
             sound_field_sync_doors(s.soundField_, *s.liveGrid_, s.liveSubMat_, doors,
                                    doorCount);
@@ -327,18 +326,13 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
 
     floorNumber_ = floorNumber;
 
-    const auto tClear = Clock::now();
-    navClear_.build(grid);
-    const float clearMs = ms_between(tClear, Clock::now());
     liveGrid_ = &grid;
     const auto tShadow = Clock::now();
     shadowGrid_ = std::make_unique<MacroGrid>(grid);
     const float shadowMs = ms_between(tShadow, Clock::now());
     std::fprintf(stderr,
-                 "[entry] prior bake join %.1f ms | clearance build %.1f ms | "
-                 "shadow grid copy %.1f ms\n",
-                 static_cast<double>(joinMs), static_cast<double>(clearMs),
-                 static_cast<double>(shadowMs));
+                 "[entry] prior bake join %.1f ms | shadow grid copy %.1f ms\n",
+                 static_cast<double>(joinMs), static_cast<double>(shadowMs));
 
     // живой граф освободить сразу: до свапа ready() == false и толпа стоит, а не ходит по чужому этажу
     forget_live_graph();
@@ -364,7 +358,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
 
     mode_ = Mode::Fresh;
     cycleLightFull_ = true;
-    snapClear_.vals = navClear_.vals;
     std::uint8_t sections = static_cast<std::uint8_t>((1u << kSecCount) - 1u);
     if (!lightAsync) {
         const auto tLight = Clock::now();
@@ -415,8 +408,6 @@ void RebakeScheduler::start_cycle(std::uint8_t sections, bool lightFull,
     cycleLightFull_ = lightFull;
     if (!lightFull && carvedSnap_.empty())
         sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
-    if ((sections & (bit(kSecZones) | bit(kSecSound))) != 0u)
-        snapClear_.vals = navClear_.vals;
     if ((sections & bit(kSecZones)) != 0u) {
         lastStartTick_ = simTick;
         for (float& ms : sectionMs_) ms = 0.0f;
@@ -498,7 +489,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
     }
 
     if (!ready()) return false;
-    if (!navClear_.built()) return false;
     if (bakedGen_ == worldGen_) return false;
     const bool quiet = simTick - lastMutTick_ >= kRebakeQuietTicks;
     const bool overdue =
@@ -524,27 +514,11 @@ bool RebakeScheduler::settle(std::uint64_t simTick) {
 
 void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                          const std::uint32_t* cells, std::size_t n) {
-    if (!navClear_.built() || cells == nullptr || n == 0u) return;
+    if (cells == nullptr || n == 0u) return;
     if (&grid != liveGrid_) return;
     const std::vector<CellType>& types = grid.types();
     const std::vector<SubMask>& masks = grid.masks();
     std::size_t aged = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const std::size_t idx = cells[i];
-        if (idx >= kMacroCells) continue;
-        const int cx = static_cast<int>(idx % kMacroDim);
-        const int cy = static_cast<int>((idx / kMacroDim) % kMacroDim);
-        const int cz = static_cast<int>(idx / (kMacroDim * kMacroDim));
-        for (int axis = 0; axis < 3; ++axis) {
-            navClear_.set_face(cx, cy, cz, axis,
-                               face_clearance_at(grid, cx, cy, cz, axis));
-            const int mx = axis == 0 ? cx - 1 : cx;
-            const int my = axis == 1 ? cy - 1 : cy;
-            const int mz = axis == 2 ? cz - 1 : cz;
-            navClear_.set_face(mx, my, mz, axis,
-                               face_clearance_at(grid, mx, my, mz, axis));
-        }
-    }
     for (const RebakeSection::Row& row : RebakeSection::kRows)
         if (row.patch != nullptr) row.patch(*this, cells, n, false);
     // долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл

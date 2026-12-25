@@ -759,12 +759,6 @@ void PropPass::destroy() {
     dev_ = nullptr;
 }
 
-void PropPass::add_instance(PropShape shape, const PropInstance& inst) {
-    int s = static_cast<int>(shape);
-    if (s < 0 || s >= kPropShapeCount) return;
-    add_mesh_instance(static_cast<std::uint16_t>(s), inst);
-}
-
 void PropPass::add_mesh_instance(std::uint16_t mesh, const PropInstance& inst) {
     const int s = static_cast<int>(mesh);
     if (s < 0 || s >= kMeshCount) return;

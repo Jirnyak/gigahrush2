@@ -13,7 +13,6 @@
 #include "game/zone_nav.h"
 #include "game/light_vis_bake.h"
 #include "world/macro_grid.h"
-#include "world/clearance.h"
 
 namespace giga {
 class World;
@@ -116,8 +115,6 @@ public:
     std::size_t resident_bytes() const {
         return zones_.bytes() + zonesPending_.bytes() +
                soundField_.bytes() + soundFieldPending_.bytes() +
-               (navClear_.vals.capacity() + snapClear_.vals.capacity()) *
-                   sizeof(std::uint16_t) +
                (shadowGrid_ ? shadowGrid_->masks().capacity() * sizeof(SubMask) +
                                   shadowGrid_->types().capacity() *
                                       sizeof(CellType)
@@ -144,7 +141,6 @@ private:
     void swap_sections(std::uint8_t sections);
     void sync_shadow();
 
-    ClearanceField navClear_;
     const MacroGrid* liveGrid_ = nullptr;
     LightVisBake lightVis_;
     std::vector<LightVisLamp> lampsLive_;
@@ -165,8 +161,6 @@ private:
     int floorNumber_ = 0;
 
     LightVisBake pendingLight_{};
-    // снапшот по значению (4 МиБ, доли мс)
-    ClearanceField snapClear_;
     game::ZoneNav zones_;
     game::ZoneNav zonesPending_;
     game::SoundField soundField_;

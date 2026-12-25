@@ -1,7 +1,9 @@
 #include "world/clearance.h"
 
-#include "core/jobs.h"
+#include <bit>
+
 #include "world/macro_grid.h"
+#include "world/types.h"
 
 namespace giga {
 namespace {
@@ -53,14 +55,6 @@ std::uint64_t half_proj_solid(const SubMask& m, int axis, bool high) {
     return proj;
 }
 
-// Все три плюс-нибла клетки одним значением.
-inline std::uint16_t cell_faces(const MacroGrid& g, int x, int y, int z) {
-    return static_cast<std::uint16_t>(
-        face_clearance_at(g, x, y, z, 0) |
-        (face_clearance_at(g, x, y, z, 1) << 4) |
-        (face_clearance_at(g, x, y, z, 2) << 8));
-}
-
 int max_square(std::uint64_t bitmap) {
     int s = 0;
     std::uint64_t b = bitmap;
@@ -72,6 +66,23 @@ int max_square(std::uint64_t bitmap) {
     return s;
 }
 
+std::uint64_t face_solid(const SubMask& a, const SubMask& b, int axis) {
+    return half_proj_solid(a, axis, /*high=*/true) | half_proj_solid(b, axis, /*high=*/false);
+}
+
+std::uint8_t face_clearance(const SubMask& a, const SubMask& b, int axis) {
+    std::uint64_t any = 0;
+    for (int i = 0; i < kSubDim; ++i) any |= a.words[i] | b.words[i];
+    if (any == 0) return static_cast<std::uint8_t>(kSubDim);
+    const std::uint64_t solid = face_solid(a, b, axis);
+    if (solid == 0) return static_cast<std::uint8_t>(kSubDim);
+    return static_cast<std::uint8_t>(max_square(~solid));
+}
+
+}
+
+int face_open_lanes(const SubMask& a, const SubMask& b, int axis) {
+    return kSubDim * kSubDim - std::popcount(face_solid(a, b, axis));
 }
 
 std::uint8_t face_clearance_at(const MacroGrid& g, int x, int y, int z,
@@ -80,26 +91,6 @@ std::uint8_t face_clearance_at(const MacroGrid& g, int x, int y, int z,
     const int ny = axis == 1 ? wrap_macro(y + 1) : y;
     const int nz = axis == 2 ? wrap_macro(z + 1) : z;
     return face_clearance(g.mask(x, y, z), g.mask(nx, ny, nz), axis);
-}
-
-std::uint8_t face_clearance(const SubMask& a, const SubMask& b, int axis) {
-    std::uint64_t any = 0;
-    for (int i = 0; i < kSubDim; ++i) any |= a.words[i] | b.words[i];
-    if (any == 0) return static_cast<std::uint8_t>(kSubDim);
-    const std::uint64_t solid = half_proj_solid(a, axis, /*high=*/true) |
-                                half_proj_solid(b, axis, /*high=*/false);
-    if (solid == 0) return static_cast<std::uint8_t>(kSubDim);
-    return static_cast<std::uint8_t>(max_square(~solid));
-}
-
-void ClearanceField::build(const MacroGrid& grid) {
-    vals.assign(kMacroCells, 0);
-    std::uint16_t* out = vals.data();
-    parallel_for(kMacroDim, [&grid, out](int z) {
-        for (int y = 0; y < kMacroDim; ++y)
-            for (int x = 0; x < kMacroDim; ++x)
-                out[macro_index(x, y, z)] = cell_faces(grid, x, y, z);
-    });
 }
 
 }

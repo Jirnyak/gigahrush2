@@ -81,7 +81,6 @@ public:
               VkRenderPass renderPass, const char* shaderDir,
               VkDescriptorSet materialTexSet = VK_NULL_HANDLE);
 
-    void add_instance(PropShape shape, const PropInstance& inst);
     void add_mesh_instance(std::uint16_t mesh, const PropInstance& inst);
     void clear_instances();
 

@@ -13,14 +13,12 @@
 #include "core/wrap.h"
 #include "game/noise.h"
 #include "game/room.h"
-#include "game/sound_tail.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
 #include "world/subfield.h"
 
 namespace giga {
-struct ClearanceField;
 struct MaskGroup;
 }
 
@@ -30,9 +28,6 @@ inline constexpr std::uint16_t kNoSoundNode = 0xFFFFu;
 inline constexpr std::uint16_t kNoSoundPortal = 0xFFFFu;
 inline constexpr std::uint32_t kNoSoundDoor = 0xFFFFFFFFu;
 inline constexpr std::uint16_t kMaxSoundNodes = 0xFFFEu;
-
-// 1 subvoxel = 0.25 m opening passes airborne sound; body nav requires 4
-inline constexpr std::uint8_t kAcousticClearanceSub = 1u;
 
 // SN 2.2.4/2.1.8.562-96: LAeq of a living room at night; quieter sound drowns in the background
 inline constexpr float kHearingFloorDb = 30.0f;
@@ -98,10 +93,6 @@ struct SoundEdge {
     std::uint16_t portalIdx = kNoSoundPortal;
 };
 
-struct SoundNode {
-    std::uint16_t roomId = kNoRoom;
-};
-
 struct SoundSpreadCache;
 
 struct SoundFieldStats {
@@ -115,7 +106,7 @@ struct SoundFieldStats {
 
 struct SoundField {
     std::vector<std::uint16_t> cellNode;
-    std::vector<SoundNode> nodes;
+    std::uint32_t nodeCount = 0;
     std::vector<SoundPortal> portals;
     std::vector<std::uint32_t> edgeOffset;
     std::vector<SoundEdge> edges;
@@ -131,8 +122,6 @@ struct SoundField {
     std::vector<std::uint16_t> dynamicNext;
     std::uint32_t dynamicCount = 0;
 
-    NodeAcoustics acoustics;
-
     std::uint64_t epoch = 1;
     mutable std::unique_ptr<SoundSpreadCache> cache;
     mutable SoundFieldStats stats{};
@@ -145,7 +134,7 @@ struct SoundField {
     SoundField& operator=(const SoundField&) = delete;
 
     bool built() const noexcept {
-        return !nodes.empty() && cellNode.size() == kMacroCells;
+        return nodeCount > 0u && cellNode.size() == kMacroCells;
     }
 
     std::size_t bytes() const noexcept;
@@ -155,11 +144,9 @@ float sound_free_range_m(float sourceDb) noexcept;
 
 float sound_band_db(const SoundEval& ev, float freqHz) noexcept;
 
-void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
-                      const MacroGrid& grid, const MaskGroup* doors,
-                      std::size_t doorCount, SoundField& out,
-                      const SubField<CellType>* subMat = nullptr,
-                      const std::atomic<bool>* cancel = nullptr);
+void bake_sound_field(const FloorRooms& fr, const MacroGrid& grid,
+                      const MaskGroup* doors, std::size_t doorCount,
+                      SoundField& out, const std::atomic<bool>* cancel = nullptr);
 
 std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
                                    const SubField<CellType>* subMat,
@@ -167,7 +154,6 @@ std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
                                    std::size_t doorCount);
 
 std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
-                                    const ClearanceField& clear,
                                     const std::uint32_t* cells, std::size_t n,
                                     const MaskGroup* doors = nullptr,
                                     std::size_t doorCount = 0,

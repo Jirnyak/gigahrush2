@@ -430,44 +430,45 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
     return true;
 }
 
+bool crumble_atoms(World& w, SubField<CellType>*& mats, std::uint32_t ci,
+                   const std::uint64_t words[8], std::vector<CarvedVoxel>* detached) {
+    const bool cellShielded = w.masks().shielded_cell(ci);
+    const SubMask& m = w.grid().masks()[ci];
+    CellType* pg = mats ? mats->page(ci) : nullptr;
+    bool wrote = false;
+    for (int wi = 0; wi < 8; ++wi) {
+        // AND с живой маской: выбитое карвом после вердикта не воскрешаем
+        std::uint64_t bits = words[wi] & m.words[wi];
+        while (bits != 0) {
+            const int bit = wi * 64 + std::countr_zero(bits);
+            bits &= bits - 1;
+            if (cellShielded && w.masks().shielded(ci, bit)) continue;
+            const CellType src = pg ? pg[bit] : w.grid().types()[ci];
+            const CellType dst = material_detach_product(src);
+            if (dst == src) continue;
+            if (!pg) {
+                if (!mats) mats = &w.get_or_create_sub_material();
+                pg = matter_page(w.grid(), *mats, ci);
+            }
+            pg[bit] = dst;
+            wrote = true;
+            if (detached)
+                detached->push_back(CarvedVoxel{ci, static_cast<std::uint16_t>(bit), src});
+        }
+    }
+    // конверсия выводит атомы из опорного множества
+    if (wrote) ++g_supportGen;
+    return wrote;
+}
+
 void convert_nodes(World& w, SubField<CellType>*& mats, CarveScratch& s,
                    CarveResult& out) {
     for (const std::uint32_t node : s.nodeQueue) {
         const std::uint32_t ci = node >> 8;
-        const bool cellShielded = w.masks().shielded_cell(ci);
         const std::uint32_t e = cell_partition(w, mats, s, ci);
-        const std::uint32_t base = (s.partFirst[e] + (node & 255u)) * 8;
-        bool wrote = false;
-        CellType* pg = mats ? mats->page(ci) : nullptr;
-        for (int wi = 0; wi < 8; ++wi) {
-            std::uint64_t bits = s.compWords[base + static_cast<std::uint32_t>(wi)];
-            while (bits != 0) {
-                const int b = std::countr_zero(bits);
-                bits &= bits - 1;
-                const std::uint32_t bit =
-                    static_cast<std::uint32_t>(wi * 64 + b);
-                if (cellShielded && w.masks().shielded(ci, static_cast<int>(bit)))
-                    continue;
-                const CellType src = pg ? pg[bit] : w.grid().types()[ci];
-                const CellType dst = material_detach_product(src);
-                if (dst == src) continue;
-                wrote = true;
-                out.detached.push_back(
-                    CarvedVoxel{ci, static_cast<std::uint16_t>(bit), src});
-                if (!pg) {
-                    SubField<CellType>& sm =
-                        mats ? *mats : w.get_or_create_sub_material();
-                    mats = &sm;
-                    pg = matter_page(w.grid(), sm, ci);
-                }
-                pg[bit] = dst;
-            }
-        }
-        if (wrote) {
+        if (crumble_atoms(w, mats, ci, &s.compWords[(s.partFirst[e] + (node & 255u)) * 8],
+                          &out.detached))
             out.dirtyCells.push_back(ci);
-            // конверсия выводит атомы из опорного множества
-            ++g_supportGen;
-        }
     }
 }
 
@@ -1289,44 +1290,12 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     }
 
     std::uint32_t budget = kBigConvertBudget;
-    bool wroteAny = false;
     while (budget-- > 0 && c.convertHead < c.convert.size()) {
         const BigCourt::StoredNode& sn = c.convert[c.convertHead++];
-        const std::uint32_t ci = sn.ci;
-        const bool cellShielded = w.masks().shielded_cell(ci);
-        const SubMask& m = w.grid().masks()[ci];
-        bool wrote = false;
-        CellType* pg = mats ? mats->page(ci) : nullptr;
-        for (int wi = 0; wi < 8; ++wi) {
-            // AND с живой маской: выбитое карвом после вердикта не воскрешаем
-            std::uint64_t bits = sn.wv[wi] & m.words[wi];
-            while (bits != 0) {
-                const int b = std::countr_zero(bits);
-                bits &= bits - 1;
-                const auto bit = static_cast<std::uint32_t>(wi * 64 + b);
-                if (cellShielded &&
-                    w.masks().shielded(ci, static_cast<int>(bit)))
-                    continue;
-                const CellType src = pg ? pg[bit] : w.grid().types()[ci];
-                const CellType dst = material_detach_product(src);
-                if (dst == src) continue;
-                if (!pg) {
-                    SubField<CellType>& sm =
-                        mats ? *mats : w.get_or_create_sub_material();
-                    mats = &sm;
-                    pg = matter_page(w.grid(), sm, ci);
-                }
-                pg[bit] = dst;
-                wrote = true;
-            }
-        }
-        if (wrote) {
-            if (w.has_any_medium_field()) medium_recount_if_present(w, ci);
-            dirtyOut.push_back(ci);
-            wroteAny = true;
-        }
+        if (!crumble_atoms(w, mats, sn.ci, sn.wv, nullptr)) continue;
+        medium_recount_if_present(w, sn.ci);
+        dirtyOut.push_back(sn.ci);
     }
-    if (wroteAny) ++g_supportGen;
     if (c.convertHead >= c.convert.size()) {
         std::fprintf(stderr, "[big-judge] конверсия завершена (%zu узлов)\n",
                      c.convert.size());
