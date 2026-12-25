@@ -41,7 +41,7 @@ inline constexpr ActionId kActRest = 6;  // деяние нужды над пр�
 inline constexpr ActionId kActMeal = 7;  // дефолт трапезы от места без предмета; укорочено с 20000 до 8000 (быстрее, но дольше питья 5000 и != 11250 хлеба)
 inline constexpr ActionId kActSip = 8;  // самое короткое деяние нужды — им и мерят живой цикл на прогоне в 700 кадров (окно обязано закрыться внутри 6 с сима)
 inline constexpr ActionId kActRelief = 9;  // осознанное опорожнение ВСЕГО давления где бы тело ни стояло (закон клавиши P владельца 2026-08-28 — на любое тело, CANON S27.1); лужа — долей снятой мочи, место выбирает мозг, уместность судит свидетель (S19). Невольный слив на капе — клок (needs_advance), окна у него нет
-inline constexpr ActionId kActSpitWeb = 10;  // снаряд моба: урона нет (dmg строки моба 0) — корень и замедление
+inline constexpr ActionId kActSpitWeb = 10;  // снаряд моба: урона нет (dmg строки моба 0) — замедление
 inline constexpr ActionId kActSpitSlime = 11;  // снаряд моба: урон строки моба и вязкая слизь
 inline constexpr ActionId kActShotClause = 12;  // снаряд моба: урон строки моба и сбой прицела
 inline constexpr ActionId kActShotIdol = 13;  // снаряд моба: урон строки моба — оцепенение и сбой прицела
@@ -303,13 +303,13 @@ inline constexpr EffectId kActionEffects[kActionCount][kActionEffectsMax] = {
     {kNoEffect, kNoEffect, kNoEffect},  // meal: —
     {kNoEffect, kNoEffect, kNoEffect},  // sip: —
     {kNoEffect, kNoEffect, kNoEffect},  // relief: —
-    {0, 1, kNoEffect},  // spit_web: web_root, web
-    {8, kNoEffect, kNoEffect},  // spit_slime: black_slime
-    {9, kNoEffect, kNoEffect},  // shot_clause: clause_scatter
-    {10, 11, kNoEffect},  // shot_idol: idol_burden, idol_tremor
-    {8, kNoEffect, kNoEffect},  // maul_slime: black_slime
-    {9, kNoEffect, kNoEffect},  // maul_clause: clause_scatter
-    {10, 11, kNoEffect},  // maul_idol: idol_burden, idol_tremor
+    {0, kNoEffect, kNoEffect},  // spit_web: web
+    {7, kNoEffect, kNoEffect},  // spit_slime: black_slime
+    {8, kNoEffect, kNoEffect},  // shot_clause: clause_scatter
+    {9, 10, kNoEffect},  // shot_idol: idol_burden, idol_tremor
+    {7, kNoEffect, kNoEffect},  // maul_slime: black_slime
+    {8, kNoEffect, kNoEffect},  // maul_clause: clause_scatter
+    {9, 10, kNoEffect},  // maul_idol: idol_burden, idol_tremor
     {kNoEffect, kNoEffect, kNoEffect},  // heal: —
 };
 

@@ -9,7 +9,7 @@ rest,сон,body,sleep,30000,leave|hurt,charge,,self,,,"деяние нужды 
 meal,трапеза,body,eat,8000,leave|hurt,charge,,self,,,"дефолт трапезы от места без предмета; укорочено с 20000 до 8000 (быстрее, но дольше питья 5000 и != 11250 хлеба)"
 sip,питьё,body,drink,5000,leave|hurt,charge,,self,,,самое короткое деяние нужды — им и мерят живой цикл на прогоне в 700 кадров (окно обязано закрыться внутри 6 с сима)
 relief,облегчение,body,toilet,25000,leave|hurt,charge,,self,,,"осознанное опорожнение ВСЕГО давления где бы тело ни стояло (закон клавиши P владельца 2026-08-28 — на любое тело, CANON S27.1); лужа — долей снятой мочи, место выбирает мозг, уместность судит свидетель (S19). Невольный слив на капе — клок (needs_advance), окна у него нет"
-spit_web,плевок паутиной,body,,0,target,,shot,projectile,kinetic,web_root|web,снаряд моба: урона нет (dmg строки моба 0) — корень и замедление
+spit_web,плевок паутиной,body,,0,target,,shot,projectile,kinetic,web,снаряд моба: урона нет (dmg строки моба 0) — замедление
 spit_slime,плевок слизью,body,,0,target,,shot,projectile,kinetic,black_slime,снаряд моба: урон строки моба и вязкая слизь
 shot_clause,залп параграфов,body,,0,target,,shot,projectile,kinetic,clause_scatter,снаряд моба: урон строки моба и сбой прицела
 shot_idol,канцелярский залп,body,,0,target,,shot,projectile,kinetic,idol_burden|idol_tremor,снаряд моба: урон строки моба — оцепенение и сбой прицела

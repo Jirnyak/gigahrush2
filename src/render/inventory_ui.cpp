@@ -119,7 +119,6 @@ const char* quantity_label_ru(game::Quantity q);
 void format_cond_ru(game::CondId cid, char* out, std::size_t cap);
 
 bool effect_is_penalty(const game::EffectDef& ef) {
-    if (ef.op == game::EffectOp::Root) return true;
     if (ef.op == game::EffectOp::Bar) return ef.value < 0.0f;
     const float delta =
         (ef.op == game::EffectOp::Inv)
@@ -149,12 +148,6 @@ bool format_effect_line_ru(game::EffectId fx, char* out, std::size_t cap) {
             std::snprintf(out, cap, "%s %+.0f (%s)", qn, static_cast<double>(ef.value), condTxt);
         else
             std::snprintf(out, cap, "%s %+.0f", qn, static_cast<double>(ef.value));
-        return true;
-    }
-    if (ef.op == game::EffectOp::Root) {
-        const double sec = static_cast<double>(ef.durTicks) *
-                           static_cast<double>(kSimStepMs) * 0.001;
-        std::snprintf(out, cap, "Обездвиживание (%.1f с)", sec);
         return true;
     }
     const double pct = static_cast<double>(

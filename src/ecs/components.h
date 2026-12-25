@@ -216,21 +216,6 @@ struct Appearance {
     std::uint16_t headMesh = kMeshNone;
 };
 
-struct MoveLock {
-    // не ходит, пока tick < until
-    std::uint64_t until = 0;
-};
-template <class Lock>
-inline void lock_until(Registry& reg, Entity e, std::uint64_t until) {
-    Lock& l = reg.get_or_emplace<Lock>(e);
-    if (until > l.until) l.until = until;
-}
-template <class Lock>
-inline bool locked_now(const Registry& reg, Entity e, std::uint64_t tick) {
-    const Lock* l = reg.try_get<const Lock>(e);
-    return l != nullptr && tick < l->until;
-}
-
 struct StaticPropTag {};
 struct DynamicBodyTag {};
 
@@ -261,6 +246,5 @@ GIGA_ROW(giga::BodyPart);
 GIGA_ROW(giga::BodyParts);
 GIGA_ROW(giga::PoseDrive);
 GIGA_ROW(giga::Appearance);
-GIGA_ROW(giga::MoveLock);
 GIGA_ROW(giga::StaticPropTag);
 GIGA_ROW(giga::DynamicBodyTag);

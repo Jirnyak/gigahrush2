@@ -32,6 +32,9 @@ void witness_step(Registry& reg, NpcPool& pool,
         if (ev.tick + kPerceivePeriod + 1u > tick) break;
         const std::uint16_t marks = witnessed[i & (kCap - 1u)];
         witnessed[i & (kCap - 1u)] = 0;
+        const VerbId verb = ev.what.verb;
+        const std::uint32_t merit = deed_merit(ev);
+        if (merit == 0) continue;
         const Entity actor = bus.deed_actor(i);
         bool duplicate = false;
         for (std::size_t s = 0; s < seenDeedCount; ++s) {
@@ -46,10 +49,6 @@ void witness_step(Registry& reg, NpcPool& pool,
         }
         if (duplicate) continue;
         if (seenDeedCount < kDedupCap) seenDeeds[seenDeedCount++] = i;
-
-        const VerbId verb = ev.what.verb;
-        const std::uint32_t merit = deed_merit(ev);
-        if (merit == 0) continue;
 
         constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
         const int dx = static_cast<int>(ev.cell % kDim);

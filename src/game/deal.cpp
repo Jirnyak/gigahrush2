@@ -170,9 +170,11 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         if (deed.object.id >= kInvSlots) return DeedRefusal::NoItem;
         const std::uint8_t from = static_cast<std::uint8_t>(deed.slot - 1);
         const std::uint8_t to = static_cast<std::uint8_t>(deed.object.id);
-        if (from == to) return DeedRefusal::None;
-        (void)cell_shift(*own.bag, c.reg.try_get<Equipped>(e), from, to);
-        bag_changed(c, e, own);
+        if (from != to) {
+            (void)cell_shift(*own.bag, c.reg.try_get<Equipped>(e), from, to);
+            bag_changed(c, e, own);
+        }
+        deed_publish(c.bus, deed, e, c.reg.get<const Transform>(e).pos, c.tick);
         return DeedRefusal::None;
     }
     const std::uint16_t want =

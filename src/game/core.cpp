@@ -40,7 +40,6 @@
 #include "game/item_need.h"
 #include "game/look_step.h"
 #include "game/loot.h"
-#include "game/mob_spawn.h"
 #include "game/needs_step.h"
 #include "game/noise.h"
 #include "game/perceive.h"
@@ -65,7 +64,8 @@ namespace {
 
 World& world_of(Core& c) { return c.floor.stack.layer(c.floor.layer); }
 
-static_assert(EventBus::kDeedWindowCap == kEmbodiedCap * 4u);
+static_assert(EventBus::kDeedWindowCap == kNpcPoolSize && EventBus::kDeedWindowCap == kMaxSolidRows,
+              "записи жителей, объекты этажа и факты окна — один предел");
 
 std::uint64_t tick_of(const Core& c) { return c.tower.passport.tick; }
 
@@ -119,7 +119,7 @@ void lift_swap(Core& c) {
                                  hub, l.cargo, &f.noise)) {
         c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, fromFloor);
         if (const MaskGroup* leaf = lift_leaf(f, hub))
-            group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
+            (void)group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
         std::fprintf(stderr,
                      "[lift] отказ поездки %d -> %d: ездок не уехал, этаж назначения "
                      "выгружен\n",
@@ -168,7 +168,7 @@ void step_lift(Core& c) {
                          f.number, dst);
         } else {
             if (const MaskGroup* leaf = lift_leaf(f, hub))
-                group_switch(world_of(c), *leaf, false, f.reg, f.layer, f.doorDirty);
+                (void)group_switch(world_of(c), *leaf, false, f.reg, f.layer, f.doorDirty);
             f.nav.start_prebuild(std::move(job));
             l.phase = LiftPhase::Prebuilding;
             l.fromFloor = f.number;
@@ -195,7 +195,7 @@ void step_lift(Core& c) {
         floor_up_doors_nav(c, f.layer, f.number, l.restored, true);
         if (const MaskGroup* leaf = lift_leaf(f, l.hub)) {
             l.arrivalDirt.clear();
-            group_switch(w, *leaf, false, f.reg, f.layer, l.arrivalDirt);
+            (void)group_switch(w, *leaf, false, f.reg, f.layer, l.arrivalDirt);
             core_geometry_changed(c, GeomWriter::Door, f.layer, l.arrivalDirt, 0xD00Du);
         }
         (void)place_bodies_safely(f.reg, w, f.layer);
@@ -209,7 +209,7 @@ void step_lift(Core& c) {
                now - l.t0 >= elevator_ride_ticks(l.fromFloor, l.dstFloor)) {
         l.phase = LiftPhase::Idle;
         if (const MaskGroup* leaf = lift_leaf(f, l.hub))
-            group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
+            (void)group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
         std::fprintf(stderr, "[lift] ride to %d: %llu ticks cabin-to-doors (baked+woken)\n",
                      f.number, static_cast<unsigned long long>(now - l.t0));
     }
@@ -415,51 +415,63 @@ void claim_said(ActiveFloor& f, Entity e, Claim& claim, std::uint64_t tick) {
                             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
 }
 
+// pos — копия, а не ссылка: сделка рождает и сносит вещи, пул Transform под ссылкой переезжает
+DeedRefusal deed_run(Core& c, Entity e, NpcId id, const vec3 pos, const Deed& act) {
+    ActiveFloor& f = c.floor;
+    NpcPool& pool = c.tower.pool;
+    World& w = world_of(c);
+    const std::uint64_t now = tick_of(c);
+    const std::uint32_t token =
+        noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
+    Entity at = entt::null;
+    if (act.object.kind == ObjectKind::Interactor) {
+        at = static_cast<Entity>(act.object.id);
+        if (!interactor_in_reach(f.reg, w, f.layer, at, body_sight(f.reg, e).pos,
+                                 body_reach(f.reg, e)))
+            return DeedRefusal::Far;
+        if (!cond_eval({.view = &c.condView, .self = {e}, .item = need_item_of(f.reg, at)},
+                       container_lock(f.reg, at)))
+            return DeedRefusal::Locked;
+    }
+    switch (kVerbDoor[act.verb]) {
+        case VerbDoor::Serve:
+            // суд нужды читает запись жителя: телу без записи её глаголы не даны
+            if (id == kInvalidNpc) return DeedRefusal::NoRow;
+            return serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, now}, e, id, pos, act);
+        case VerbDoor::Fill: return fill(f.reg, pool, e, id, act, now);
+        case VerbDoor::Deal:
+            return deal(DealCtx{f.reg, pool, f.bus, &f.noise, f.layer, now}, e, act);
+        case VerbDoor::Wear: {
+            Deed done = act;
+            if (act.object.kind == ObjectKind::Bag && act.object.id < kInvSlots && pool.valid(id))
+                done.object = item_ref(pool.inventory(id).slots[act.object.id].item);
+            const DeedRefusal no = wear(f.reg, pool, e, id, act);
+            if (no == DeedRefusal::None) deed_publish(f.bus, done, e, pos, now);
+            return no;
+        }
+        case VerbDoor::Switch: {
+            const DeedRefusal no = switch_use(w, f.reg, f.doors, f.layer, at, act.amount != 0,
+                                              f.doorDirty, &f.noise, token);
+            if (no == DeedRefusal::None)
+                deed_publish(f.bus, act, e, f.reg.get<const Transform>(at).pos, now);
+            return no;
+        }
+        case VerbDoor::None:
+        case VerbDoor::Anomaly:
+        case VerbDoor::Session:
+        case VerbDoor::Perk: return DeedRefusal::NoRow;
+    }
+    return DeedRefusal::NoRow;
+}
+
 void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     if (claim.act.verb >= kVerbCount) return;
     const Deed act = claim.act;
     claim.act = Deed{};
     ActiveFloor& f = c.floor;
-    NpcPool& pool = c.tower.pool;
-    const VerbDoor door = kVerbDoor[act.verb];
-    if (door == VerbDoor::Wear) {
-        (void)wear(f.reg, pool, e, id, act);
-        return;
-    }
-    // суд нужды читает запись жителя: телу без записи её глаголы не даны
-    const bool serves = door == VerbDoor::Serve && id != kInvalidNpc;
-    const bool fills = door == VerbDoor::Fill && id != kInvalidNpc;
-    // торг — тоже дверь сделки, но его подписывает ответ разговора
-    const bool deals = door == VerbDoor::Deal && act.verb != kVerbTrade;
-    if (door != VerbDoor::Switch && !serves && !fills && !deals) return;
-    World& w = world_of(c);
-    // копия, а не ссылка: сделка рождает и сносит вещи, пул Transform под ссылкой переезжает
     const vec3 pos = f.reg.get<const Transform>(e).pos;
-    DeedRefusal no = DeedRefusal::None;
-    const Entity at = act.object.kind == ObjectKind::Interactor
-                          ? static_cast<Entity>(act.object.id)
-                          : Entity{entt::null};
-    if (act.object.kind == ObjectKind::Interactor) {
-        if (!interactor_in_reach(f.reg, w, f.layer, at, body_sight(f.reg, e).pos,
-                                 body_reach(f.reg, e)))
-            no = DeedRefusal::Far;
-        else if (!cond_eval({.view = &c.condView,
-                             .self = {e},
-                             .item = need_item_of(f.reg, at)},
-                            container_lock(f.reg, at)))
-            no = DeedRefusal::Locked;
-    }
-    if (no == DeedRefusal::None)
-        no = serves
-                 ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, pos, act)
-             : fills
-                 ? fill(f.reg, pool, e, id, act, tick_of(c))
-             : deals
-                 ? deal(DealCtx{f.reg, pool, f.bus, &f.noise, f.layer, tick_of(c)}, e,
-                        act)
-                 : switch_use(w, f.reg, f.doors, f.layer, at, act.amount != 0, f.doorDirty,
-                              &f.noise,
-                              noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
+    const DeedRefusal no = deed_run(c, e, id, pos, act);
+    if (no != DeedRefusal::None) deed_publish(f.bus, act, e, pos, tick_of(c), 0u, 0u, no);
     if (e == f.player) {
         f.seat.acted = act.verb;
         f.seat.refused = no;
@@ -476,7 +488,6 @@ void step_brains(Core& c) {
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
     (void)reg.storage<EffectSlots>();
-    (void)reg.storage<MoveLock>();
     (void)reg.storage<HandTrigger>();
     (void)reg.storage<Equipped>();
     (void)reg.storage<Armour>();

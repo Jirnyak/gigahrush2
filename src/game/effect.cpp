@@ -59,13 +59,11 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick,
     }
     const EffectDef& d = kEffectTable[id];
     if (d.durTicks == 0) return false;
-    if (d.op == EffectOp::Root && part.whole != 1) return false;
     const std::uint64_t share =
         static_cast<std::uint64_t>(effect_part_of(d.durTicks, part));
     if (share == 0) return true;
     const std::uint64_t full =
         d.durTicks > maxTick - tick ? maxTick : tick + d.durTicks;
-    if (d.op == EffectOp::Root) lock_until<MoveLock>(reg, e, full);
     EffectSlots& s = reg.get_or_emplace<EffectSlots>(e);
     std::uint64_t& slot = s.until[kEffectTimedSlot[id]];
     const std::uint64_t from = slot > tick ? slot : tick;
@@ -75,12 +73,7 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick,
 
 void effect_restore(Registry& reg, Entity e, const EffectSlots& slots) {
     bool any = false;
-    // замок хода ставится по сроку как есть: истёкший срок замком не служит
-    for (std::size_t i = 0; i < kTimedEffectCount; ++i) {
-        any = any || slots.until[i] != 0;
-        if (slots.until[i] != 0 && kEffectTable[kTimedEffects[i]].op == EffectOp::Root)
-            lock_until<MoveLock>(reg, e, slots.until[i]);
-    }
+    for (const std::uint64_t until : slots.until) any = any || until != 0;
     if (any) reg.emplace_or_replace<EffectSlots>(e, slots);
 }
 

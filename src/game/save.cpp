@@ -241,9 +241,9 @@ bool ref_valid(const ObjectRef& o) {
            (o.kind == ObjectKind::Row ? o.table < RowTable::Count : o.table == RowTable{});
 }
 
-bool fact_deed_valid(const Deed& d) {
-    return d.verb < kVerbCount && (d.said < kVerbCount || d.said == kVerbNone) &&
-           ref_valid(d.object);
+bool fact_valid(const Fact& f) {
+    return f.what.verb < kVerbCount && (f.what.said < kVerbCount || f.what.said == kVerbNone) &&
+           ref_valid(f.what.object) && f.outcome < DeedRefusal::Count;
 }
 
 template <class Ar, class F>
@@ -259,8 +259,11 @@ void visit_fact(Ar& ar, F& f) {
     ar.i16(f.floor);
     ar.u8(f.what.verb);
     ar.u8(f.what.said);
+    ar.u8(f.what.slot);
     ar.u8(f.flags);
-    ar.u8(f.side);
+    std::uint8_t outcome = static_cast<std::uint8_t>(f.outcome);
+    ar.u8(outcome);
+    if constexpr (!std::is_const_v<F>) f.outcome = static_cast<DeedRefusal>(outcome);
 }
 
 template <class Ar>
@@ -689,12 +692,14 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     tmp.facts.resize(h.factCount);
     for (std::uint32_t i = 0; i < h.factCount; ++i) {
         visit_fact(r, tmp.facts[i]);
-        if (!fact_deed_valid(tmp.facts[i].what)) {
+        if (!fact_valid(tmp.facts[i])) {
             std::fprintf(stderr,
-                         "[save] fact %u has invalid verb %u (max %zu) or object (kind=%u table=%u)\n",
+                         "[save] fact %u has invalid verb %u (max %zu), object (kind=%u table=%u) "
+                         "or outcome %u\n",
                          i, static_cast<unsigned>(tmp.facts[i].what.verb), kVerbCount,
                          static_cast<unsigned>(tmp.facts[i].what.object.kind),
-                         static_cast<unsigned>(tmp.facts[i].what.object.table));
+                         static_cast<unsigned>(tmp.facts[i].what.object.table),
+                         static_cast<unsigned>(tmp.facts[i].outcome));
             return fail(SaveError::SizeMismatch);
         }
     }
@@ -1838,7 +1843,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
             visit_fact(br, f);
             const bool inRow = i == 0 ? cnt == EventBus::kDeedWindowCap || f.seq == 0
                                       : f.seq == ents.deeds[i - 1].seq + 1u;
-            if (!inRow || !fact_deed_valid(f.what))
+            if (!inRow || !fact_valid(f))
                 return fail(SaveError::SizeMismatch);
         }
     }

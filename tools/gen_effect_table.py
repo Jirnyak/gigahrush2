@@ -114,38 +114,27 @@ def main():
             value = float(value_text)
         except ValueError:
             die("%s: value %r is not a number" % (eid, value_text))
-        if op_name == "root":
-            if q_name:
-                die("%s: root locks movement and names no quantity, got %r"
-                    % (eid, q_name))
-            if value != 0.0:
-                die("%s: root carries no value, got %r" % (eid, value_text))
-            q_cpp = "Count"
-        else:
-            if q_name not in quantities:
-                die("%s: quantity %r is not in Quantity (%s)"
-                    % (eid, q_name, ", ".join(sorted(quantities))))
-            if value == 0.0:
-                die("%s: zero %s changes nothing" % (eid, op_name))
-            if op_name == "pct" and value <= -1.0:
-                die("%s: pct %r stops the body — a stop is root, a pct factor "
-                    "stays above zero" % (eid, value_text))
-            if op_name == "inv" and value <= 0.0:
-                die("%s: inv %r — a divisor 1/(1+v) lowers by a positive v; a rise "
-                    "is pct" % (eid, value_text))
-            if (op_name == "add") != (q_name in attrs):
-                die("%s: add goes into an attribute (%s) and an attribute takes only add, "
-                    "got %s into %r" % (eid, ", ".join(attrs), op_name, q_name))
-            if op_name == "add" and value != int(value):
-                die("%s: add %r — an attribute moves by whole points" % (eid, value_text))
-            q_cpp = quantities[q_name]
+        if q_name not in quantities:
+            die("%s: quantity %r is not in Quantity (%s)"
+                % (eid, q_name, ", ".join(sorted(quantities))))
+        if value == 0.0:
+            die("%s: zero %s changes nothing" % (eid, op_name))
+        if op_name == "pct" and value <= -1.0:
+            die("%s: pct %r — a pct factor stays above zero" % (eid, value_text))
+        if op_name == "inv" and value <= 0.0:
+            die("%s: inv %r — a divisor 1/(1+v) lowers by a positive v; a rise "
+                "is pct" % (eid, value_text))
+        if (op_name == "add") != (q_name in attrs):
+            die("%s: add goes into an attribute (%s) and an attribute takes only add, "
+                "got %s into %r" % (eid, ", ".join(attrs), op_name, q_name))
+        if op_name == "add" and value != int(value):
+            die("%s: add %r — an attribute moves by whole points" % (eid, value_text))
+        q_cpp = quantities[q_name]
         dur_text = (r["dur_ms"] or "").strip()
         if op_name == "bar" and dur_text:
             die("%s: bar lands at once and holds no window, dur_ms must be empty"
                 % eid)
         if not dur_text:
-            if op_name == "root":
-                die("%s: root needs a window, dur_ms is empty" % eid)
             dur_ticks = 0
         else:
             try:
@@ -159,9 +148,6 @@ def main():
         when = (r["when"] or "").strip()
         if when and op_name == "bar":
             die("%s: bar lands once by effect_land and is not folded, a when-condition "
-                "would never be read" % eid)
-        if when and op_name == "root":
-            die("%s: root is laid once by effect_apply and is not folded, a when-condition "
                 "would never be read" % eid)
         if when and op_name == "add":
             die("%s: an effect that moves an attribute carries no when — every reader of "

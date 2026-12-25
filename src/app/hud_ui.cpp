@@ -77,12 +77,11 @@ struct BodySignals {
     bool chemMaskSpent = false;
     bool exposedGas = false;
     std::uint8_t exposedChannel = 0xFFu;
-    bool rooted = false;
     bool slowed = false;
     bool tremor = false;
     float overload = 0.0f;
     bool any() const {
-        return exposed || rooted || slowed || tremor || overload > 0.0f;
+        return exposed || slowed || tremor || overload > 0.0f;
     }
 };
 
@@ -130,14 +129,11 @@ BodySignals sample_body_signals(const HudContext& c) {
     if (const auto* ex = c.reg->try_get<const game::Exertion>(c.player)) {
         if (ex->overload > 0.0f) out.overload = ex->overload;
     }
-    out.rooted = locked_now<MoveLock>(*c.reg, c.player, c.tick);
     if (const auto* fx = c.reg->try_get<const game::EffectSlots>(c.player)) {
         for (std::size_t i = 0; i < game::kTimedEffectCount; ++i) {
             if (fx->until[i] <= c.tick) continue;
             const game::EffectDef& d = game::kEffectTable[game::kTimedEffects[i]];
-            if (d.op == game::EffectOp::Root) {
-                out.rooted = true;
-            } else if (d.quantity == game::Quantity::Speed &&
+            if (d.quantity == game::Quantity::Speed &&
                        d.op == game::EffectOp::Pct && d.value < 0.0f) {
                 out.slowed = true;
             } else if (d.quantity == game::Quantity::Spread &&
@@ -217,7 +213,6 @@ void draw_needs(const HudContext& c) {
         std::snprintf(buf, sizeof buf, "ГРУЗ +%d%%", pct);
         put_tag(sig.overload >= 0.5f ? crt::kDanger : crt::kAmber, buf);
     }
-    if (sig.rooted) put_tag(crt::kDanger, "СКОВАН");
     if (sig.slowed) put_tag(crt::kAmber, "ЗАМЕДЛЕН");
     if (sig.tremor) put_tag(crt::kAmber, "ТРЕМОР");
 }

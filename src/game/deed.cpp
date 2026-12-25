@@ -18,12 +18,14 @@ const char* deed_refusal_text(DeedRefusal r) {
         case DeedRefusal::Body: return "МЕШАЕТ ТЕЛО";
         case DeedRefusal::Locked: return "ЗАПЕРТО";
         case DeedRefusal::NoRoom: return "НЕТ МЕСТА";
+        case DeedRefusal::Count: break;
     }
     return "";
 }
 
 void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,
-                  std::uint64_t tick, std::uint32_t value, std::uint8_t flags, std::uint8_t side) {
+                  std::uint64_t tick, std::uint32_t value, std::uint8_t flags,
+                  DeedRefusal outcome) {
     if (what.verb >= kVerbCount) return;
     const int cx = wrap_macro(static_cast<int>(std::floor(pos.x / kCellSize)));
     const int cy = wrap_macro(static_cast<int>(std::floor(pos.y / kCellSize)));
@@ -33,7 +35,7 @@ void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos
     f.what = what;
     f.value = value;
     f.flags = flags;
-    f.side = side;
+    f.outcome = outcome;
     f.cell = static_cast<std::uint32_t>(macro_index(cx, cy, cz));
     bus.deed_put(f, actor);
 }

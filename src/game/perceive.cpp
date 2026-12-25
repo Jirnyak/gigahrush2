@@ -125,8 +125,7 @@ bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
         if (f.tick + 2u * kPerceivePeriod < tick) break;
         if (f.tick >= tick || f.tick + kPerceivePeriod < tick) continue;
         const VerbId verb = f.what.verb;
-        if (verb >= kVerbCount || (kVerbRelDelta[verb] == 0 && f.value == 0))
-            continue;
+        if (verb >= kVerbCount || (!deed_indebts(f) && deed_merit(f) == 0u)) continue;
         const Entity who = bus.deed_actor(seq);
         if (who == entt::null || !reg.valid(who)) continue;
         const BodySheetView doer = body_sheet(reg, pool, who);
@@ -137,12 +136,13 @@ bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
         const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
-        const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
-                                             body_quantity(reg, who, Quantity::Visibility, tick));
         const NpcHandle victim = record_of(f.what.object);
         const bool indebts = deed_indebts(f) && doer.rpg != nullptr && doer.side.id != kInvalidNpc &&
                              pool.handle_owns_row(victim) && npc_handle_id(victim) != doer.side.id;
+        if (!indebts && deed_merit(f) == 0u) continue;
         harm = harm || indebts;
+        const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
+                                             body_quantity(reg, who, Quantity::Visibility, tick));
         out.push_back(WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis, doer.side,
                                   indebts ? npc_handle_id(victim) : kInvalidNpc,
                                   indebts ? f.value : 0u, verb == kVerbStrike});

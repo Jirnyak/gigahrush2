@@ -9,34 +9,11 @@
 
 namespace giga::game {
 
-enum class DeedRefusal : std::uint8_t {
-    // окно открыто
-    None = 0,
-    // слот тела занят: окно идёт или ещё должно свой эффект
-    Busy,
-    // у глагола нет строки деяния (`kVerbAction`) — это данные
-    NoRow,
-    // предмета нет в своей сумке
-    NoItem,
-    // место этот глагол не даёт (коридор, пустая комната)
-    NoPlace,
-    // объект дальше досягаемости тела или за стеной
-    Far,
-    // объект не на якоре или не ведёт ни к чему
-    Dead,
-    // в объёме вещества стоит тело
-    Body,
-    // условие замка объекта ложно
-    Locked,
-    // в принимающий инвентарь не легло ничего
-    NoRoom,
-};
-
 const char* deed_refusal_text(DeedRefusal r);
 
 void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,
                   std::uint64_t tick, std::uint32_t value = 0, std::uint8_t flags = 0,
-                  std::uint8_t side = kFactNoSide);
+                  DeedRefusal outcome = DeedRefusal::None);
 
 // опыт и летопись берут стоимость отсюда, а не из Fact::value: иначе вред кормил бы опытом вредителя
 inline std::uint32_t deed_merit(const Fact& f) {

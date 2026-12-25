@@ -112,9 +112,6 @@ def use_effects(row, i, has_action, equip_slot, fx_index):
         op = (r["op"] or "").strip()
         dur = (r["dur_ms"] or "").strip()
         if has_action:
-            if op == "root":
-                die("row %d (%s): effect %r — root долей не ложится, а употребляемое "
-                    "отдаёт эффекты долями по мере заряда" % (i, row["id"], t))
             if op != "bar" and not dur:
                 die("row %d (%s): effect %r держится, пока держит источник, а "
                     "употреблённое не держит ничто" % (i, row["id"], t))

@@ -94,7 +94,6 @@ constexpr Quantity attr_quantity(std::size_t a) {
 enum class EffectOp : std::uint8_t {
     Pct,
     Inv,
-    Root,
     Bar,
     Add,
     Count
@@ -108,7 +107,6 @@ constexpr float op_factor(EffectOp op, float v, float units) {
             return 1.0f + v * units;
         case EffectOp::Inv:
             return 1.0f / (1.0f + v * units);
-        case EffectOp::Root:
         case EffectOp::Bar:
         case EffectOp::Add:
         case EffectOp::Count:

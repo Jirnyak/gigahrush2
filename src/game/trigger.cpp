@@ -29,6 +29,7 @@ bool event_matches(const TriggerRow& r, const Event& e) {
 }
 
 bool deed_matches(const TriggerRow& r, const Fact& f, Entity actor) {
+    if (f.outcome != DeedRefusal::None) return false;
     if ((r.filterMask & 0x1u) != 0u &&
         r.filterA != static_cast<std::uint32_t>(entt::to_integral(actor)))
         return false;

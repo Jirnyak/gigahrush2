@@ -133,15 +133,20 @@ ItemSlot* fill_carrier(Inventory& bag, const ActWindow& w) {
     return stack_open(bag, item);
 }
 
-void fill_contact(const ServeCtx& ctx, Entity e, NpcId id, Acting& act) {
+void fill_contact(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, Acting& act) {
     Inventory& bag = ctx.pool.inventory(id);
     for (std::size_t i = 0; i < kActSlotCount; ++i) {
         const ActWindow& w = act.slot[i];
         if (w.durTicks == 0 || w.applied != 0 || kActionCost[w.action] != ActCost::Fill) continue;
         // вещь могла уйти из сумки: контакт снимается и без неё, иначе слот открыт навсегда
         const ActPurse purse{.carrier = fill_carrier(bag, w), .bag = &bag};
-        if (acting_take_apply(act, static_cast<ActSlot>(i), ctx.tick, purse))
-            sync_armour(ctx.reg, ctx.pool, e);
+        const std::uint16_t had = purse.carrier != nullptr ? charge_of(*purse.carrier) : 0;
+        if (!acting_take_apply(act, static_cast<ActSlot>(i), ctx.tick, purse)) continue;
+        sync_armour(ctx.reg, ctx.pool, e);
+        Deed done = w.what;
+        done.amount = purse.carrier != nullptr ? charge_of(*purse.carrier) - had : 0u;
+        deed_publish(*ctx.bus, done, e, pos, ctx.tick, 0u, 0u,
+                     done.amount != 0 ? DeedRefusal::None : DeedRefusal::NoItem);
     }
 }
 
@@ -156,7 +161,7 @@ void serve_step(const ServeCtx& ctx, LayerId layer) {
         Acting& act = view.get<Acting>(e);
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!ctx.pool.valid(id)) continue;
-        if (!ctx.reg.all_of<Dead>(e)) fill_contact(ctx, e, id, act);
+        if (!ctx.reg.all_of<Dead>(e)) fill_contact(ctx, e, id, tr.pos, act);
         ActWindow& w = act_slot(act, ActSlot::Body);
         if (!act_is_flow(w) || !act_open(w, ctx.tick)) continue;
         if (body_left(ctx.reg, e, ctx.tick)) {

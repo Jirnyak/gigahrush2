@@ -240,10 +240,9 @@ static std::uint8_t defence_flag(const Registry& reg, Entity victim, Entity acto
 }
 
 // разность долей, а не доля снятого: округления сходятся, и сумма ударов до нуля равна цене тела
-static std::uint32_t wound_price(const Registry& reg, const NpcPool& pool, Entity target,
+static std::uint32_t wound_price(const Registry& reg, const BodySheetView& s, Entity target,
                                  std::int16_t applied, std::uint64_t tick) {
     const int full = body_ceiling(reg, target, Quantity::Hpmax, tick);
-    const BodySheetView s = body_sheet(reg, pool, target);
     if (full <= 0 || s.hp == nullptr) return 0u;
     const auto part = [&](int hp) {
         return std::uint64_t{kill_price(s)} * static_cast<std::uint64_t>(std::clamp(hp, 0, full)) /
@@ -270,11 +269,10 @@ static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Enti
     if (source == entt::null || !reg.valid(source)) return out;
     if (out.lethal)
         if (PlayerMelee* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
-    if (const NpcRef* v = reg.try_get<const NpcRef>(target);
-        v != nullptr && npc_ref_current(pool, *v) && pool.alive(v->id))
-        deed_publish(*c.bus, Deed{record_ref(npc_handle(v->id, v->gen)), 0, kVerbStrike}, source,
-                     c.at, c.tick, wound_price(reg, pool, target, out.applied, c.tick),
-                     defence_flag(reg, target, source));
+    const BodySheetView hurt = body_sheet(std::as_const(reg), pool, target);
+    deed_publish(*c.bus, Deed{body_ref(pool, hurt.side, target), 0, kVerbStrike}, source, c.at,
+                 c.tick, wound_price(reg, hurt, target, out.applied, c.tick),
+                 defence_flag(reg, target, source));
     return out;
 }
 
@@ -373,8 +371,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
 
         if (const Transform* vt = reg.try_get<Transform>(e))
             deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price,
-                         defence_flag(reg, e, d.killer),
-                         dying.rpg != nullptr ? dying.side.row : kFactNoSide);
+                         defence_flag(reg, e, d.killer));
 
         reg.remove<GodMode>(e);
         reg.remove<NoClip>(e);

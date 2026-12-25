@@ -113,10 +113,6 @@ void guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const MobDef* row = kind_row(reg, e);
-        if (row != nullptr && locked_now<MoveLock>(reg, e, tick)) {
-            watch_off(e);
-            continue;
-        }
         const Steer& s = view.get<const Steer>(e);
         if (s.rank == SteerRank::None || s.rank >= SteerRank::Count ||
             s.target.kind == TargetKind::None ||

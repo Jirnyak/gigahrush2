@@ -28,8 +28,8 @@ public:
     // Ring capacity for a single drain cycle. Sized once at init(); the surplus
     // in an overfull cycle is dropped, never grown.
     static constexpr std::size_t kCapacity = 4096;
-    // 4 деяния на место тела этажа: 2^14 тел × 4
-    static constexpr std::uint32_t kDeedWindowCap = 1u << 16;
+    // 2^20 × 48 Б = 48 МиБ; 43 000 фактов войны в секунду — 24 с памяти при шаге башни в 2,05 с
+    static constexpr std::uint32_t kDeedWindowCap = 1u << 20;
 
     void init();
 

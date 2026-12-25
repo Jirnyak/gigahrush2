@@ -13,7 +13,7 @@ namespace giga::game {
 
 using EffectId = std::uint16_t;
 inline constexpr EffectId kNoEffect = 0xFFFFu;
-inline constexpr std::size_t kEffectCount = 718;
+inline constexpr std::size_t kEffectCount = 717;
 
 struct EffectDef {
     Quantity quantity;
@@ -24,7 +24,6 @@ struct EffectDef {
 };
 
 inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
-    EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u, kNoCond},  // web_root: первые 0.65 с тело в паутине не ходит
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u, kNoCond},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond},  // fleet: перк
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond},  // fleet_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
@@ -745,7 +744,6 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
-    "web_root",
     "web",
     "fleet",
     "fleet_2",
@@ -1465,16 +1463,16 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "hyb_blind_cd",
 }};
 
-inline constexpr std::size_t kTimedEffectCount = 12;
+inline constexpr std::size_t kTimedEffectCount = 11;
 inline constexpr std::uint8_t kNoTimedSlot = 0xFF;
 
 inline constexpr std::array<EffectId, kTimedEffectCount> kTimedEffects = {{
-    0u, 1u, 8u, 9u, 10u, 11u, 34u, 35u, 36u, 222u, 223u, 225u,
+    0u, 7u, 8u, 9u, 10u, 33u, 34u, 35u, 221u, 222u, 224u,
 }};
 
 inline constexpr std::array<std::uint8_t, kEffectCount> kEffectTimedSlot = {{
-    0u, 1u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, 2u, 3u, 4u, 5u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, 6u, 7u, 8u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    0u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, 1u, 2u, 3u, 4u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, 5u, 6u, 7u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
@@ -1484,17 +1482,7 @@ inline constexpr std::array<std::uint8_t, kEffectCount> kEffectTimedSlot = {{
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, 9u, 10u, kNoTimedSlot, 11u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, 8u, 9u, kNoTimedSlot, 10u, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
@@ -1508,7 +1496,17 @@ inline constexpr std::array<std::uint8_t, kEffectCount> kEffectTimedSlot = {{
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
 }};
 
 } // namespace giga::game
