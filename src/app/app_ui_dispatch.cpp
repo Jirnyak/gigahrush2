@@ -22,7 +22,6 @@
 #include "app/save_slot.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
-#include "core/rng.h"
 #include "core/text.h"
 #include "core/tick.h"
 #include "core/wrap.h"
@@ -203,31 +202,6 @@ const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
 
 void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
     giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
-}
-
-game::ConvContext build_conv_ctx(GameUiDispatchCtx& ctx) {
-    game::ConvContext c;
-    c.cond = &ctx.condView;
-    c.reg = &ctx.reg;
-    c.pool = &ctx.pool;
-    c.player = ctx.player;
-    c.npcBody = ctx.convEntity;
-    c.npc = ctx.convNpc;
-    c.seed = giga::hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick));
-    c.desires = &ctx.desires;
-    c.bus = &ctx.bus;
-    c.floors = &ctx.floors;
-    c.tick = ctx.simTick;
-    c.line = ctx.convLine;
-    c.lineCap = ctx.convLineCap;
-    return c;
-}
-
-void exec_console_cmd(GameUiDispatchCtx& ctx, const char* line) {
-    char msg[512] = {};
-    ctx.console.exec(ctx.consoleCtx, line, msg, sizeof msg);
-    const std::size_t len = utf8_fit(msg);
-    if (ctx.showConsole && len > 0u) ctx.consoleLog.emplace_back(msg, len);
 }
 
 // 15 знаков в секунду — темп беглого чтения с экрана; полторы секунды — заметить надпись
@@ -585,7 +559,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
             char cmd[32];
             std::snprintf(cmd, sizeof cmd, "attr %s", game::kAttrTag[r.slot]);
-            exec_console_cmd(ctx, cmd);
+            exec_shell_command(ctx, cmd);
         }
         break;
     case InvUiRequest::Kind::TakePerk:
@@ -593,7 +567,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
             char cmd[96];
             std::snprintf(cmd, sizeof cmd, "perk %s", game::kPerkIds[r.slot]);
-            exec_console_cmd(ctx, cmd);
+            exec_shell_command(ctx, cmd);
         }
         break;
     case InvUiRequest::Kind::BalanceRubles: {
@@ -799,11 +773,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
     bool elevOpen = true;
     if (ImGui::Begin("ЭВМ-86 · ЛИФТ И ВЫБОР ЭТАЖА###elev_win", &elevOpen,
                      ImGuiWindowFlags_NoCollapse)) {
-        if (!ImGui::IsAnyItemActive() &&
-            (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-             ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-            elevOpen = false;
-        }
         if (shaft < 0) {
             ImGui::TextColored(crt::kDanger, "[ВНЕ КАБИНЫ ЛИФТА]");
             ImGui::TextWrapped(
@@ -841,6 +810,19 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
             const int dstUp =
                 game::next_labelled_floor(ctx.registry, ctx.currentFloor, +1);
 
+            const auto ride = [&](int floor) {
+                if (cabin < 0 || floor == ctx.currentFloor) return;
+                if (floor != dstDown && floor != dstUp &&
+                    game::fast_travel_gate(ctx.fastTravel, ctx.registry, ctx.currentFloor,
+                                           floor, ecx, ecy, nullptr) !=
+                        game::FastTravelGate::Ok)
+                    return;
+                if (!ctx.startLiftRide || !ctx.startLiftRide(ctx.cbUser, floor, cabin)) return;
+                ctx.shell.close_window();
+                if (ctx.shell.playing() && !ctx.showConsole) sync_mouse_capture(ctx, true);
+            };
+
+            bool keyNavMoved = false;
             if (!ImGui::IsAnyItemActive() && listedCount > 0u) {
                 std::size_t curIdx = 0u;
                 bool foundIdx = false;
@@ -857,50 +839,19 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp, true)) {
                     curIdx = (curIdx == 0u) ? (listedCount - 1u) : (curIdx - 1u);
                     s_previewFloor = sortedFloors[curIdx];
+                    keyNavMoved = true;
                 } else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true) ||
                            ImGui::IsKeyPressed(ImGuiKey_S, true) ||
                            ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown, true)) {
                     curIdx = (curIdx + 1u) % listedCount;
                     s_previewFloor = sortedFloors[curIdx];
+                    keyNavMoved = true;
                 } else if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
                            ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
                            ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)) {
-                    const int targetF = s_previewFloor;
-                    if (cabin >= 0 && targetF != ctx.currentFloor) {
-                        if (targetF == dstDown || targetF == dstUp) {
-                            if (ctx.startLiftRide &&
-                                ctx.startLiftRide(ctx.cbUser, targetF, cabin)) {
-                                ctx.shell.close_window();
-                                if (ctx.shell.playing() && !ctx.showConsole)
-                                    sync_mouse_capture(ctx, true);
-                            }
-                        } else if (ctx.fastTravel.unlocked(targetF)) {
-                            int hub = -1;
-                            if (game::fast_travel_gate(ctx.fastTravel, ctx.registry,
-                                                       ctx.currentFloor, targetF,
-                                                       ecx, ecy, &hub) ==
-                                game::FastTravelGate::Ok) {
-                                ctx.fastTravel.unlock(ctx.currentFloor);
-                                if (ctx.startLiftRide &&
-                                    ctx.startLiftRide(ctx.cbUser, targetF, hub)) {
-                                    ctx.shell.close_window();
-                                    if (ctx.shell.playing() && !ctx.showConsole)
-                                        sync_mouse_capture(ctx, true);
-                                }
-                            }
-                        }
-                    }
+                    ride(s_previewFloor);
                 }
             }
-
-            const bool keyNavMoved =
-                !ImGui::IsAnyItemActive() &&
-                (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true) ||
-                 ImGui::IsKeyPressed(ImGuiKey_W, true) ||
-                 ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp, true) ||
-                 ImGui::IsKeyPressed(ImGuiKey_DownArrow, true) ||
-                 ImGui::IsKeyPressed(ImGuiKey_S, true) ||
-                 ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown, true));
 
             if (ImGui::BeginChild("##elev_routes", ImVec2(0.0f, 0.0f), true)) {
                 char downLabel[192];
@@ -923,29 +874,13 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 upLabel[utf8_fit(upLabel)] = '\0';
 
                 ImGui::BeginDisabled(cabin < 0 || dstDown == ctx.currentFloor);
-                if (ImGui::Button(downLabel, ImVec2(-FLT_MIN, 0))) {
-                    if (cabin >= 0 && dstDown != ctx.currentFloor &&
-                        ctx.startLiftRide &&
-                        ctx.startLiftRide(ctx.cbUser, dstDown, cabin)) {
-                        ctx.shell.close_window();
-                        if (ctx.shell.playing() && !ctx.showConsole)
-                            sync_mouse_capture(ctx, true);
-                    }
-                }
+                if (ImGui::Button(downLabel, ImVec2(-FLT_MIN, 0))) ride(dstDown);
                 if (dstDown != ctx.currentFloor && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                     s_previewFloor = dstDown;
                 ImGui::EndDisabled();
 
                 ImGui::BeginDisabled(cabin < 0 || dstUp == ctx.currentFloor);
-                if (ImGui::Button(upLabel, ImVec2(-FLT_MIN, 0))) {
-                    if (cabin >= 0 && dstUp != ctx.currentFloor &&
-                        ctx.startLiftRide &&
-                        ctx.startLiftRide(ctx.cbUser, dstUp, cabin)) {
-                        ctx.shell.close_window();
-                        if (ctx.shell.playing() && !ctx.showConsole)
-                            sync_mouse_capture(ctx, true);
-                    }
-                }
+                if (ImGui::Button(upLabel, ImVec2(-FLT_MIN, 0))) ride(dstUp);
                 if (dstUp != ctx.currentFloor && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                     s_previewFloor = dstUp;
                 ImGui::EndDisabled();
@@ -982,30 +917,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     if (isSelected)
                         ImGui::PushStyleColor(ImGuiCol_Button, crt::kFrameActive);
                     ImGui::BeginDisabled(!canJump);
-                    if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) {
-                        if (isAdj && !unlocked) {
-                            if (ctx.startLiftRide &&
-                                ctx.startLiftRide(ctx.cbUser, f, cabin)) {
-                                ctx.shell.close_window();
-                                if (ctx.shell.playing() && !ctx.showConsole)
-                                    sync_mouse_capture(ctx, true);
-                            }
-                        } else {
-                            int hub = -1;
-                            if (game::fast_travel_gate(ctx.fastTravel, ctx.registry,
-                                                       ctx.currentFloor, f, ecx, ecy,
-                                                       &hub) ==
-                                game::FastTravelGate::Ok) {
-                                ctx.fastTravel.unlock(ctx.currentFloor);
-                                if (ctx.startLiftRide &&
-                                    ctx.startLiftRide(ctx.cbUser, f, hub)) {
-                                    ctx.shell.close_window();
-                                    if (ctx.shell.playing() && !ctx.showConsole)
-                                        sync_mouse_capture(ctx, true);
-                                }
-                            }
-                        }
-                    }
+                    if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) ride(f);
                     if (isSelected && keyNavMoved)
                         ImGui::SetScrollHereY(0.5f);
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
@@ -1244,7 +1156,7 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
         sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
         return;
     }
-    const game::ConvContext cctx = build_conv_ctx(ctx);
+    const game::ConvContext cctx = make_conv_ctx(ctx);
     game::ConvOption opts[game::kConvMaxOptions];
     const std::size_t nOpts =
         game::conv_options(cctx, ctx.convState, opts, game::kConvMaxOptions);
@@ -1448,20 +1360,20 @@ void pause_root_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
         ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
         if (ImGui::Button("Загрузить без сохранения", btn)) {
             confirm = 0;
-            exec_console_cmd(ctx, "load");
+            exec_shell_command(ctx, "load");
         }
         ImGui::PopStyleColor();
         return;
     }
-    if (ImGui::Button("Продолжить", btn)) exec_console_cmd(ctx, "menu");
-    if (ImGui::Button("Сохранить", btn)) exec_console_cmd(ctx, "save");
+    if (ImGui::Button("Продолжить", btn)) exec_shell_command(ctx, "menu");
+    if (ImGui::Button("Сохранить", btn)) exec_shell_command(ctx, "save");
     ImGui::BeginDisabled(game::death_mode(ctx.ledger) == game::DeathMode::IronMan ||
                          !slot_occupied(ctx.saveSlot));
     if (ImGui::Button("Загрузить", btn)) confirm = 1;
     ImGui::EndDisabled();
     if (ImGui::Button("Настройки", btn)) menu_goto(ctx, kMenuSettings);
     if (ImGui::Button("В главное меню", btn)) ctx.pauseMenuReturnWanted = true;
-    if (ImGui::Button("Выход", btn)) exec_console_cmd(ctx, "quit");
+    if (ImGui::Button("Выход", btn)) exec_shell_command(ctx, "quit");
     menu_status_line(ctx);
 }
 

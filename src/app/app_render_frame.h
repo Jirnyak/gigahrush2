@@ -122,7 +122,6 @@ struct RenderFrameCtx {
     int& texMipSkipState;
     std::uint64_t& mediumSubstepsDone;
 
-    std::vector<vec3>& dripEmitters;
     std::vector<game::DetachedPiece>& antourageFalling;
 
     const char* shotPath = nullptr;

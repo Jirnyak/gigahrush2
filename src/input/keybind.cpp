@@ -124,7 +124,6 @@ bool keybind_register_defaults(KeybindTable& t) {
                  static_cast<std::uint8_t>(kBindTyping)});
     ok &= t.add({"journal", "journal", scan::kJ, 0});
     ok &= t.add({"mouselook", "mouselook", scan::kTab, 0});
-    ok &= t.add({"fly", "noclip", 0, 0});
     ok &= t.add({"interact", "interact", scan::kF, 0});
     ok &= t.add({"relief", "relief", scan::kP, 0});
     ok &= t.add({"save", "save", scan::kF5, 0});

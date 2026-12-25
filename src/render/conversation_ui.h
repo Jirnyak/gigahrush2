@@ -31,7 +31,7 @@ struct TellerUiRequest {
     bool withdraw = false;
     // сумма снятия для teller_withdraw_cash
     std::int32_t withdrawAmount = 1000;
-    // Esc / кнопка — от стойки
+    // кнопка — от стойки
     bool close = false;
 };
 

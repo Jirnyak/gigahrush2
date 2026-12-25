@@ -40,11 +40,6 @@ struct CachedPropInstance {
 
 class ParticleBridgeState {
 public:
-    static void pack_particles(std::vector<gpu::GpuParticle>& out,
-                               const vec3& pos, const vec3& dir,
-                               const game::ParticleDef& def, const vec3& tint,
-                               std::uint8_t count, std::uint32_t seed);
-
     void drain_particle_bursts(gpu::VerletPass& pass,
                                game::ParticleBurstQueue& q);
 
@@ -55,7 +50,6 @@ public:
     void merge_ecs_prop_meshes(
         const Registry& reg, LayerId layer, gpu::PropPass& propPass,
         const game::AntourageBake* ab,
-        std::vector<vec3>* dripEmitters = nullptr,
         const std::vector<game::DetachedPiece>* falling = nullptr);
 
     void upload_wires(gpu::VerletPass& verletPass,
@@ -65,6 +59,11 @@ public:
                        const game::AntourageBake* ab);
 
 private:
+    static void pack_particles(std::vector<gpu::GpuParticle>& out,
+                               const vec3& pos, const vec3& dir,
+                               const game::ParticleDef& def, const vec3& tint,
+                               std::uint8_t count, std::uint32_t seed);
+
     std::vector<gpu::GpuWireChain> wiresScratch_;
     std::vector<gpu::GpuClothSheet> clothsScratch_;
     std::vector<gpu::GpuParticle> particlesScratch_;

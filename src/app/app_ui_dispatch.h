@@ -6,10 +6,14 @@
 #include <string>
 #include <vector>
 
+#include "app/console.h"
 #include "app/craft_ui.h"
 #include "app/hud_ui.h"
+#include "core/rng.h"
+#include "core/text.h"
 #include "ecs/registry.h"
 #include "game/barter.h"
+#include "game/conversation.h"
 #include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
@@ -28,9 +32,6 @@ struct UiShell;
 namespace game {
 class Chronicle;
 struct CondView;
-class Console;
-struct ConsoleContext;
-struct ConvState;
 struct CraftingState;
 struct Desires;
 class EventBus;
@@ -156,4 +157,32 @@ void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
              std::uint32_t amount = 0, std::uint8_t slot = 0);
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus);
+
+template <class Ctx>
+game::ConvContext make_conv_ctx(const Ctx& ctx) {
+    game::ConvContext c;
+    c.cond = &ctx.condView;
+    c.reg = &ctx.reg;
+    c.pool = &ctx.pool;
+    c.player = ctx.player;
+    c.npcBody = ctx.convEntity;
+    c.npc = ctx.convNpc;
+    c.seed = hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick));
+    c.desires = &ctx.desires;
+    c.bus = &ctx.bus;
+    c.floors = &ctx.floors;
+    c.tick = ctx.simTick;
+    c.line = ctx.convLine;
+    c.lineCap = ctx.convLineCap;
+    return c;
+}
+
+template <class Ctx>
+void exec_shell_command(Ctx& ctx, const char* line) {
+    char msg[512];
+    ctx.console.exec(ctx.consoleCtx, line, msg, sizeof msg);
+    const std::size_t len = utf8_fit(msg);
+    if (ctx.showConsole && len > 0u) ctx.consoleLog.emplace_back(msg, len);
+}
+
 }

@@ -31,8 +31,6 @@ enum class ConsoleRequest : std::uint32_t {
     Relief,
     Interact,
     Throw,
-    Elevator,
-    Craft,
     Journal,
     Inventory,
     Count

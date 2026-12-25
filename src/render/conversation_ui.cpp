@@ -326,11 +326,6 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
          ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false))) {
         req.option = st.sel;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-        req.wantClose = true;
-    }
-
     ImGui::Separator();
     if (useScrollBox) {
         const char* scrollHint =
@@ -482,10 +477,6 @@ TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
             req.withdraw = true;
             req.withdrawAmount = quickT;
         }
-    }
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-        req.close = true;
     }
     ImGui::End();
     return req;

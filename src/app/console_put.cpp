@@ -9,6 +9,7 @@
 #include <numbers>
 #include <vector>
 
+#include "app/app_fmt.h"
 #include "core/text.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -657,9 +658,19 @@ bool cmd_put(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
             table = &t;
             word = w;
         }
-    if (table == nullptr)
-        return refuse("tables are props containers mobs factions materials items, not",
-                      argv[1]);
+    if (table == nullptr) {
+        char found[192] = "";
+        std::size_t at = 0;
+        for (const PutTable& t : kPutTables)
+            for (std::uint32_t i = 0; i < t.rows; ++i)
+                if (text_eq(argv[1], t.row(i)))
+                    app::append_fmt(found, sizeof found, at, " %s:%s", t.name, t.row(i));
+        if (at == 0)
+            return refuse("tables are props containers mobs factions materials items, not",
+                          argv[1]);
+        std::snprintf(out, cap, "put: '%s' needs a table:%s", argv[1], found);
+        return false;
+    }
     std::uint32_t row = 0;
     while (row < table->rows && !text_eq(word, table->row(row))) ++row;
     if (row == table->rows) return refuse("the table has no such row:", argv[1]);
@@ -667,13 +678,15 @@ bool cmd_put(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     int cell[3] = {};
     const bool inCell = argc >= 5 && parse_i32(argv[2], cell[0]) &&
                         parse_i32(argv[3], cell[1]) && parse_i32(argv[4], cell[2]);
-    const int countAt = inCell ? 5 : 3;
+    const bool placed = !inCell && argc >= 3 && !parse_i32(argv[2], cell[0]);
+    const char* const where = placed ? argv[2] : "ahead";
+    const int countAt = inCell ? 5 : placed ? 3 : 2;
     const bool charged = table->put == put_items && argc == countAt + 2;
-    if (argc < countAt || (argc > countAt + 1 && !charged)) return usage();
-    const bool ahead = !inCell && text_eq(argv[2], "ahead");
-    const bool self = !inCell && text_eq(argv[2], "self");
-    if (!inCell && !ahead && !self && !text_eq(argv[2], "npc") && !text_eq(argv[2], "mob") &&
-        mob_kind_from_token(argv[2]) == MobKind::Count)
+    if (argc > countAt + 1 && !charged) return usage();
+    const bool ahead = !inCell && text_eq(where, "ahead");
+    const bool self = !inCell && text_eq(where, "self");
+    if (!inCell && !ahead && !self && !text_eq(where, "npc") && !text_eq(where, "mob") &&
+        mob_kind_from_token(where) == MobKind::Count)
         return usage();
     int count = 1;
     if (argc > countAt &&
@@ -728,8 +741,8 @@ bool cmd_put(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     } else if (!ahead) {
         float dist = 0.0f;
         c.where = Where::Body;
-        c.body = self ? ctx.player : nearest_body(ctx, argv[2], dist);
-        if (c.body == entt::null) return refuse("no live body on this layer:", argv[2]);
+        c.body = self ? ctx.player : nearest_body(ctx, where, dist);
+        if (c.body == entt::null) return refuse("no live body on this layer:", where);
         c.at = reg.get<const Transform>(c.body).pos;
     }
     return table->put(c);

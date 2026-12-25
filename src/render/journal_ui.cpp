@@ -325,7 +325,7 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
                     ImGui::TextColored(
                         crt::kAmber,
                         "Открытых поручений нет. Поговорите с жильцами или "
-                        "ликвидаторами [F] и выберите «ЗАДАНИЕ».");
+                        "ликвидаторами и спросите о работе.");
                 } else {
                     draw_grouped_by_floor(rows, rowCount, ctx, row_is_active);
                 }
@@ -369,11 +369,6 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
     ImGui::Separator();
     ImGui::TextColored(crt::kPhosphorDim,
                        "[1-3] или Q/E вкладки · Колесо — прокрутка · Esc — закрыть");
-    if (!ImGui::IsAnyItemActive() &&
-        (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-        open = false;
-    }
     ImGui::PopTextWrapPos();
     ImGui::End();
     return open;

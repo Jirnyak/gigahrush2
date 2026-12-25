@@ -885,11 +885,6 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
         return req;
     }
     req = draw_crafting_panel_ui(crafting, inv, eq, currentStation);
-    if (!ImGui::IsAnyItemActive() && !ImGui::GetIO().WantTextInput &&
-        (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-        *p_open = false;
-    }
     ImGui::End();
     return req;
 }

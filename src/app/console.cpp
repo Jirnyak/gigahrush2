@@ -188,9 +188,6 @@ constexpr RequestRow kRequestRows[] = {
     {"interact", "take the offered job / use what is in front",
      ConsoleRequest::Interact},
     {"grenade", "pull the pin on the best grenade carried", ConsoleRequest::Throw},
-    {"elevator", "toggle the elevator menu (stand in a shaft)",
-     ConsoleRequest::Elevator},
-    {"craft", "toggle the crafting window", ConsoleRequest::Craft},
     {"journal", "toggle the desire journal", ConsoleRequest::Journal},
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
 };
@@ -493,33 +490,6 @@ ItemId item_from_arg(const char* arg) {
     return kInvalidItem;
 }
 
-bool item_args(const char* who, int argc, const char* const* argv, char* out,
-               std::size_t cap, ItemId* item, long* count) {
-    if (argc < 2) {
-        if (out && cap)
-            std::snprintf(out, cap, "usage: %s <item id|row#> [count] (data/items.csv)",
-                          who);
-        return false;
-    }
-    *item = item_from_arg(argv[1]);
-    if (*item == kInvalidItem) {
-        if (out && cap)
-            std::snprintf(out, cap, "%s: unknown item '%s' — Tab lists ids", who,
-                          argv[1]);
-        return false;
-    }
-    *count = 1;
-    if (argc >= 3) {
-        char* end = nullptr;
-        *count = std::strtol(argv[2], &end, 10);
-        if (end == argv[2] || (end && *end) || *count < 1 || *count > 65535) {
-            if (out && cap) std::snprintf(out, cap, "%s: count must be 1..65535", who);
-            return false;
-        }
-    }
-    return true;
-}
-
 std::uint32_t complete_item(const ConsoleContext&, int argIndex, const char* prefix,
                             const char** out, std::uint32_t cap) {
     if (argIndex != 1) return 0;
@@ -533,9 +503,16 @@ bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
              std::size_t cap) {
     NpcId id{};
     if (!equip_ctx(ctx, "use", out, cap, &id)) return false;
-    ItemId item = kInvalidItem;
-    long count = 1;
-    if (!item_args("use", argc, argv, out, cap, &item, &count)) return false;
+    if (argc < 2) {
+        put(out, cap, "usage: use <item id|row#> (data/items.csv)");
+        return false;
+    }
+    const ItemId item = item_from_arg(argv[1]);
+    if (item == kInvalidItem) {
+        if (out && cap)
+            std::snprintf(out, cap, "use: unknown item '%s' — Tab lists ids", argv[1]);
+        return false;
+    }
     if (inventory_count(ctx.pool->inventory(id), item) == 0) {
         if (out && cap)
             std::snprintf(out, cap, "use: в сумке нет %s", item_name(item));

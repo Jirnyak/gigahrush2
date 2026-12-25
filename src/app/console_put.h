@@ -30,7 +30,7 @@ struct BodySides {
 BodySides open_sides(const World& w, const vec3& at);
 
 inline constexpr const char* kPutUsage =
-    "put <table>:<row> <ahead | cx cy cz | self | npc | mob | mob row> [count] [item charge]";
+    "put <table>:<row> [ahead | cx cy cz | self | npc | mob | mob row] [count] [item charge]";
 
 bool cmd_put(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
              std::size_t cap);

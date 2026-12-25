@@ -11,7 +11,6 @@
 #include "app/console.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
-#include "core/rng.h"
 #include "core/tick.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
@@ -42,24 +41,6 @@
 namespace giga::app {
 
 namespace {
-
-game::ConvContext make_conv_ctx(const ConsoleShellCtx& ctx) {
-    game::ConvContext c;
-    c.cond = &ctx.condView;
-    c.reg = &ctx.reg;
-    c.pool = &ctx.pool;
-    c.player = ctx.player;
-    c.npcBody = ctx.convEntity;
-    c.npc = ctx.convNpc;
-    c.seed = hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick));
-    c.desires = &ctx.desires;
-    c.bus = &ctx.bus;
-    c.floors = &ctx.floors;
-    c.tick = ctx.simTick;
-    c.line = ctx.convLine;
-    c.lineCap = ctx.convLineCap;
-    return c;
-}
 
 void conv_deed_label(const game::ConvStep& step, char* out, std::size_t cap) {
     const game::Deed& w = step.what;
@@ -162,12 +143,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.tick = ctx.simTick;
     ctx.consoleCtx.godWanted = &ctx.godWanted;
     ctx.consoleCtx.streamer = &ctx.streamer;
-}
-
-void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
-    char msg[256];
-    ctx.console.exec(ctx.consoleCtx, line, msg, sizeof msg);
-    if (ctx.showConsole && msg[0]) ctx.consoleLog.push_back(msg);
 }
 
 void step_focus_pick(ConsoleShellCtx& ctx) {
@@ -380,20 +355,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     if (has(ConsoleRequest::Relief)) ctx.reliefWanted = true;
     if (has(ConsoleRequest::Save)) ctx.saveWanted = true;
     if (has(ConsoleRequest::Load)) ctx.loadWanted = true;
-    if (has(ConsoleRequest::Elevator)) {
-        ctx.shell.toggle(UiWindow::Elevator);
-        sync_mouse_capture(ctx.input, ctx.window,
-                           ctx.shell.playing() &&
-                               ctx.shell.window == UiWindow::None &&
-                               !ctx.showConsole);
-    }
-    if (has(ConsoleRequest::Craft)) {
-        ctx.shell.toggle(UiWindow::Craft);
-        sync_mouse_capture(ctx.input, ctx.window,
-                           ctx.shell.playing() &&
-                               ctx.shell.window == UiWindow::None &&
-                               !ctx.showConsole);
-    }
     if (has(ConsoleRequest::Journal)) {
         ctx.shell.toggle(UiWindow::Journal);
         sync_mouse_capture(ctx.input, ctx.window,

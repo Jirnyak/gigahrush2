@@ -1,11 +1,9 @@
 #include "app/app_floor_setup.h"
 
 #include <cstdio>
-#include <cstdlib>
 
 #include "core/text.h"
 #include "game/faction.h"
-#include "game/mob_spawn.h"
 
 namespace giga::app {
 

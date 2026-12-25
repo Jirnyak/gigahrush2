@@ -352,9 +352,6 @@ int main(int argc, char** argv) {
     }
     std::uint64_t mediumSubstepsDone = 0;
 
-    std::vector<vec3> dripEmitters;
-
-
     gpu::ImGuiLayer hud;
     if (!hud.init(device, window, renderer.postRenderPass,
                   static_cast<std::uint32_t>(renderer.swap().images.size()))) {
@@ -535,7 +532,6 @@ int main(int argc, char** argv) {
         .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
         .seamSyncMasks = seamSyncMasks,
         .seamSyncPages = seamSyncPages,
-        .dripEmitters = dripEmitters,
         .antourageFalling = antourageFalling,
         .mediumLayer = mediumLayer,
         .camera = camera,
@@ -1209,23 +1205,6 @@ int main(int argc, char** argv) {
                     }
                 }
                 pay_shell_debt();
-                if ((doneTick % 50u) == 0u && !dripEmitters.empty() &&
-                    verletPass.sim_ready()) {
-                    static std::vector<gpu::GpuParticle> dripTmp;
-                    dripTmp.clear();
-                    const game::ParticleDef& dripDef =
-                        game::particle_def(game::particle_row("drip"));
-                    for (std::size_t i = 0; i < dripEmitters.size(); ++i)
-                        giga::app::ParticleBridgeState::pack_particles(
-                            dripTmp, dripEmitters[i],
-                            vec3{0.0f, 0.0f, -0.2f}, dripDef,
-                            vec3{dripDef.r, dripDef.g, dripDef.b}, 1,
-                            static_cast<std::uint32_t>(doneTick) ^
-                                static_cast<std::uint32_t>(i));
-                    verletPass.spawn_particles(dripTmp.data(),
-                                       static_cast<std::uint32_t>(
-                                           dripTmp.size()));
-                }
                 particleBridge.drain_particle_bursts(verletPass, particleBursts);
                 if (reg.valid(player)) {
                     if (const auto* pm0 =
@@ -1426,7 +1405,6 @@ int main(int argc, char** argv) {
             .clothClockReset = clothClockReset,
             .texMipSkipState = texMipSkipState,
             .mediumSubstepsDone = mediumSubstepsDone,
-            .dripEmitters = dripEmitters,
             .antourageFalling = antourageFalling,
             .shotPath = shotPath,
             .shotFrames = shotFrames,

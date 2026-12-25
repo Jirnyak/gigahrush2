@@ -132,8 +132,6 @@ void register_shell_commands(game::Console& console);
 
 void refresh_console_ctx(ConsoleShellCtx& ctx);
 
-void exec_shell_command(ConsoleShellCtx& ctx, const char* line);
-
 void step_focus_pick(ConsoleShellCtx& ctx);
 
 void poll_sdl_events(ConsoleShellCtx& ctx);

@@ -89,7 +89,7 @@ void ParticleBridgeState::emit_prop_instances(
 
 void ParticleBridgeState::merge_ecs_prop_meshes(
     const Registry& reg, LayerId layer, gpu::PropPass& propPass,
-    const game::AntourageBake* ab, std::vector<vec3>* dripEmitters,
+    const game::AntourageBake* ab,
     const std::vector<game::DetachedPiece>* falling) {
     propMergeCache_.clear();
     propInstsScratch_.clear();
@@ -117,15 +117,8 @@ void ParticleBridgeState::merge_ecs_prop_meshes(
         emit_prop_instances(propPass, falling);
         return;
     }
-    const CellType pipeMat = material_row("pipe_metal");
-    if (dripEmitters) dripEmitters->clear();
     for (const game::AntourageInstance& it : ab->instances) {
-        if (!game::antourage_alive(it)) {
-            if (dripEmitters && it.matId == pipeMat &&
-                dripEmitters->size() < 96u)
-                dripEmitters->push_back(it.pos);
-            continue;
-        }
+        if (!game::antourage_alive(it)) continue;
         gpu::PropInstance pi{};
         pi.origin = it.pos;
         pi.scale = it.scale;

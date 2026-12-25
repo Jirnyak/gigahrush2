@@ -478,7 +478,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             ctx.particleBridge.merge_ecs_prop_meshes(
                 ctx.reg, ctx.activeLayer, ctx.propPass,
                 ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer),
-                &ctx.dripEmitters, &ctx.antourageFalling);
+                &ctx.antourageFalling);
             ctx.prof.carveT.propSkinMs += carve_ms_since(ctPs);
         } else if (fallingActive || st.fallingWasActive) {
             ctx.particleBridge.emit_prop_instances(ctx.propPass,

@@ -54,7 +54,6 @@ constexpr BindLabelRow kBindLabels[] = {
     {"inventory",       "Рюкзак"},
     {"journal",         "Книжка"},
     {"mouselook",       "Захват мыши"},
-    {"fly",             "Полёт сквозь стены"},
     {"interact",        "Действие"},
     {"relief",          "Нужда"},
     {"save",            "Быстрое сохранение"},

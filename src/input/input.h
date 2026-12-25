@@ -1,9 +1,9 @@
 #pragma once
 
 #include "ecs/registry.h"
-#include "game/gamepad.h"
-#include "input/keybind.h"
 #include "game/player_command.h"
+#include "input/gamepad.h"
+#include "input/keybind.h"
 #include "world/gravity.h"
 
 union SDL_Event;

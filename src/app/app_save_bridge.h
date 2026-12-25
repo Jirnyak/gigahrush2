@@ -113,7 +113,6 @@ struct SaveBridgeCtx {
     LayerId& doorDirtyBuiltLayer;
     std::vector<std::uint32_t>& seamSyncMasks;
     std::vector<std::uint32_t>& seamSyncPages;
-    std::vector<vec3>& dripEmitters;
     std::vector<game::DetachedPiece>& antourageFalling;
     LayerId& mediumLayer;
     CameraSeat& camera;

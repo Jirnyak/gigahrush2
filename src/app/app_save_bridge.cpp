@@ -130,6 +130,14 @@ void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     lift.rideAutosaveArmed = true;
 }
 
+void upload_props(SaveBridgeCtx& ctx, LayerId layer) {
+    if (!ctx.propPass.ready()) return;
+    const game::AntourageBake* ab = ctx.streamer.antourage_at_layer(ctx.registry, layer);
+    ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, layer, ctx.propPass, ab);
+    ctx.particleBridge.upload_wires(ctx.verletPass, ab);
+    ctx.particleBridge.upload_cloths(ctx.verletPass, ab);
+}
+
 void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                    bool chunked = false) {
     const auto tU0 = std::chrono::steady_clock::now();
@@ -139,16 +147,7 @@ void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
         ctx.voxelMirror.upload_all(ctx.stack.layer(nl));
     if (ctx.mirrorVerify && !chunked) ctx.voxelMirror.verify(ctx.stack.layer(nl));
     const auto tU1 = std::chrono::steady_clock::now();
-    if (ctx.propPass.ready()) {
-        ctx.particleBridge.merge_ecs_prop_meshes(
-            ctx.reg, nl, ctx.propPass,
-            ctx.streamer.antourage_at_layer(ctx.registry, nl),
-            &ctx.dripEmitters);
-        ctx.particleBridge.upload_wires(
-            ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
-        ctx.particleBridge.upload_cloths(
-            ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
-    }
+    upload_props(ctx, nl);
     const auto tU2 = std::chrono::steady_clock::now();
     schedule_ride_autosave(ctx, lift);
     const auto tU3 = std::chrono::steady_clock::now();
@@ -157,7 +156,7 @@ void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                  elapsed_ms(tU0, tU1), elapsed_ms(tU1, tU2), elapsed_ms(tU2, tU3));
 }
 
-void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
+void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
     ctx.tellerEntity = entt::null;
@@ -184,11 +183,14 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
     ctx.deedNoteAt = 0;
     ctx.deedBody = entt::null;
+}
+
+// только когда этаж уходит: живой этаж без этих очередей теряет суд опоры и будит всё вещество заново
+void clear_floor_state(SaveBridgeCtx& ctx) {
     ctx.doorDirty.clear();
     ctx.doorDirtyBuilt.clear();
     ctx.doorDirtyBuiltLayer = kInvalidLayer;
     ctx.antourageFalling.clear();
-    ctx.dripEmitters.clear();
     ctx.mediumLayer = kInvalidLayer;
     if (ctx.mediumPass.ready()) ctx.mediumPass.clear_live();
     big_judge_reset();
@@ -223,18 +225,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, int floorNo, bool applyCliPose) {
         (void)game::place_body_at(ctx.reg, ctx.stack.layer(l0), ctx.player,
                                   ctx.customPos);
     if (applyCliPose && ctx.hasCustomAng) apply_custom_look(ctx);
-    if (ctx.propPass.ready()) {
-        ctx.particleBridge.merge_ecs_prop_meshes(
-            ctx.reg, l0, ctx.propPass,
-            ctx.streamer.antourage_at_layer(ctx.registry, l0),
-            &ctx.dripEmitters);
-        ctx.particleBridge.upload_wires(
-            ctx.verletPass,
-            ctx.streamer.antourage_at_layer(ctx.registry, l0));
-        ctx.particleBridge.upload_cloths(
-            ctx.verletPass,
-            ctx.streamer.antourage_at_layer(ctx.registry, l0));
-    }
+    upload_props(ctx, l0);
 }
 
 // keep=false — этаж уходит: его клетки чужому этажу кадра не отдаём
@@ -422,7 +413,8 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.pauseMenuReturnWanted = false;
     ctx.activeLayer = kInvalidLayer;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
-    clear_transient_ui_and_world(ctx, lift);
+    clear_shell_state(ctx, lift);
+    clear_floor_state(ctx);
     ctx.loadWanted = false;
 
     load_floor_initial(ctx, ctx.startFloor, false);
@@ -551,7 +543,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.nav.settle(ctx.simTick);
     lift_abort(ctx);
     (void)slot_continue(ctx.floorIo.saveSlot);
-    clear_transient_ui_and_world(ctx, lift);
+    clear_shell_state(ctx, lift);
+    clear_floor_state(ctx);
 
     ctx.bus.clear();
 
@@ -575,16 +568,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
-    if (ctx.propPass.ready()) {
-        ctx.particleBridge.merge_ecs_prop_meshes(
-            ctx.reg, nl, ctx.propPass,
-            ctx.streamer.antourage_at_layer(ctx.registry, nl),
-            &ctx.dripEmitters);
-        ctx.particleBridge.upload_wires(
-            ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
-        ctx.particleBridge.upload_cloths(
-            ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
-    }
+    upload_props(ctx, nl);
     ctx.voxelMirror.upload_all(ctx.stack.layer(nl));
     if (ctx.mirrorVerify) ctx.voxelMirror.verify(ctx.stack.layer(nl));
 
@@ -616,7 +600,7 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
         lift_abort(ctx);
     }
     ctx.runStartAutosaveWanted = false;
-    clear_transient_ui_and_world(ctx, lift);
+    clear_shell_state(ctx, lift);
 
     const game::DeathMode mode = game::death_mode(ctx.ledger);
     DeathSummary ds{};
@@ -696,7 +680,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.tower.floors.seed_of(ctx.currentFloor) ^
         static_cast<std::uint32_t>(ctx.simTick);
 
-    clear_transient_ui_and_world(ctx, lift);
+    clear_shell_state(ctx, lift);
 
     const game::ReincarnateResult res = game::reincarnate_transfer(
         ctx.reg, ctx.pool, game::foe_masks(ctx.tower.factionRel),
@@ -720,6 +704,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         leave_current_floor(ctx, lift, ctx.activeLayer);
         ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                             ctx.currentFloor);
+        clear_floor_state(ctx);
 
         const game::FloorUp up = game::core_floor_up(ctx.core, dstFloor, res.hostId);
         if (up.player == entt::null) {

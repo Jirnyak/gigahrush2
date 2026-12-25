@@ -1172,14 +1172,19 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
     }
 }
 
+// WantTextInput, а не IsAnyItemActive: в кадре Enter поле консоли уже не активно, а набор ещё идёт
+bool window_key(ImGuiKey key, bool repeat) {
+    return !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(key, repeat);
+}
+
 void move_cursor(int* sel, int count) {
-    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) && *sel % kInvCols > 0) --*sel;
-    if (ImGui::IsKeyPressed(ImGuiKey_RightArrow) &&
+    if (window_key(ImGuiKey_LeftArrow, true) && *sel % kInvCols > 0) --*sel;
+    if (window_key(ImGuiKey_RightArrow, true) &&
         *sel % kInvCols < kInvCols - 1 && *sel + 1 < count)
         ++*sel;
-    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow) && *sel >= kInvCols)
+    if (window_key(ImGuiKey_UpArrow, true) && *sel >= kInvCols)
         *sel -= kInvCols;
-    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow) && *sel + kInvCols < count)
+    if (window_key(ImGuiKey_DownArrow, true) && *sel + kInvCols < count)
         *sel += kInvCols;
 }
 
@@ -1503,7 +1508,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     const int otherCount = twoSided ? std::min(other->count, kInvSlots) : 0;
     if (!twoSided) st.focusOther = false;
     if (st.activeTab == 0) {
-        if (twoSided && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
+        if (twoSided && window_key(ImGuiKey_Tab, false))
             st.focusOther = !st.focusOther;
         st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
         if (twoSided) st.selOther = std::clamp(st.selOther, 0, otherCount - 1);
@@ -1639,8 +1644,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         ImGui::SetNextItemWidth(136.0f);
         ImGui::Combo("##sort_mode", &st.sortMode, kSortModes, 3);
         ImGui::SameLine();
-        if (ImGui::Button("Сортировать и слить [X]") ||
-            (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_X, false))) {
+        if (ImGui::Button("Сортировать и слить [X]") || window_key(ImGuiKey_X, false)) {
             req.kind = InvUiRequest::Kind::Sort;
             req.sortMode = static_cast<std::uint8_t>(st.sortMode);
         }
@@ -1678,8 +1682,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const bool selFits = !occupied && selOwn != nullptr && selRole == sRole;
             char boxLabel[64];
             if (occupied) {
-                std::snprintf(boxLabel, sizeof boxLabel, "%s: %.13s##eq_%d", label,
-                              game::item_name(inv.slots[cellIdx].item),
+                const char* worn = game::item_name(inv.slots[cellIdx].item);
+                std::snprintf(boxLabel, sizeof boxLabel, "%s: %.*s##eq_%d", label,
+                              static_cast<int>(utf8_fit(worn, 13u)), worn,
                               static_cast<int>(slot));
             } else if (selFits) {
                 std::snprintf(boxLabel, sizeof boxLabel, "%s: +Надеть##eq_%d", label,
@@ -1892,17 +1897,16 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const std::uint8_t at8 =
             static_cast<std::uint8_t>(st.focusOther ? st.selOther : st.sel);
         const std::int32_t lot = ImGui::GetIO().KeyShift ? kWholeStack : 1;
-        if (ImGui::IsKeyPressed(ImGuiKey_Enter, true) ||
-            ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, true)) {
+        if (window_key(ImGuiKey_Enter, true) || window_key(ImGuiKey_KeypadEnter, true)) {
             const InvUiRequest::Kind k = policy.deal      ? InvUiRequest::Kind::Offer
                                          : st.focusOther ? InvUiRequest::Kind::Take
                                                          : InvUiRequest::Kind::Give;
             req = {k, at8, EquipSlot::None, st.focusOther, lot};
         }
-        if (policy.deal && ImGui::IsKeyPressed(ImGuiKey_Backspace, true))
+        if (policy.deal && window_key(ImGuiKey_Backspace, true))
             req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None,
                    st.focusOther, -lot};
-        if (ImGui::IsKeyPressed(ImGuiKey_T, false))
+        if (window_key(ImGuiKey_T, false))
             req = {policy.deal ? InvUiRequest::Kind::Commit
                                : InvUiRequest::Kind::TakeAll,
                    0, EquipSlot::None};
@@ -2061,24 +2065,20 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                         eq &&
                         game::equip_cell(*eq, game::hand_slot(true)) == st.sel;
                     if (inL) {
-                        if (place_btn("Снять ЛКМ [E]") ||
-                            ImGui::IsKeyPressed(ImGuiKey_E, false))
+                        if (place_btn("Снять ЛКМ [E]") || window_key(ImGuiKey_E, false))
                             req = {InvUiRequest::Kind::Unequip, slot8,
                                    game::hand_slot(false)};
                     } else {
-                        if (place_btn("В ЛКМ-руку [E]") ||
-                            ImGui::IsKeyPressed(ImGuiKey_E, false))
+                        if (place_btn("В ЛКМ-руку [E]") || window_key(ImGuiKey_E, false))
                             req = {InvUiRequest::Kind::Equip, slot8,
                                    game::hand_slot(false)};
                     }
                     if (inR) {
-                        if (place_btn("Снять ПКМ [Q]") ||
-                            ImGui::IsKeyPressed(ImGuiKey_Q, false))
+                        if (place_btn("Снять ПКМ [Q]") || window_key(ImGuiKey_Q, false))
                             req = {InvUiRequest::Kind::Unequip, slot8,
                                    game::hand_slot(true)};
                     } else {
-                        if (place_btn("В ПКМ-руку [Q]") ||
-                            ImGui::IsKeyPressed(ImGuiKey_Q, false))
+                        if (place_btn("В ПКМ-руку [Q]") || window_key(ImGuiKey_Q, false))
                             req = {InvUiRequest::Kind::Equip, slot8,
                                    game::hand_slot(true)};
                     }
@@ -2093,9 +2093,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                         d.equipRole == game::FormRole::Core   ? "Снять с пояса [E]"
                         : d.equipRole == game::FormRole::Sense ? "Снять с головы [E]"
                                                               : "Снять [E]";
-                    const bool keyE =
-                        !ImGui::GetIO().WantTextInput &&
-                        ImGui::IsKeyPressed(ImGuiKey_E, false);
+                    const bool keyE = window_key(ImGuiKey_E, false);
                     if (decidedHere) {
                         if (place_btn(unwearLabel) || keyE)
                             req = {InvUiRequest::Kind::Unequip, slot8, es};
@@ -2109,11 +2107,10 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                 game::serve_item_verb(sel.item) < game::kVerbCount ||
                 game::craft_source_for_item(sel.item) != game::kCraftSourceCount;
             if (canUseItem) {
-                if (place_btn(use_button_label(sel.item)) ||
-                    ImGui::IsKeyPressed(ImGuiKey_U, false))
+                if (place_btn(use_button_label(sel.item)) || window_key(ImGuiKey_U, false))
                     req = {InvUiRequest::Kind::Use, slot8, EquipSlot::None};
             }
-            const bool gKey = ImGui::IsKeyPressed(ImGuiKey_G, false);
+            const bool gKey = window_key(ImGuiKey_G, false);
             if (place_btn("Выбросить 1 [G]") || (gKey && !ImGui::GetIO().KeyShift))
                 req = {InvUiRequest::Kind::Drop, slot8, EquipSlot::None};
             if (stack) {
@@ -2177,7 +2174,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     } else {
         ImGui::TextColored(
             crt::kPhosphorDim,
-            "[ЛКМ/E] Левая/Надеть | [ПКМ/Q] Правая | [U] Применить | [G/Shift+G] Бросить 1/стек | "
+            "[ЛКМ] Выбрать | [E] Левая/Надеть | [ПКМ/Q] Правая | [U] Применить | [G/Shift+G] Бросить 1/стек | "
             "[X] Сорт | [%s/%s] Закрыть",
             policy.keyInventory ? policy.keyInventory : "I",
             policy.keyMenu ? policy.keyMenu : "Esc");
