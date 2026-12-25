@@ -206,9 +206,8 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         if (to.rec != kInvalidNpc) {
             given = static_cast<std::uint32_t>(held - stack_value(cell));
             flags = kFactKnown;
-            const std::uint32_t due = given + (moved == deed.amount ? c.bonus : 0u);
             c.pool.owe(own.rec, to.rec,
-                       due - pair_repay(c.reg, c.pool, {at, to.rec}, {e, own.rec}, due), 0);
+                       given - pair_repay(c.reg, c.pool, {at, to.rec}, {e, own.rec}, given), 0);
         }
         pos = c.reg.get<const Transform>(at).pos;
         if (!to.body) {

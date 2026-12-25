@@ -24,8 +24,6 @@ struct DealCtx {
     NoiseField* noise = nullptr;
     LayerId layer = kInvalidLayer;
     std::uint64_t tick = 0;
-    // надбавка просящего: ложится раз, когда названное число отдано целиком
-    std::uint32_t bonus = 0;
 };
 
 // false — влито в стопку цели, true — ячейки поменялись местами; from и to различны и в сумке
