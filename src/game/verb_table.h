@@ -45,9 +45,9 @@ enum class VerbDoor : std::uint8_t {
 inline constexpr VerbId kVerbSleep = 0;  // канон S13.5
 inline constexpr VerbId kVerbEat = 1;  // канон S13.5
 inline constexpr VerbId kVerbDrink = 2;  // реф npc_utility: жажда чуть острее голода
-inline constexpr VerbId kVerbToilet = 3;  // канон S13.5; цена S19 — облегчение ВНЕ уместной комнаты (уместность зануляет)
+inline constexpr VerbId kVerbToilet = 3;  // канон S13.5
 inline constexpr VerbId kVerbWork = 4;  // канон S13.5
-inline constexpr VerbId kVerbHeal = 5;  // реф: боль не терпит; цена S19 — лечение ДРУГОГО на глазах
+inline constexpr VerbId kVerbHeal = 5;  // реф: боль не терпит
 inline constexpr VerbId kVerbTrade = 6;  // реф NPC_UTILITY_INTENT_PATIENCE
 inline constexpr VerbId kVerbStore = 7;  // плановое дело — как работа
 inline constexpr VerbId kVerbSocial = 8;  // реф NPC_UTILITY_INTENT_PATIENCE
@@ -58,9 +58,9 @@ inline constexpr VerbId kVerbNest = 12;  // мобье: тяга домой ус
 inline constexpr VerbId kVerbHunt = 13;  // голод хищника
 inline constexpr VerbId kVerbHaul = 14;  // донести важнее прогулки но уступает угрозе
 inline constexpr VerbId kVerbProfit = 15;  // ценность — глагол (S12.3); шкала как у торговли
-inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (пять ударов = цена убийства); patience не читается — деяние не хотят
-inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; стоимость убийства — kill_price: строка вида жертвы (mobs.csv value) и её опыт
-inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
+inline constexpr VerbId kVerbStrike = 16;  // деяние S19; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbKill = 17;  // деяние S19; стоимость убийства — kill_price: строка вида жертвы (mobs.csv value) и её опыт
+inline constexpr VerbId kVerbRob = 18;  // деяние S19; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания, цена опыта — строка quests.csv; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
@@ -226,12 +226,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // take
 };
 
-// ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
-// базовая дельта матрицы фракций, множитель
-// своей территории (свидетель из фракции собственника), множитель
-// своей жертвы (жертва из фракции свидетеля), радиус слышимости деяния
-// в метрах (0 = только видимое). Уместность (комната предлагает глагол)
-// зануляет цену ЦЕЛИКОМ — механика, не колонка (S19.1.3).
+// Колонка rel_delta: меньше нуля — деяние вредит, и отнятое им становится долгом.
 inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // sleep
     0,  // eat
@@ -265,76 +260,6 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // fill
     0,  // switch
     0,  // take
-};
-
-inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
-    1000,  // sleep
-    1000,  // eat
-    1000,  // drink
-    1500,  // toilet
-    1000,  // work
-    1000,  // heal
-    1000,  // trade
-    1000,  // store
-    1000,  // social
-    1000,  // shelter
-    1000,  // patrol
-    1000,  // wander
-    1000,  // nest
-    1000,  // hunt
-    1000,  // haul
-    1000,  // profit
-    1500,  // strike
-    1500,  // kill
-    1500,  // rob
-    1000,  // craft
-    1000,  // give
-    1000,  // safety
-    1000,  // combat
-    1000,  // flee
-    1000,  // anomaly
-    1000,  // play
-    1000,  // grant_perk
-    1000,  // say
-    1000,  // wear
-    1000,  // fill
-    1000,  // switch
-    1000,  // take
-};
-
-inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
-    1000,  // sleep
-    1000,  // eat
-    1000,  // drink
-    1000,  // toilet
-    1000,  // work
-    1500,  // heal
-    1000,  // trade
-    1000,  // store
-    1000,  // social
-    1000,  // shelter
-    1000,  // patrol
-    1000,  // wander
-    1000,  // nest
-    1000,  // hunt
-    1000,  // haul
-    1000,  // profit
-    1500,  // strike
-    1500,  // kill
-    1500,  // rob
-    1000,  // craft
-    1000,  // give
-    1000,  // safety
-    1000,  // combat
-    1000,  // flee
-    1000,  // anomaly
-    1000,  // play
-    1000,  // grant_perk
-    1000,  // say
-    1000,  // wear
-    1000,  // fill
-    1000,  // switch
-    1000,  // take
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.

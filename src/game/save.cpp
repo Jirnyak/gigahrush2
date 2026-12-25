@@ -514,10 +514,9 @@ static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
-static_assert(kFactionWire == 81);
-static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              // 64 + 60 + 81
-              205 + kCraftingWire);
+static_assert(kSaveHeaderWire + kSaveFixedWire ==
+              // 64 + 60
+              124 + kCraftingWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -541,8 +540,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     bw.u32(st.kills);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
     body.insert(body.end(), st.macroBlob.begin(), st.macroBlob.end());
-    for (std::size_t i = 0; i < kFactionWire; ++i)
-        bw.u8(static_cast<std::uint8_t>(st.factions.v[i]));
     for (const Fact& f : st.facts) visit_fact(bw, f);
     for (const ItemInstance& r : st.instances) {
         bw.u16(r.row);
@@ -633,7 +630,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     const std::size_t journalWire =
         static_cast<std::size_t>(h.journalCount) * (4 + 8);
     const std::size_t baseFixed =
-        kSaveFixedWire + kFactionWire +
+        kSaveFixedWire +
         static_cast<std::size_t>(h.macroBytes) +
         static_cast<std::size_t>(h.factCount) * kFactWire +
         static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
@@ -688,11 +685,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.skip(static_cast<std::size_t>(h.macroBytes));
         if (!r.ok()) return fail(SaveError::TooShort);
         tmp.macroBlob.assign(macro, macro + h.macroBytes);
-        for (std::size_t i = 0; i < kFactionWire; ++i) {
-            std::uint8_t b = 0;
-            r.u8(b);
-            tmp.factions.v[i] = static_cast<std::int8_t>(b);
-        }
     }
     tmp.facts.resize(h.factCount);
     for (std::uint32_t i = 0; i < h.factCount; ++i) {

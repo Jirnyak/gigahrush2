@@ -36,8 +36,7 @@ SOUNDS_CSV = os.path.join(REPO, "data", "sounds.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
-                 "demand_floor_e3", "rel_delta", "turf_mult_e3",
-                 "victim_mult_e3", "sound", "xp", "note",
+                 "demand_floor_e3", "rel_delta", "sound", "xp", "note",
                  # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
                  # исполнения + веса режима.
                  "target", "steer", "base_w_e3", "urgent_w_e3",
@@ -138,13 +137,10 @@ def main():
             die("%r: sound %r is not a row of sounds.csv" % (vid, snd))
         row["_sound"] = "SoundRow::%s" % camel(snd) if snd else "SoundRow::Count"
         # ЦЕНЫ ДЕЯНИЙ (S19.2): новая механика с ценой = правка данных,
-        # ноль веток. Диапазоны — узкие рамки от здравого смысла матрицы
-        # (int8 в faction_relations).
+        # ноль веток. Диапазоны — узкие рамки от здравого смысла.
         for col, lo, hi in (("demand_weight_e3", 0, 4000),
                             ("demand_floor_e3", 0, 1000),
                             ("rel_delta", -100, 100),
-                            ("turf_mult_e3", 0, 4000),
-                            ("victim_mult_e3", 0, 4000),
                             # Признак: стоимость факта этого глагола идёт в опыт
                             # деятеля и в летопись мира. Сама стоимость — в факте.
                             ("xp", 0, 1)):
@@ -243,25 +239,10 @@ def main():
         w("    %s,  // %s" % (row["demand_floor_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
-    w("// ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:")
-    w("// базовая дельта матрицы фракций, множитель")
-    w("// своей территории (свидетель из фракции собственника), множитель")
-    w("// своей жертвы (жертва из фракции свидетеля), радиус слышимости деяния")
-    w("// в метрах (0 = только видимое). Уместность (комната предлагает глагол)")
-    w("// зануляет цену ЦЕЛИКОМ — механика, не колонка (S19.1.3).")
+    w("// Колонка rel_delta: меньше нуля — деяние вредит, и отнятое им становится долгом.")
     w("inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {")
     for row in rows:
         w("    %s,  // %s" % (row["rel_delta"].strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["turf_mult_e3"].strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["victim_mult_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
     w("// ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.")

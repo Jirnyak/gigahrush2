@@ -11,7 +11,7 @@
 
 namespace giga::game {
 
-void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
+void witness_step(Registry& reg, NpcPool& pool,
                   EventBus& bus, FloorRooms& rooms, Chronicle& chron,
                   std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
                   std::int16_t floor, std::uint64_t tick) {
@@ -48,10 +48,8 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         if (seenDeedCount < kDedupCap) seenDeeds[seenDeedCount++] = i;
 
         const VerbId verb = ev.what.verb;
-        if (verb >= kVerbCount) continue;
-        const bool priced = kVerbRelDelta[verb] != 0;
         const std::uint32_t merit = deed_merit(ev);
-        if (!priced && merit == 0) continue;
+        if (merit == 0) continue;
 
         constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
         const int dx = static_cast<int>(ev.cell % kDim);
@@ -65,44 +63,14 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const NpcRef* const ref = reg.try_get<const NpcRef>(actor);
         const NpcHandle actorHandle = ref != nullptr ? npc_handle(ref->id, ref->gen) : kInvalidHandle;
         if (ref != nullptr && !pool.handle_owns_row(actorHandle)) continue;
-        const BodySheetView sheet = body_sheet(std::as_const(reg), pool, actor);
-        if (sheet.row == nullptr) continue;
-        const std::uint8_t rowA = sheet.side.row;
-
-        const NpcHandle victimHandle = record_of(ev.what.object);
-        const bool recorded = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
-        const std::uint8_t rowV =
-            recorded ? static_cast<std::uint8_t>(pool.faction(npc_handle_id(victimHandle))) : ev.side;
-        const bool hasVictim = rowV < kRelFactionCount;
-        const bool overSelf = recorded && victimHandle == actorHandle;
+        if (body_sheet(std::as_const(reg), pool, actor).row == nullptr) continue;
 
         const RoomId rid = room_at(rooms, dx, dy, dz);
         const bool validRoom = (rid != kNoRoom && rid <= rooms.records.size());
-        RoomRecord* rec = validRoom ? &rooms.records[rid - 1] : nullptr;
         if (validRoom && room_offers(rooms, rid, verb)) continue;
 
-        const bool anyWitness = marks != 0u;
-        for (std::uint8_t rowW = 0; anyWitness && !overSelf && rowW < kRelFactionCount; ++rowW) {
-            if (((marks >> rowW) & 1u) == 0u || rowW == rowA) continue;
-            // Жертва, ВРАЖДЕБНАЯ свидетелю, зануляет цену для него:
-            // лечишь врага — не заслуга, бьёшь врага — не преступление.
-            if (hasVictim && rel.hostile(rowW, rowV)) continue;
-            if ((ev.flags & kFactDefence) != 0) continue;
-
-            int delta = kVerbRelDelta[verb];
-            if (rec != nullptr && rec->owner >= 1 &&
-                rec->owner <= kSocietyCount &&
-                static_cast<std::uint8_t>(rec->owner - 1) == rowW)
-                delta = delta * kVerbTurfMultE3[verb] / 1000;
-            if (hasVictim && rowV == rowW)
-                delta = delta * kVerbVictimMultE3[verb] / 1000;
-            if (delta == 0) continue;
-
-            (void)rel.add_mutual(rowA, rowW, delta);
-        }
-
         // летопись переживает этаж, а номер тела — нет: деяние над телом без записи в неё не идёт
-        if ((anyWitness || (ev.flags & kFactKnown) != 0) && merit > 0 &&
+        if ((marks != 0u || (ev.flags & kFactKnown) != 0) &&
             ev.what.object.kind != ObjectKind::Body)
             (void)chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor,
                              merit);

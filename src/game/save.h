@@ -13,7 +13,6 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/body_pose.h"
-#include "game/faction_relations.h"
 #include "game/chronicle.h"
 #include "game/equip.h"
 #include "game/trigger.h"
@@ -47,7 +46,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 94u;
+inline constexpr std::uint32_t kSaveVersion = 95u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -126,8 +125,6 @@ inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
 inline constexpr std::uint32_t kMaxSolidRows = 1u << 20;
 // 2^20 строк × (1028 Б записи + 8 Б макропопа) = 1036 МиБ; 2048 — степень двойки выше
 inline constexpr std::uint32_t kMaxMacroBytes = 2048u * 1024u * 1024u;
-inline constexpr std::size_t kFactionWire =
-    kRelFactionCount * kRelFactionCount;
 
 // 1 ГиБ: битая шапка с гигабайтами отвергается, а сильно разрушенный этаж законно растёт
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
@@ -142,7 +139,7 @@ inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t instanceCount = 0,
                                   std::size_t desireCount = 0,
                                   std::size_t journalCount = 0) {
-    return kSaveHeaderWire + kSaveFixedWire + kFactionWire +
+    return kSaveHeaderWire + kSaveFixedWire +
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
            desireCount * kDesireWire + journalCount * (4 + 8);
 }
@@ -290,7 +287,6 @@ struct SaveState {
     std::uint32_t kills = 0;
     FastTravelState fastTravel{};
     std::vector<std::uint8_t> macroBlob;
-    FactionRelations factions = kBaseFactionMatrix;
     std::vector<Fact> facts;
     std::vector<ItemInstance> instances;
     std::vector<Desire> desires;

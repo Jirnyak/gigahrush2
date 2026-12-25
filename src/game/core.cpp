@@ -224,7 +224,7 @@ void step_deed_xp(Core& c) {
 void step_witness(Core& c) {
     if (c.floor.witnessHold) return;
     witness_step(
-        c.floor.reg, c.tower.pool, c.tower.factionRel, c.floor.bus, c.floor.rooms,
+        c.floor.reg, c.tower.pool, c.floor.bus, c.floor.rooms,
         c.tower.chron, c.floor.witnessed.data(), c.floor.witnessCursor, c.floor.layer,
         static_cast<std::int16_t>(c.floor.number), tick_of(c));
 }
@@ -1147,7 +1147,6 @@ bool core_world_fold(Core& c, SaveState& out) {
     out.fastTravel = t.fastTravel;
     sheets_to_rows(f.reg, t.pool);
     t.sim.dump(t.pool, t.floors, out.macroBlob);
-    out.factions = t.factionRel;
     t.chron.save_facts(out.facts);
     std::size_t journal = 0;
     out.triggerJournal.resize(kTriggerJournalMax);
@@ -1169,7 +1168,7 @@ FloorUp core_world_up(Core& c, const SaveState& in) {
     };
     if (in.passport.seed != t.passport.seed) born(in.passport.seed);
     if (t.sim.raise(t.pool, t.floors, in.macroBlob.data(), in.macroBlob.size())) {
-        t.factionRel = in.factions;
+        t.factionRel = kBaseFactionMatrix;
         t.itemInstances.rows = in.instances;
         t.desires.rows = in.desires;
     } else {

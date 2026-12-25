@@ -7,7 +7,6 @@
 #include "game/chronicle.h"
 #include "game/deed.h"
 #include "game/event_bus.h"
-#include "game/faction_relations.h"
 #include "game/npc_pool.h"
 #include "game/perceive.h"
 #include "game/room.h"
@@ -16,7 +15,7 @@
 
 namespace giga::game {
 
-void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
+void witness_step(Registry& reg, NpcPool& pool,
                   EventBus& bus, FloorRooms& rooms, Chronicle& chron,
                   std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
                   std::int16_t floor, std::uint64_t tick);

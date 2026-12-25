@@ -12,17 +12,12 @@ namespace giga::game {
 struct FactionRelations {
     std::int8_t v[kRelFactionCount * kRelFactionCount];
 
-    std::int8_t& at(std::uint8_t a, std::uint8_t b) {
-        return v[static_cast<std::size_t>(a) * kRelFactionCount + b];
-    }
     std::int8_t at(std::uint8_t a, std::uint8_t b) const {
         return v[static_cast<std::size_t>(a) * kRelFactionCount + b];
     }
     bool hostile(std::uint8_t a, std::uint8_t b) const {
         return at(a, b) <= kHostileRelation;
     }
-
-    std::int8_t add_mutual(std::uint8_t a, std::uint8_t b, int delta);
 };
 static_assert(sizeof(FactionRelations) == kRelFactionCount * kRelFactionCount);
 
