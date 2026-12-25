@@ -31,7 +31,6 @@ INTERACT_ACTS_MAX = 2
 
 INTERACT_KINDS = (
     "Terminal",
-    "LightBulb",
     "Corpse",
     "Loot",
     "Npc",

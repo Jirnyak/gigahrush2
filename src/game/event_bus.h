@@ -11,8 +11,6 @@ namespace giga::game {
 
 enum class EventType : std::uint16_t {
     None = 0,
-    // A prop fell out of the world and needs a GPU handoff.
-    // a = pos.x, b = pos.y, c = pos.z
     PropDetached,
     ContainerSupply,
     InteractSupply,

@@ -96,7 +96,6 @@ public:
         frontierPages_ = 0;
         frontierProbes_ = 0;
         std::fill(frontierDone_.begin(), frontierDone_.end(), 0ull);
-        lastCount_ = 0;
         if (pageReqBack_.mapped)
             *static_cast<std::uint32_t*>(pageReqBack_.mapped) = 0u;
         if (pageReclaimBack_.mapped)
@@ -144,8 +143,6 @@ public:
     std::uint32_t seam_wait_frames() const noexcept { return seamWaitFrames_; }
     std::uint32_t seam_snapshot_max() const noexcept { return seamSnapMax_; }
     std::uint64_t frozen_substeps_total() const noexcept { return frozenTotal_; }
-
-    std::uint32_t live_count() const noexcept { return lastCount_; }
 
     static constexpr std::uint32_t kBudgetDefault = 131072u;
     static_assert(kRbSumCap == kBudgetDefault && kRbSumCap >= kRbSlotCap);
@@ -236,7 +233,6 @@ private:
     std::uint32_t pageReqFrames_ = 0;
 
     bool rbWindowWarned_ = false;
-    std::uint32_t lastCount_ = 0;
     std::vector<std::uint32_t> snapCis_;
     std::vector<std::uint32_t> snapDigest_;
     std::vector<std::uint32_t> snapHarm_;

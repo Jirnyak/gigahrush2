@@ -17,7 +17,6 @@
 #include "game/zone_nav.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
-#include "world/surface.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -56,31 +55,18 @@ int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
     if (id == kNoRoom || id > fr.features.size()) return -1;
     const RoomFeature& f = fr.features[id - 1];
     if (f.boxCount == 0) return -1;
-    const bool useAnchors =
-        !fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size();
     int best = -1;
     for (std::uint32_t b = 0; b < f.boxCount; ++b) {
         const std::size_t bi = static_cast<std::size_t>(f.boxFirst) + b;
-        if (bi >= fr.boxes.size()) break;
-        int ox = 0, oy = 0, oz = 0;
-        if (useAnchors) {
-            const RoomTargetAnchor& anc = fr.boxAnchors[bi];
-            if (!anc.valid) continue;
-            ox = anc.cx;
-            oy = anc.cy;
-            oz = anc.cz;
-        } else {
-            const RoomBox& box = fr.boxes[bi];
-            ox = wrap_macro(box.x + box.sx / 2);
-            oy = wrap_macro(box.y + box.sy / 2);
-            oz = wrap_macro(box.z + box.sz / 2);
-        }
-        const int d = cell_dist_l1(cx, cy, cz, ox, oy, oz);
+        if (bi >= fr.boxAnchors.size()) break;
+        const RoomTargetAnchor& anc = fr.boxAnchors[bi];
+        if (!anc.valid) continue;
+        const int d = cell_dist_l1(cx, cy, cz, anc.cx, anc.cy, anc.cz);
         if (best < 0 || d < best) {
             best = d;
-            tx = ox;
-            ty = oy;
-            tz = oz;
+            tx = anc.cx;
+            ty = anc.cy;
+            tz = anc.cz;
         }
     }
     return best;
@@ -137,30 +123,19 @@ int errand_target_cell(FloorRooms& fr, RoomId roomId, const ZoneNav& zones,
         tx = bx;
         ty = by;
         tz = bz;
-        if (!fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size() &&
-            bestBi < fr.boxAnchors.size()) {
+        if (bestBi < fr.boxAnchors.size()) {
             RoomTargetAnchor& a = fr.boxAnchors[bestBi];
             a.cx = static_cast<std::uint8_t>(bx);
             a.cy = static_cast<std::uint8_t>(by);
             a.cz = static_cast<std::uint8_t>(bz);
             a.valid = 1u;
-            const GravityFrame gf = regime_frame(reg);
-            if (gf.pull) {
-                const CellStep step = regime_down(reg);
-                const SurfaceFace sf = surface_face_at(
-                    grid, wrap_macro(bx + step.x), wrap_macro(by + step.y),
-                    wrap_macro(bz + step.z), anchor_face_pack(gf.axis, gf.upSign));
-                if (sf.columns > 0) a.support = anchor_from_surface(sf);
-            }
         }
         return bestDist;
     }
-    if (!fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size()) {
-        for (std::uint32_t b = 0; b < rf.boxCount; ++b) {
-            const std::size_t bi = static_cast<std::size_t>(rf.boxFirst) + b;
-            if (bi >= fr.boxAnchors.size()) break;
-            fr.boxAnchors[bi].valid = 0;
-        }
+    for (std::uint32_t b = 0; b < rf.boxCount; ++b) {
+        const std::size_t bi = static_cast<std::size_t>(rf.boxFirst) + b;
+        if (bi >= fr.boxAnchors.size()) break;
+        fr.boxAnchors[bi].valid = 0;
     }
     return -1;
 }
@@ -223,12 +198,8 @@ RoomId place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
                     if (ceilBound - lower <= best) continue;
                     for (const RoomId id : fr.bins[bi]) {
                         if (id == kNoRoom || id > fr.features.size()) continue;
-                        if (!fr.boxAnchors.empty() &&
-                            fr.boxAnchors.size() == fr.boxes.size()) {
-                            int ax = 0, ay = 0, az = 0;
-                            if (place_target_cell(fr, id, cx, cy, cz, ax, ay, az) < 0)
-                                continue;
-                        }
+                        int ax = 0, ay = 0, az = 0;
+                        if (place_target_cell(fr, id, cx, cy, cz, ax, ay, az) < 0) continue;
                         const std::int32_t cost = place_cost(fr, id, cx, cy, cz);
                         const std::int32_t score =
                             place_interest_adj(fr.room_declared(id), demand) - cost;

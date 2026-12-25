@@ -350,9 +350,8 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt) {
         float wet = 0.0f;
         bool hasGravity = false;
         float gMag = 0.0f;
-        if (auto* g = reg.try_get<GravityAffected>(e)) {
-            const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
-            vec3 accel = w.gravity().at(tr.pos) * gScale;
+        if (reg.all_of<GravityAffected>(e)) {
+            const vec3 accel = w.gravity().at(tr.pos);
             const float a2 = dot(accel, accel);
             hasGravity = std::isfinite(a2) && a2 > 1e-8f;
             if (hasGravity) {

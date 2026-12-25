@@ -298,7 +298,6 @@ void visit_prop_rec(Ar& ar, R& rec) {
         ar.u8(rec.anchor.subZ);
         ar.u8(rec.anchor.face);
     }
-    ar.u8(rec.meshFlags);
     ar.u32(rec.doorGroup);
     ar.u16(rec.lightId);
     ar.u16(rec.interactId);
@@ -767,7 +766,7 @@ static void spawn_body_rows(Registry& reg, LayerId layer, const FloorEntityState
         if (e == entt::null) continue;
         reg.emplace<Corpse>(e);
         reg.emplace<Container>(e, Container{row.inv});
-        reg.emplace<Interactable>(e, Interactable{Interactable::Kind::Corpse});
+        reg.emplace<Interactable>(e, Interactable{interact_row("corpse")});
     }
 }
 
@@ -895,15 +894,9 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             term_fold(reg, e, tick, rec.term, rec.channel);
             if (rec.term != 0) rec.flags |= kPropRecTerm;
         }
-        if (const PropMesh* pm = reg.try_get<const PropMesh>(e)) rec.meshFlags = pm->flags;
         if (const Interactable* ia = reg.try_get<const Interactable>(e)) {
-            if (!ia->active) rec.flags |= kPropRecInactive;
             rec.doorGroup = ia->group;
-            const InteractId iid = interact_valid(ia->row)
-                                       ? ia->row
-                                       : interact_id_by_kind(ia->kind);
-            if (interact_valid(iid))
-                rec.interactId = static_cast<std::uint16_t>(iid);
+            rec.interactId = static_cast<std::uint16_t>(ia->row);
         }
         if (const Container* box = reg.try_get<const Container>(e)) {
             rec.flags |= kPropRecHasContainer;
@@ -985,11 +978,6 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
             reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
         if (rec.lightId != kNoLightId)
             attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
-        // attach_prop_light вклеил мерцание из таблицы, но запись хранит точное поле
-        if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->flags = rec.meshFlags;
-        if (rec.flags & kPropRecInactive)
-            if (Interactable* ia = reg.try_get<Interactable>(e))
-                ia->active = false;
         if (rec.flags & kPropRecHasContainer)
             reg.emplace_or_replace<Container>(e, rec.box);
         if (rec.flags & kPropRecLootPending) loot_request(reg, e, rec.lootSeed);
@@ -1076,7 +1064,7 @@ void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind
                           FloorEntityState& out) {
     Registry own;
     (void)floor_place_content(
-        FloorPlaceCtx{own, world, rooms, kind, layer, floorNumber, seed, 0u});
+        FloorPlaceCtx{own, world, rooms, kind, layer, floorNumber, seed});
     gather_floor_entities(own, layer, out, nullptr, false, 0u);
 }
 

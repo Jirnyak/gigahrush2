@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "core/rng.h"
 #include "game/container.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
@@ -81,25 +80,6 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
     fr.supplyCounted = true;
 }
 
-std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
-    rooms = 0;
-    std::uint64_t h = kFnv64Basis;
-    for (std::size_t i = 0; i < fr.records.size(); ++i) {
-        const RoomId id = static_cast<RoomId>(i + 1);
-        const auto sup = fr.room_supply(id);
-        bool any = false;
-        for (std::size_t v = 0; v < kVerbCount; ++v) {
-            const std::int32_t x = sup[v];
-            any = any || x != 0;
-            for (int b = 0; b < 4; ++b)
-                h = fnv64_step(h, static_cast<std::uint8_t>(
-                                      static_cast<std::uint32_t>(x) >> (8 * b)));
-        }
-        rooms += any ? 1u : 0u;
-    }
-    return h;
-}
-
 void rooms_supply_step(FloorRooms& fr, const EventBus& bus) {
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
@@ -112,16 +92,6 @@ void rooms_supply_step(FloorRooms& fr, const EventBus& bus) {
     for (std::size_t i = from; i < n; ++i) {
         const Event& ev = batch[i];
         switch (ev.type) {
-            case EventType::PropDetached: {
-                const InteractId id = static_cast<InteractId>(ev.d);
-                if (ev.d != kNoInteractId && interact_valid(id)) {
-                    const vec3 pos{static_cast<float>(ev.a),
-                                   static_cast<float>(ev.b),
-                                   static_cast<float>(ev.c)};
-                    supply_add_interact(fr, room_at_pos(fr, pos), id, -1);
-                }
-                break;
-            }
             case EventType::ContainerSupply: {
                 int cx = 0, cy = 0, cz = 0;
                 unpack_event_cell(ev.a, cx, cy, cz);

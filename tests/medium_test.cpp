@@ -178,7 +178,7 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
             medium.apply_readback(w, mirror);
         }
         drain_seam(dev, mirror, medium, w, substep);
-        live[0] = medium.live_count();
+        live[0] = medium.list_total();
         fade[0] = medium.fade_total();
         dig[0] = cadence_digest(w, &water[0], &outside[0]);
         medium.destroy();
@@ -209,7 +209,7 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
             ++frame;
         }
         drain_seam(dev, mirror, medium, w, substep);
-        live[1] = medium.live_count();
+        live[1] = medium.list_total();
         fade[1] = medium.fade_total();
         dig[1] = cadence_digest(w, &water[1], &outside[1]);
         medium.destroy();

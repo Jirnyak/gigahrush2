@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "game/door.h"
-#include "game/floor_kind.h"
 #include "game/sound_field.h"
 #include "game/zone_nav.h"
 #include "game/light_vis_bake.h"
@@ -48,7 +47,7 @@ public:
     RebakeScheduler& operator=(const RebakeScheduler&) = delete;
 
     void set_light_table(const LightVisLamp* lamps, const float* levels, std::size_t n,
-                         std::uint32_t slots, std::uint32_t tableGen);
+                         std::uint32_t tableGen);
 
     void set_light_cache(
         std::function<bool(std::uint64_t, LightVisBake&)> load,
@@ -59,7 +58,7 @@ public:
 
     std::uint32_t light_table_baked_tag() const { return lightTableBakedTag_; }
 
-    void start_fresh(const MacroGrid& grid, FloorKind kind, int floorNumber,
+    void start_fresh(const MacroGrid& grid, int floorNumber,
                      const FloorRooms* rooms = nullptr,
                      GravityRegime gravity = GravityRegime::Zero,
                      bool lightAsync = false,
@@ -80,7 +79,7 @@ public:
     bool settle(std::uint64_t simTick);
 
     void patch_carved_cells(const MacroGrid& grid, const std::uint32_t* cells,
-                            std::size_t n, std::uint64_t simTick);
+                            std::size_t n);
 
     void sync_sound_doors(const World& world, const Doors& doors);
 
@@ -153,14 +152,9 @@ private:
     std::vector<float> levelsSnap_;
     std::function<bool(std::uint64_t, LightVisBake&)> lightCacheLoad_;
     std::function<void(std::uint64_t, const LightVisBake&)> lightCacheStore_;
-    std::uint32_t lightSlots_ = 0;
-    std::uint32_t lightSlotsSnap_ = 0;
     std::uint64_t lightGen_ = 0;
     bool lightSwapPending_ = false;
     bool lightPatchPending_ = false;
-    std::uint64_t lightTableGen_ = 1;
-    std::uint64_t lightTableBakedGen_ = 0;
-    std::uint64_t lightTableGenSnap_ = 0;
     std::uint32_t lightTableTag_ = 0;
     std::uint32_t lightTableTagSnap_ = 0;
     std::uint32_t lightTableBakedTag_ = 0;

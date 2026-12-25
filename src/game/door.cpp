@@ -110,8 +110,7 @@ bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
 
 }
 
-void door_declare(Doors& doors, const std::vector<Doorway>& ways,
-                  const LiftEntrances& lifts, CellType leafMat) {
+void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafMat) {
     doors.list.clear();
     doors.cells.clear();
     for (auto& l : doors.lift) l = kNoPortal;
@@ -142,17 +141,13 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);
-        const LiftEntrance& e = lifts[static_cast<std::size_t>(hub)];
-        if (e.side < 0 || e.side > 3) continue;
-        const int dx = e.side == 0 ? 1 : e.side == 1 ? -1 : 0;
-        const int dy = e.side == 2 ? 1 : e.side == 3 ? -1 : 0;
         doors.lift[hub] = static_cast<std::uint32_t>(doors.list.size());
         SubMask shaftWall;
         shaftWall.set_all();
         doors.list.push_back(column_group(
-            static_cast<std::uint8_t>(wrap_macro(hcx + dx)),
-            static_cast<std::uint8_t>(wrap_macro(hcy + dy)),
-            static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, leafMat, shaftWall));
+            static_cast<std::uint8_t>(wrap_macro(hcx + kLiftSideStep[hub][0])),
+            static_cast<std::uint8_t>(wrap_macro(hcy + kLiftSideStep[hub][1])),
+            static_cast<std::uint8_t>(kFloorArrivalCoord), /*h=*/1, leafMat, shaftWall));
     }
 
     for (std::size_t gi = 0; gi < doors.list.size(); ++gi)
@@ -334,10 +329,10 @@ static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,
 }
 
 static Entity lift_put_under_ceiling(Registry& reg, const World& world, LayerId layer,
-                                     int hub, int coord, PropId id) {
+                                     int hub, PropId id) {
     if (!prop_valid(id)) return entt::null;
     const GravityFrame gf = steer_frame_of(&world.gravity());
-    const CabinCell cab = lift_cabin_cell(gf, hub, coord);
+    const CabinCell cab = lift_cabin_cell(gf, hub, kFloorArrivalCoord);
     const int at[3] = {cab.cx, cab.cy, cab.cz};
     int sup[3] = {at[0], at[1], at[2]};
     sup[gf.axis] += gf.upSign;
@@ -361,8 +356,7 @@ static Entity lift_put_under_ceiling(Registry& reg, const World& world, LayerId 
     return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(fwd, up), fwd, up));
 }
 
-void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                        const LiftEntrances& lifts, LayerId layer,
+void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId layer,
                         std::vector<std::uint32_t>& dirty, bool corridor) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         if (doors.lift[hub] == kNoPortal ||
@@ -373,10 +367,8 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
         // Створка лифта — группа из одной клетки; координаты — из ci.
         int pcx = 0, pcy = 0, pcz = 0;
         cell_coords(p.cells.front().ci, pcx, pcy, pcz);
-        const LiftEntrance& le = lifts[static_cast<std::size_t>(hub)];
-        if (le.side < 0 || le.side > 3) continue;
-        const int ox = le.side == 0 ? 1 : le.side == 1 ? -1 : 0;
-        const int oy = le.side == 2 ? 1 : le.side == 3 ? -1 : 0;
+        const int ox = kLiftSideStep[hub][0];
+        const int oy = kLiftSideStep[hub][1];
         // вдоль стены кольца
         const int jx = oy != 0 ? 1 : 0;
         const int jy = ox != 0 ? 1 : 0;
@@ -408,8 +400,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                          "[lift] hub %d: у стены кабины нет открытой "
                          "грани — панель не рождена\n",
                          hub);
-        const Entity lamp =
-            lift_put_under_ceiling(reg, w, layer, hub, le.h, PropId::BareBulb);
+        const Entity lamp = lift_put_under_ceiling(reg, w, layer, hub, PropId::BareBulb);
         if (lamp != entt::null) {
             attach_prop_light(reg, lamp, light_row("bare_bulb"));
             reg.emplace<CabinFixture>(lamp);

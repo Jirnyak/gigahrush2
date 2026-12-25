@@ -6,6 +6,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/mob_table.h"
+#include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "render/prop_pass.h"
 #include "sim/camera.h"
@@ -60,6 +61,7 @@ void collect_body_instances(const Registry& reg, LayerId layer,
     const auto* rigidBodyPool   = reg.storage<RigidBody>();
     const auto* contactFormPool = reg.storage<ContactForm>();
     const auto* propMeshPool    = reg.storage<game::PropMesh>();
+    const auto* propLightPool   = reg.storage<game::PropLight>();
 
     auto view = reg.view<const Transform, const AABB, const Renderable>(
         entt::exclude<StaticPropTag>);
@@ -127,7 +129,7 @@ void collect_body_instances(const Registry& reg, LayerId layer,
         stamp_look(inst, ap, rr.layer);
         if (const game::PropMesh* pm = pool_get(propMeshPool, e)) {
             inst.matId = pm->matId;
-            inst.flags = pm->flags;
+            if (const game::PropLight* pl = pool_get(propLightPool, e)) inst.flags = pl->flicker;
         }
         const std::uint16_t mesh =
             rr.mesh != kMeshNone ? rr.mesh : (isSphere ? kMeshSphere : kMeshBox);

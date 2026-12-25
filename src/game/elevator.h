@@ -36,16 +36,10 @@ struct CabinCargo {
     Entity rider = entt::null;
 };
 
-CabinCell ride_from_cell(const Registry& reg, Entity rider, int hub,
-                         std::uint8_t coord, const GravityFrame& frame);
-CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
-                       const GravityFrame& frame);
-
 // Груз уходит со слоя (layer = kInvalidLayer) до cabin_arrive: этаж отправления пишется без него, назначения готовится до него
 bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
                   LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
-                  bool sweep, Entity rider, CabinCargo& out,
-                  NoiseField* noise = nullptr);
+                  Entity rider, CabinCargo& out, NoiseField* noise = nullptr);
 RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
                         const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
                         CabinCell dst,

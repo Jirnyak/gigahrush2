@@ -148,12 +148,10 @@ inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
 }
 
 inline constexpr std::uint8_t kPropRecDetached = 1u << 0;
-// Interactable.active == false
-inline constexpr std::uint8_t kPropRecInactive = 1u << 1;
-inline constexpr std::uint8_t kPropRecHasContainer = 1u << 2;
-inline constexpr std::uint8_t kPropRecLootPending = 1u << 3;
+inline constexpr std::uint8_t kPropRecHasContainer = 1u << 1;
+inline constexpr std::uint8_t kPropRecLootPending = 1u << 2;
 // срок слома пропа на якоре; у сорванного срок лежит в его строке SolidRow
-inline constexpr std::uint8_t kPropRecTerm = 1u << 4;
+inline constexpr std::uint8_t kPropRecTerm = 1u << 3;
 
 struct PropRecord {
     // kPropRec*
@@ -165,8 +163,6 @@ struct PropRecord {
     vec3 pos{};
     quat q{};
     SubVoxelAnchor anchor{};
-    // PropMesh.flags как есть (мерцание и пр.)
-    std::uint8_t meshFlags = 0;
     // Interactable.group (kNoPortal = нет)
     std::uint32_t doorGroup = 0xFFFFFFFFu;
     // строка lights.csv (v10, kNoLightId = нет)
@@ -256,7 +252,7 @@ struct FloorEntityState {
 inline constexpr std::size_t kPropRecAnchoredWire = 2 + 12 + 16 + 7;
 inline constexpr std::size_t kPropRecDetachedWire = 4;
 // флаги и навесы — у обоих состояний пропа
-inline constexpr std::size_t kPropRecCommonWire = 1 + 1 + 4 + 2 + 2 + 4;
+inline constexpr std::size_t kPropRecCommonWire = 1 + 4 + 2 + 2 + 4;
 inline constexpr std::size_t kPropRecContainerWire = 1 + kInventoryWire;
 inline constexpr std::size_t kPropRecTermWire = 1 + 2;
 
@@ -270,7 +266,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 50u;
+inline constexpr std::uint32_t kFloorFileVersion = 51u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
@@ -314,8 +310,6 @@ void floor_things_raise(Registry& reg, const World& world, LayerId layer,
 void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind kind,
                           LayerId layer, int floorNumber, unsigned seed,
                           FloorEntityState& out);
-
-inline constexpr std::uint8_t kArrivalCoord = 3;
 
 inline constexpr int kPlaceRadius = 8;
 

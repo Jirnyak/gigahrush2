@@ -27,7 +27,6 @@ struct FloorPlaceCtx {
     int number;
     // сид ЭТОГО этажа (тот же, что у его геометрии)
     unsigned seed;
-    std::uint64_t tick;
 };
 
 }

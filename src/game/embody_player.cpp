@@ -10,7 +10,6 @@
 #include "game/equip.h"
 #include "game/faction.h"
 #include "game/look.h"
-#include "world/material_props.h"
 #include "world/medium.h"
 
 namespace giga::game {
@@ -48,11 +47,7 @@ bool host_in_hazard(const Registry* reg, const World* world,
             static_cast<std::size_t>(wx) +
             static_cast<std::size_t>(wy) * kMacroDim +
             static_cast<std::size_t>(wz) * kMacroDim * kMacroDim;
-        if (harm != nullptr && level != nullptr) {
-            if (harm[idx] != 0u && level[idx] != 0u) return true;
-        }
-        const CellType mat = world->grid().cell(wx, wy, wz);
-        return mat < kMatCount && kMatDamageChannel[mat] != kNoMatDamageChannel;
+        return harm != nullptr && level != nullptr && harm[idx] != 0u && level[idx] != 0u;
     };
     if (reg != nullptr && pool.embodied(id)) {
         auto view = reg->view<const NpcRef, const Transform>();

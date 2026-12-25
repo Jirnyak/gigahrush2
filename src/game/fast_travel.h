@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <type_traits>
 
@@ -15,11 +14,11 @@ namespace giga::game {
 inline constexpr int kLiftGridDim = kLatticeDim / 2;
 inline constexpr int kFastHubsPerFloor = kLiftGridDim * kLiftGridDim;
 
-struct LiftEntrance {
-    int h = 0;
-    int side = 0;
-};
-using LiftEntrances = std::array<LiftEntrance, kFastHubsPerFloor>;
+// одна на весь столб: сюда поездка садит тело — модуль обязан держать тут ходовую клетку
+inline constexpr int kFloorArrivalCoord = 3;
+
+// шахт и сторон поровну — у каждой своя; номер или сид этажа в стороне повернул бы кабину вокруг тела на шве
+inline constexpr int kLiftSideStep[kFastHubsPerFloor][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
 inline constexpr int lift_axis_of(int latticeIx) {
     if (latticeIx < 0 || latticeIx >= kLatticeDim) return -1;

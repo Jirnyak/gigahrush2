@@ -54,12 +54,6 @@ float clamp_cabin_coord(float v) {
     return v;
 }
 
-void set_cell_axis(CabinCell& c, int axis, std::uint8_t val) {
-    if (axis == 0) c.cx = val;
-    else if (axis == 1) c.cy = val;
-    else c.cz = val;
-}
-
 }
 
 std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor) {
@@ -90,30 +84,9 @@ static quat cabin_frame_rotation(const GravityFrame& fromFrame,
     return quat_normalize(quat_mul(qDst, qFromInv));
 }
 
-CabinCell ride_from_cell(const Registry& reg, Entity rider, int hub,
-                         std::uint8_t coord, const GravityFrame& frame) {
-    if (hub >= 0 && hub < kFastHubsPerFloor)
-        return lift_cabin_cell(frame, hub, coord);
-    CabinCell c{};
-    if (const Transform* tr = reg.try_get<const Transform>(rider)) {
-        c.cx = cell_of_body(tr->pos.x);
-        c.cy = cell_of_body(tr->pos.y);
-        c.cz = cell_of_body(tr->pos.z);
-    }
-    return c;
-}
-
-CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
-                       const GravityFrame& frame) {
-    if (hub >= 0 && hub < kFastHubsPerFloor)
-        return lift_cabin_cell(frame, hub, coord);
-    set_cell_axis(from, frame.axis, coord);
-    return from;
-}
-
 bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
                   LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
-                  bool sweep, Entity rider, CabinCargo& out, NoiseField* noise) {
+                  Entity rider, CabinCargo& out, NoiseField* noise) {
     out.fromFloor = fromFloor;
     out.e.clear();
     out.clampToCabin.clear();
@@ -145,7 +118,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
             continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
-        if (e == rider || (sweep && in_cabin(tr.pos, from))) take(e, true);
+        if (e == rider || in_cabin(tr.pos, from)) take(e, true);
     }
     out.rider = rider;
 
@@ -159,7 +132,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
             const Transform* ct = reg.try_get<const Transform>(cb.to);
             follow = ct != nullptr && ct->layer == kInvalidLayer;
         } else {
-            follow = sweep && in_cabin(tr.pos, from);
+            follow = in_cabin(tr.pos, from);
         }
         if (follow) take(e, false);
     }

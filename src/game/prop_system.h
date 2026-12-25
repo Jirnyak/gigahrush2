@@ -26,11 +26,9 @@ enum class PropFallMode : std::uint8_t {
 using giga::SubVoxelAnchor;
 
 struct Interactable {
-    using Kind = InteractKind;
-    Kind kind = Kind::Terminal;
-    bool active = true;
     InteractId row = kNoInteract;
     std::uint32_t group = kNoPortal;
+    bool active = true;
 };
 
 inline Renderable prop_renderable(const PropDef& d) {
@@ -43,7 +41,6 @@ using DynamicBodyTag = giga::DynamicBodyTag;
 struct PropMesh {
     vec3         scale{1.0f, 1.0f, 1.0f};
     std::uint8_t matId     = 0;
-    std::uint8_t flags     = 0;
 };
 
 struct AntourageBake;

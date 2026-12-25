@@ -35,18 +35,12 @@ struct FloorRooms;
 void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                  int number, FloorKind kind, unsigned seed);
 
-// одна на весь столб: поездка садит тело на kArrivalCoord — модуль обязан держать тут ходовую клетку
-inline constexpr int kFloorArrivalCoord = 3;
-
 void stamp_protection(World& world, const FloorRooms& rooms, int number,
                       FloorKind kind, unsigned seed);
 
 struct Doors;
 void floor_declare_doors(Doors& doors, int number, FloorKind kind,
                          unsigned seed);
-void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                              LayerId layer, std::vector<std::uint32_t>& dirty,
-                              bool corridor);
 
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx);
 

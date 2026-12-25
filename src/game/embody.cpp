@@ -73,7 +73,7 @@ Entity body_put(Registry& reg, LayerId layer, const vec3& pos, MobKind kind,
     reg.emplace<AABB>(e, AABB{body_half_of(row, height_mm)});
     reg.emplace<Mass>(e, Mass{body_mass_kg(row, height_mm)});
     if (!has_flag(row.aiFlags, AiFlag::Immobile))
-        reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
+        reg.emplace<GravityAffected>(e);
     reg.emplace<Renderable>(e, Renderable{color});
     reg.emplace<BodyPlan>(e, BodyPlan{row.silhouette < kSilhouetteCount
                                           ? kSilhouettes[row.silhouette].planForm
@@ -98,8 +98,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
         e, appearance_of(silhouette < kSilhouetteCount ? SexUnset : pool.sex(id), pool.age(id),
                          pool.faction(id), id, silhouette, pool.hair(id)));
 
-    reg.emplace<Interactable>(
-        e, Interactable{Interactable::Kind::Npc, true});
+    reg.emplace<Interactable>(e, Interactable{interact_row("npc")});
 
     pool.set_embodied(id, true);
     sync_armour(reg, pool, e);

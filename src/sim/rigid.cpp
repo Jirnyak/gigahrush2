@@ -261,11 +261,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     std::uint32_t nonFinite = 0;
 
-    auto held_rigid = [&](Entity e) {
-        const Anchor* a = reg.try_get<const Anchor>(e);
-        return a != nullptr && !(a->force > 0.0f);
-    };
-
     auto moving = [](const RigidBody& rb, const vec3& v) {
         return dot(v, v) >= kWakeV2 ||
                dot(rb.w, rb.w) * rb.radius * rb.radius >= kWakeV2;
@@ -293,13 +288,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
         if (ra.asleep && rbB.asleep) return;
 
-        const bool aKinematic = held_rigid(jl.a) || ra.asleep;
-        const bool bKinematic = held_rigid(jl.b) || rbB.asleep;
-        if (aKinematic && bKinematic) return;
-        const float imA = aKinematic ? 0.0f : ra.invMass;
-        const float iiA = aKinematic ? 0.0f : ra.invInertia;
-        const float imB = bKinematic ? 0.0f : rbB.invMass;
-        const float iiB = bKinematic ? 0.0f : rbB.invInertia;
+        const float imA = ra.asleep ? 0.0f : ra.invMass;
+        const float iiA = ra.asleep ? 0.0f : ra.invInertia;
+        const float imB = rbB.asleep ? 0.0f : rbB.invMass;
+        const float iiB = rbB.asleep ? 0.0f : rbB.invInertia;
 
         const vec3 rcA = quat_rotate(ta.q, jl.anchorA);
         const vec3 rcB = quat_rotate(tb.q, jl.anchorB);
@@ -347,8 +339,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     auto solve_turn = [&](const JointLink& jl, LiveLink& l) {
         RigidBody& ra = reg.get<RigidBody>(jl.a);
         RigidBody& rb = reg.get<RigidBody>(jl.b);
-        const float iiA = (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
-        const float iiB = (rb.asleep || held_rigid(jl.b)) ? 0.0f : rb.invInertia;
+        const float iiA = ra.asleep ? 0.0f : ra.invInertia;
+        const float iiB = rb.asleep ? 0.0f : rb.invInertia;
         const float ii = iiA + iiB;
         if (ii < 1e-9f) return;
         auto push = [&](const vec3& L) {
@@ -366,8 +358,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     auto project_turn = [&](const JointLink& jl) {
         const RigidBody& ra = reg.get<const RigidBody>(jl.a);
         const RigidBody& rb = reg.get<const RigidBody>(jl.b);
-        const float iiA = (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
-        const float iiB = (rb.asleep || held_rigid(jl.b)) ? 0.0f : rb.invInertia;
+        const float iiA = ra.asleep ? 0.0f : ra.invInertia;
+        const float iiB = rb.asleep ? 0.0f : rb.invInertia;
         if (iiA + iiB < 1e-9f) return;
         Transform& ta = reg.get<Transform>(jl.a);
         Transform& tb = reg.get<Transform>(jl.b);
@@ -721,20 +713,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     }
 
     anchor_step(reg);
-    {
-        auto heldView = reg.view<RigidBody, Velocity, const Anchor>();
-        for (auto e : heldView) {
-            auto& rb = heldView.get<RigidBody>(e);
-            const Anchor& a = heldView.get<const Anchor>(e);
-            if (!(a.force > 0.0f)) {
-                const Velocity* cv = reg.try_get<const Velocity>(a.to);
-                heldView.get<Velocity>(e).v =
-                    clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
-                rb.w = vec3{0.0f, 0.0f, 0.0f};
-            }
-            rb.asleep = false;
-            rb.sleepTicks = 0;
-        }
+    for (auto [e, rb, vel, a] : reg.view<RigidBody, const Velocity, const Anchor>().each()) {
+        rb.asleep = false;
+        rb.sleepTicks = 0;
     }
 
     static thread_local std::vector<Entity> agents;
@@ -801,7 +782,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         queueRoots.clear();
         for (auto e : view) {
             RigidBody& rb = view.get<RigidBody>(e);
-            if (rb.asleep || held_rigid(e) || !stack.valid(view.get<Transform>(e).layer)) continue;
+            if (rb.asleep || !stack.valid(view.get<Transform>(e).layer)) continue;
             rb.waits = true;
             queueLinks.push_back({rb.chain != 0u ? static_cast<Entity>(rb.chain - 1u) : e, e});
         }
@@ -841,8 +822,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     bodyBins.clear();
     binRuns.clear();
     for (auto e : view) {
-        // стоящее в цели жёстко пар не порождает; ждущее очереди не считается ни с телом, ни с живым
-        if (held_rigid(e) || view.get<RigidBody>(e).waits) continue;
+        // ждущее очереди не считается ни с телом, ни с живым
+        if (view.get<RigidBody>(e).waits) continue;
         const auto& tr = view.get<const Transform>(e);
         bodyBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                   cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
@@ -991,13 +972,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& tb = reg.get<Transform>(jl.b);
         if (ta.layer != tb.layer) return;
         if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB)) return;
-        const bool aFixed = ra.asleep || held_rigid(jl.a);
-        const bool bFixed = rbB.asleep || held_rigid(jl.b);
-        if (aFixed && bFixed) return;
-        const float imA = aFixed ? 0.0f : ra.invMass;
-        const float iiA = aFixed ? 0.0f : ra.invInertia;
-        const float imB = bFixed ? 0.0f : rbB.invMass;
-        const float iiB = bFixed ? 0.0f : rbB.invInertia;
+        if (ra.asleep && rbB.asleep) return;
+        const float imA = ra.asleep ? 0.0f : ra.invMass;
+        const float iiA = ra.asleep ? 0.0f : ra.invInertia;
+        const float imB = rbB.asleep ? 0.0f : rbB.invMass;
+        const float iiB = rbB.asleep ? 0.0f : rbB.invInertia;
         const vec3 axes[3] = {vec3{1.0f, 0.0f, 0.0f}, vec3{0.0f, 1.0f, 0.0f},
                               vec3{0.0f, 0.0f, 1.0f}};
         for (const vec3& n : axes) {
@@ -1035,7 +1014,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         chainContacts.clear();
         for (auto e : view) {
             auto& rb = view.get<RigidBody>(e);
-            if (rb.asleep || rb.waits || held_rigid(e)) continue;
+            if (rb.asleep || rb.waits) continue;
             auto& tr = view.get<Transform>(e);
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
@@ -1306,7 +1285,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto motorView = reg.view<const RigidBody, const Transform, const Anchor>();
         for (auto e : motorView) {
             const Anchor& a = motorView.get<const Anchor>(e);
-            if (!(a.force > 0.0f)) continue;
             const vec3 d = wrap_delta3(reg.get<const Transform>(a.to).pos,
                                        motorView.get<const Transform>(e).pos, kWorldExtent);
             if (dot(d, d) > a.reach * a.reach) slipped.push_back(e);

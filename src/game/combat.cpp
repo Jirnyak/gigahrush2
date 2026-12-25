@@ -468,8 +468,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
             }
 
             reg.emplace_or_replace<Corpse>(e);
-            reg.emplace_or_replace<Interactable>(
-                e, Interactable{Interactable::Kind::Corpse, true});
+            reg.emplace_or_replace<Interactable>(e, Interactable{interact_row("corpse")});
 
         }
 
@@ -1369,15 +1368,13 @@ static void throw_one(Registry& reg, NpcPool& pool, LayerId layer, Entity throwe
             continue;
 
         const Velocity* carrierVel = reg.try_get<const Velocity>(thrower);
+        const float speed = proj_speed_mps(def->projSpeedDmps);
         const Entity g = spawn_grenade(
             reg, layer, grip, static_cast<PropId>(def->projProp),
-            carrierVel != nullptr ? carrierVel->v : vec3{}, thrower,
+            (carrierVel != nullptr ? carrierVel->v : vec3{}) + normalize(fwd) * speed, thrower,
             static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
             static_cast<std::uint8_t>(kActionChannel[def->action]));
-        if (g != entt::null) {
-            anchor_attach(reg, g, thrower, body_hand_node(reg, thrower, hIdx), Frame{}, 0.0f);
-            drop_carried(reg, thrower, fwd, proj_speed_mps(def->projSpeedDmps), hIdx);
-        }
+        if (g != entt::null) drop_carried(reg, thrower, fwd, speed, hIdx);
         ++thrown;
     }
 }

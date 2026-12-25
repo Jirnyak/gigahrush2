@@ -29,9 +29,6 @@ inline constexpr std::uint32_t kShiftsPerYear =
 inline constexpr std::uint32_t kCyclesPerYear =
     static_cast<std::uint32_t>(kYearTicks >> kCycleShift);
 
-inline constexpr std::uint32_t kDaysPerYear = 365u;
-inline constexpr std::uint64_t kTenthsPerDay = 10ull;
-
 static_assert(kMacroStepTicks * static_cast<std::uint64_t>(kSimStepMs) == 2048ull,
               "macro step must be 2^11 ms at 125 Hz");
 static_assert(kYearShift == 22, "world year is 2^22 ticks");
@@ -59,15 +56,6 @@ inline constexpr bool calendar_shift_border(std::uint64_t prev, std::uint64_t no
 }
 inline constexpr float calendar_year_frac(std::uint64_t deltaTicks) {
     return static_cast<float>(deltaTicks) / static_cast<float>(kYearTicks);
-}
-inline constexpr std::uint64_t calendar_day_tenths(std::uint64_t simTick) {
-    constexpr std::uint64_t kTenthsPerYear = kDaysPerYear * kTenthsPerDay;
-    const std::uint64_t yrs = simTick >> kYearShift;
-    const std::uint64_t rem = simTick & (kYearTicks - 1ull);
-    return yrs * kTenthsPerYear + ((rem * kTenthsPerYear) >> kYearShift);
-}
-inline constexpr std::uint64_t calendar_day(std::uint64_t simTick) {
-    return calendar_day_tenths(simTick) / kTenthsPerDay;
 }
 inline std::size_t calendar_date_text(std::uint64_t tick, char* out, std::size_t cap) {
     if (out == nullptr || cap == 0) return 0;

@@ -17,27 +17,26 @@ namespace giga::game {
 // pick one kind from this vocabulary and carry prompt/verbs/poseNode.
 enum class InteractKind : std::uint8_t {
     Terminal = 0,
-    LightBulb = 1,
-    Corpse = 2,
-    Loot = 3,
-    Npc = 4,
-    Crate = 5,
-    Switch = 6,
-    LiftPanel = 7,
-    Workbench = 8,
-    Lathe = 9,
-    LabBench = 10,
-    Serve = 11,
-    Teller = 12,
+    Corpse = 1,
+    Loot = 2,
+    Npc = 3,
+    Crate = 4,
+    Switch = 5,
+    LiftPanel = 6,
+    Workbench = 7,
+    Lathe = 8,
+    LabBench = 9,
+    Serve = 10,
+    Teller = 11,
     Count
 };
 
-inline constexpr std::uint8_t kInteractKindCount = 13u;
+inline constexpr std::uint8_t kInteractKindCount = 12u;
 
 // Meaning rows — GENERATED in CSV order.
 enum class InteractId : std::uint16_t {};
 
-inline constexpr std::uint16_t kInteractCount = 26u;
+inline constexpr std::uint16_t kInteractCount = 25u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 
@@ -54,7 +53,6 @@ struct InteractDef {
 extern const std::array<InteractDef, kInteractCount> kInteractTable;
 inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
     "terminal",
-    "light_bulb",
     "corpse",
     "loot",
     "npc",

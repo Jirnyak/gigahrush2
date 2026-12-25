@@ -20,8 +20,6 @@
 
 namespace giga::game {
 
-static_assert(kFloorArrivalCoord == 3,
-              "keep save.h kArrivalCoord in step with the lift contract");
 constexpr bool lift_axis_ok(GravityRegime r) {
     return r == GravityRegime::NegZ || r == GravityRegime::PosZ ||
            r == GravityRegime::Zero;
@@ -33,7 +31,7 @@ constexpr bool all_grounds_at_arrival() {
 }
 static_assert(all_grounds_at_arrival(),
               "земля модуля разъехалась с координатой прибытия лифта — верни геометрию "
-              "или подними контракт и save.h");
+              "или подними контракт");
 
 constexpr bool all_frames_lift_compatible() {
     for (const FloorModuleRow& r : kFloorModules)
@@ -64,18 +62,6 @@ void floor_declare_rules(World& world, int number, FloorKind kind,
     kFloorModules[kind_row(kind)].declareRules(world, number, seed);
 }
 
-// шахт и сторон поровну — у каждой своя; номер или сид этажа в стороне повернул бы кабину вокруг тела на шве
-static LiftEntrance lift_entrance(int node) {
-    return LiftEntrance{kFloorArrivalCoord, node};
-}
-
-static LiftEntrances floor_lift_entrances() {
-    LiftEntrances out{};
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub)
-        out[static_cast<std::size_t>(hub)] = lift_entrance(hub);
-    return out;
-}
-
 static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,
                                     std::vector<Doorway>& out);
 
@@ -83,14 +69,7 @@ void floor_declare_doors(Doors& doors, int number, FloorKind kind,
                          unsigned seed) {
     std::vector<Doorway> ways;
     floor_doorways(number, kind, seed, ways);
-    door_declare(doors, ways, floor_lift_entrances(),
-                 kFloorModules[kind_row(kind)].doorMaterial);
-}
-
-void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                              LayerId layer, std::vector<std::uint32_t>& dirty,
-                              bool corridor) {
-    dress_lift_portals(reg, w, doors, floor_lift_entrances(), layer, dirty, corridor);
+    door_declare(doors, ways, kFloorModules[kind_row(kind)].doorMaterial);
 }
 
 static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,
@@ -128,9 +107,6 @@ void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                     "зоны\n",
                     number, rooms.overlapCells, rooms.refused);
 }
-
-static constexpr int kLiftSideStep[4][2] = {
-    {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
 inline void frame_cell(const GravityFrame& f, int a, int b, int h, int out[3]) {
     out[f.tanA] = wrap_macro(a);
@@ -319,13 +295,12 @@ static void stamp_lift_pillars(World& world, FloorKind kind) {
                     put_cell(g, sm, c[0], c[1], c[2],
                              ia == 1 && ib == 1 ? kCellAir : shaft);
                 }
-        const LiftEntrance e = lift_entrance(node);
         int ent[3];
-        frame_cell(frame, ca + kLiftSideStep[e.side][0],
-                   cb + kLiftSideStep[e.side][1], e.h, ent);
+        frame_cell(frame, ca + kLiftSideStep[node][0], cb + kLiftSideStep[node][1],
+                   kFloorArrivalCoord, ent);
         put_cell(g, sm, ent[0], ent[1], ent[2], kCellAir);
 
-        const CabinCell cab = lift_cabin_cell(frame, node, e.h);
+        const CabinCell cab = lift_cabin_cell(frame, node, kFloorArrivalCoord);
         for (const int side : {-frame.upSign, frame.upSign}) {
             int c[3] = {cab.cx, cab.cy, cab.cz};
             c[frame.axis] = wrap_macro(c[frame.axis] + side);

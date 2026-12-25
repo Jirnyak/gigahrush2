@@ -9,7 +9,6 @@
 #include "game/condition_table.h"
 #include "game/object_ref.h"
 #include "game/verb_table.h"
-#include "world/anchor.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 
@@ -91,7 +90,6 @@ inline std::uint32_t room_capacity(const RoomFeature& f) noexcept {
 }
 
 struct RoomTargetAnchor {
-    SubVoxelAnchor support{};
     // клетка стояния (0..127), внутри комнаты
     std::uint8_t cx = 0;
     std::uint8_t cy = 0;

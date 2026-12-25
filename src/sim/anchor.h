@@ -47,7 +47,7 @@ inline vec3 turn_gap(const quat& from, const quat& to) {
 Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node);
 
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,
-                   float force = 0.0f, float reach = 0.0f);
+                   float force, float reach);
 void anchor_release(Registry& reg, Entity e);
 
 inline bool anchor_loaded(const Registry& reg, Entity to, std::uint8_t node) {

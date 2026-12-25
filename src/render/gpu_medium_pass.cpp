@@ -748,7 +748,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         return;
     }
     listTotal_ = list[4];
-    lastCount_ = list[4];
     const std::uint32_t owe = list[kHdrSeamOwe];
     lastOwe_ = owe;
     const std::uint32_t frozenNow = list[kHdrFrozen];
@@ -1041,7 +1040,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                           static_cast<std::int32_t>(kBudgetDefault)};
     auto dispatch_mode = [&](std::uint32_t mode, std::uint32_t sel,
                              std::uint32_t region, std::uint32_t groups) {
-        push.params[0] = static_cast<std::uint32_t>(substepBase);
         push.params[1] = mode;
         push.params[2] = sel;
         push.params[3] = region;
@@ -1053,7 +1051,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         constexpr std::uint32_t kMaxGroupsX = 32768u;
         const std::uint32_t gx = groups < kMaxGroupsX ? groups : kMaxGroupsX;
         const std::uint32_t gy = (groups + kMaxGroupsX - 1u) / kMaxGroupsX;
-        push.params[0] = static_cast<std::uint32_t>(substepBase);
         push.params[1] = mode;
         push.params[2] = 0;
         push.params[3] = 0;
@@ -1062,7 +1059,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         vkCmdDispatch(cmd, gx, gy, 1);
     };
     auto dispatch_indirect = [&](std::uint32_t mode) {
-        push.params[0] = 0;
         push.params[1] = mode;
         push.params[2] = 0;
         push.params[3] = 0;

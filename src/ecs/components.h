@@ -50,7 +50,6 @@ struct Motor {
 };
 
 struct GravityAffected {
-    float scale = 1.0f;
     bool grounded = false;
 };
 
@@ -134,7 +133,7 @@ struct Anchor {
     Frame local;
     // цель в мире, пишет anchor_step
     Frame at;
-    // Н — предел силы мотора; 0 — объект стоит в цели жёстко
+    // Н — предел силы мотора
     float force = 0.0f;
     // м — дальше этой дальности от центра носителя мотор ношу не держит; пишет берущий
     float reach = 0.0f;

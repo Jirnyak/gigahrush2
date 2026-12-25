@@ -104,19 +104,6 @@ bool has_stand_headroom(const MacroGrid& grid, const GravityFrame& gf,
     return true;
 }
 
-SubVoxelAnchor make_fallback_anchor(int wx, int wy, int wz, int axis,
-                                    int upSign, int supLayer) {
-    SubVoxelAnchor a{};
-    a.cx = wx;
-    a.cy = wy;
-    a.cz = wz;
-    a.face = anchor_face_pack(axis, upSign);
-    a.subX = static_cast<std::uint8_t>(axis == 0 ? supLayer : 4);
-    a.subY = static_cast<std::uint8_t>(axis == 1 ? supLayer : 4);
-    a.subZ = static_cast<std::uint8_t>(axis == 2 ? supLayer : 4);
-    return a;
-}
-
 bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
                              int cx, int cy, int cz) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
@@ -171,23 +158,20 @@ bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
     return false;
 }
 
-static int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz,
-                         SubVoxelAnchor& anchorOut, vec3& centreOut) {
+static int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
-    if (!stand_point_in_cell(world, half, wx, wy, wz, centreOut)) return 0;
+    vec3 centre{};
+    if (!stand_point_in_cell(world, half, wx, wy, wz, centre)) return 0;
     const GravityRegime reg = world.gravity().regime;
     const MacroGrid& grid = world.grid();
     if (!cell_has_exit_clearance(grid, reg, wx, wy, wz)) return 0;
 
     const GravityFrame gf = regime_frame(reg);
-    if (!gf.pull) {
-        anchorOut = SubVoxelAnchor{wx, wy, wz, 4, 4, 4, 0};
-        return 2;
-    }
+    if (!gf.pull) return 2;
 
-    const float cCoord = gf.axis == 0   ? centreOut.x
-                         : gf.axis == 1 ? centreOut.y
-                                        : centreOut.z;
+    const float cCoord = gf.axis == 0   ? centre.x
+                         : gf.axis == 1 ? centre.y
+                                        : centre.z;
     const float hAxis =
         gf.axis == 0 ? half.x : (gf.axis == 1 ? half.y : half.z);
     const int cellW = gf.axis == 0 ? wx : (gf.axis == 1 ? wy : wz);
@@ -199,7 +183,6 @@ static int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, i
     if (kSub < 0) kSub = 0;
     if (kSub >= kSubDim) kSub = kSubDim - 1;
 
-    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
     if (kSub == 0) {
         const CellStep d = regime_down(reg);
         const int sx = wrap_macro(wx + d.x), sy = wrap_macro(wy + d.y),
@@ -208,23 +191,18 @@ static int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, i
         const int topCols =
             layer_solid_columns(grid.mask(sx, sy, sz), gf.axis, topLayer);
         if (topCols < kMinStandSupportCols) return 0;
-        const SurfaceFace sf = surface_face_at(grid, sx, sy, sz, upFace);
+        const SurfaceFace sf =
+            surface_face_at(grid, sx, sy, sz, anchor_face_pack(gf.axis, gf.upSign));
         if (sf.columns < kMinStandSupportCols) return 0;
-        anchorOut = anchor_from_surface(sf);
         const bool ideal =
-            floor_standable(world, wx, wy, wz) && anchor_alive(world, anchorOut);
+            floor_standable(world, wx, wy, wz) && anchor_alive(world, anchor_from_surface(sf));
         return ideal ? 2 : 1;
     }
 
     const int supLayer = gf.upSign > 0 ? (kSub - 1) : (kSubDim - kSub);
-    if (layer_solid_columns(grid.mask(wx, wy, wz), gf.axis, supLayer) <
-        kMinStandSupportCols)
-        return 0;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, upFace);
-    anchorOut = sf.columns > 0
-                    ? anchor_from_surface(sf)
-                    : make_fallback_anchor(wx, wy, wz, gf.axis, gf.upSign, supLayer);
-    return 1;
+    return layer_solid_columns(grid.mask(wx, wy, wz), gf.axis, supLayer) < kMinStandSupportCols
+               ? 0
+               : 1;
 }
 
 static bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomId id,
@@ -257,24 +235,19 @@ static bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomI
         const int wx = wrap_macro(box.x + floorDx);
         const int wy = wrap_macro(box.y + floorDy);
         const int wz = wrap_macro(box.z + floorDz);
-        if (room_at(fr, wx, wy, wz) == id) {
-            SubVoxelAnchor anc{};
-            vec3 dummy{};
-            if (cell_stand_slot_eval(world, kStdHalf, wx, wy, wz, anc, dummy) == 2) {
-                out.support = anc;
-                out.cx = static_cast<std::uint8_t>(wx);
-                out.cy = static_cast<std::uint8_t>(wy);
-                out.cz = static_cast<std::uint8_t>(wz);
-                out.valid = 1;
-                return true;
-            }
+        if (room_at(fr, wx, wy, wz) == id &&
+            cell_stand_slot_eval(world, kStdHalf, wx, wy, wz) == 2) {
+            out.cx = static_cast<std::uint8_t>(wx);
+            out.cy = static_cast<std::uint8_t>(wy);
+            out.cz = static_cast<std::uint8_t>(wz);
+            out.valid = 1;
+            return true;
         }
     }
 
     int bestGrade = 0;
     int bestDist = 0x7FFFFFFF;
     int bestX = 0, bestY = 0, bestZ = 0;
-    SubVoxelAnchor bestAnc{};
     for (int dz = 0; dz < box.sz; ++dz)
         for (int dy = 0; dy < box.sy; ++dy)
             for (int dx = 0; dx < box.sx; ++dx) {
@@ -291,10 +264,7 @@ static bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomI
                 const int dist = std::abs(dx - floorDx) +
                                  std::abs(dy - floorDy) +
                                  std::abs(dz - floorDz);
-                SubVoxelAnchor anc{};
-                vec3 dummy{};
-                const int grade =
-                    cell_stand_slot_eval(world, kStdHalf, wx, wy, wz, anc, dummy);
+                const int grade = cell_stand_slot_eval(world, kStdHalf, wx, wy, wz);
                 if (grade == 0) continue;
                 if (grade > bestGrade ||
                     (grade == bestGrade && dist < bestDist)) {
@@ -303,11 +273,9 @@ static bool room_box_pick_anchor(const FloorRooms& fr, const World& world, RoomI
                     bestX = wx;
                     bestY = wy;
                     bestZ = wz;
-                    bestAnc = anc;
                 }
             }
     if (bestGrade == 0) return false;
-    out.support = bestAnc;
     out.cx = static_cast<std::uint8_t>(bestX);
     out.cy = static_cast<std::uint8_t>(bestY);
     out.cz = static_cast<std::uint8_t>(bestZ);

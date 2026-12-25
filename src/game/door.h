@@ -35,8 +35,7 @@ struct Doors {
 
 struct CabinFixture {};
 
-void door_declare(Doors& doors, const std::vector<Doorway>& ways,
-                  const LiftEntrances& lifts, CellType leafMat);
+void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafMat);
 
 void group_strike(Doors& doors, const CarveResult& carved);
 
@@ -54,8 +53,7 @@ DeedRefusal switch_use(World& w, const Registry& reg, const Doors& doors, LayerI
                        Entity sw, bool on, std::vector<std::uint32_t>& dirty,
                        NoiseField* noise = nullptr, std::uint32_t actor = 0u);
 
-void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                        const LiftEntrances& lifts, LayerId layer,
+void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId layer,
                         std::vector<std::uint32_t>& dirty, bool corridor);
 
 }

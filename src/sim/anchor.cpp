@@ -69,13 +69,8 @@ void anchor_step(Registry& reg) {
         }
         const Frame at = frame_mul(anchor_node_frame(reg, a.to, a.node), a.local);
         if (finite_frame(at)) a.at = Frame{wrap_pos(at.pos, kWorldExtent), at.q};
-        if (Transform* tr = reg.try_get<Transform>(e)) {
-            if (!(a.force > 0.0f)) {
-                tr->pos = a.at.pos;
-                tr->q = a.at.q;
-            }
+        if (Transform* tr = reg.try_get<Transform>(e))
             tr->layer = reg.get<const Transform>(a.to).layer;
-        }
         reg.get_or_emplace<AnchorLoad>(a.to).nodes |= 1u << a.node;
     }
     for (Entity e : orphaned) reg.remove<Anchor>(e);

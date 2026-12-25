@@ -37,8 +37,6 @@ struct RebakeSection {
     static void snap_light(Self& s) {
         s.lampsSnap_ = s.lampsLive_;
         s.levelsSnap_ = s.levelsLive_;
-        s.lightSlotsSnap_ = s.lightSlots_;
-        s.lightTableGenSnap_ = s.lightTableGen_;
         s.lightTableTagSnap_ = s.lightTableTag_;
     }
 
@@ -59,7 +57,7 @@ struct RebakeSection {
             const auto tKey = Clock::now();
             cacheKey = light_vis_cache_key(*s.shadowGrid_, s.lampsSnap_.data(),
                                            s.levelsSnap_.data(), s.lampsSnap_.size(),
-                                           s.lightSlotsSnap_);
+                                           kLightVisCellSlots);
             keyMs = ms_between(tKey, Clock::now());
         }
         if (fresh && s.lightCacheLoad_ && !cancelled(s)) {
@@ -80,7 +78,7 @@ struct RebakeSection {
         if (!cached && !cancelled(s)) {
             bake_light_visibility(*s.shadowGrid_, s.lampsSnap_.data(),
                                   s.levelsSnap_.data(), s.lampsSnap_.size(),
-                                  s.lightSlotsSnap_, s.pendingLight_, threads, &s.cancel_);
+                                  kLightVisCellSlots, s.pendingLight_, threads, &s.cancel_);
             if (!cancelled(s)) {
                 if (fresh && s.lightCacheStore_)
                     s.lightCacheStore_(cacheKey, s.pendingLight_);
@@ -106,7 +104,6 @@ struct RebakeSection {
             s.lightVis_ = std::move(s.pendingLight_);
             s.pendingLight_ = LightVisBake{};
             s.lightSwapPending_ = true;
-            s.lightTableBakedGen_ = s.lightTableGenSnap_;
             s.lightTableBakedTag_ = s.lightTableTagSnap_;
         } else {
             const std::size_t changed = light_vis_apply_patch(
@@ -242,14 +239,11 @@ void RebakeScheduler::join_worker() {
 }
 
 void RebakeScheduler::set_light_table(const LightVisLamp* lamps, const float* levels,
-                                      std::size_t n, std::uint32_t slots,
-                                      std::uint32_t tableGen) {
+                                      std::size_t n, std::uint32_t tableGen) {
     lampsLive_.assign(lamps, lamps + n);
     levelsLive_.assign(n, 0.0f);
     if (levels != nullptr) levelsLive_.assign(levels, levels + n);
-    lightSlots_ = slots;
     lightTableTag_ = tableGen;
-    ++lightTableGen_;
     // таблица ламп — вход печи, как клетки: без подъёма поколения полная печь света не случится
     ++worldGen_;
 }
@@ -317,10 +311,9 @@ void RebakeScheduler::cancel() {
     if (running_) cancel_.store(true, std::memory_order_relaxed);
 }
 
-void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
-                                  int floorNumber, const FloorRooms* rooms,
-                                  GravityRegime gravity, bool lightAsync,
-                                  const Doors* doors) {
+void RebakeScheduler::start_fresh(const MacroGrid& grid, int floorNumber,
+                                  const FloorRooms* rooms, GravityRegime gravity,
+                                  bool lightAsync, const Doors* doors) {
     const auto tJoin = Clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -332,7 +325,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     patchChangedCells_.clear();
     lightPatchPending_ = false;
 
-    (void)kind;
     floorNumber_ = floorNumber;
 
     const auto tClear = Clock::now();
@@ -520,7 +512,7 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         return false;
     }
     start_cycle(static_cast<std::uint8_t>((1u << kSecCount) - 1u),
-                lightTableGen_ != lightTableBakedGen_ || overdue, simTick);
+                lightTableTag_ != lightTableBakedTag_ || overdue, simTick);
     return false;
 }
 
@@ -531,8 +523,7 @@ bool RebakeScheduler::settle(std::uint64_t simTick) {
 }
 
 void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
-                                         const std::uint32_t* cells,
-                                         std::size_t n, std::uint64_t simTick) {
+                                         const std::uint32_t* cells, std::size_t n) {
     if (!navClear_.built() || cells == nullptr || n == 0u) return;
     if (&grid != liveGrid_) return;
     const std::vector<CellType>& types = grid.types();

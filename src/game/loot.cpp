@@ -209,8 +209,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id
     reg.emplace<Pickup>(e, Pickup{id, count, charge});
     publish_item_supply(reg, e, id, static_cast<int>(count));
     reg.emplace_or_replace<Mass>(e, Mass{massKg});
-    reg.emplace<Interactable>(
-        e, Interactable{Interactable::Kind::Loot, true});
+    reg.emplace<Interactable>(e, Interactable{interact_row("loot")});
     if (owner.kind != ObjectKind::None) reg.emplace<Owner>(e, Owner{owner});
     return e;
 }

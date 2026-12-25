@@ -14,8 +14,6 @@ RoomId room_at_pos(const FloorRooms& fr, const vec3& pos);
 
 void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer);
 
-std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms);
-
 void rooms_supply_step(FloorRooms& fr, const EventBus& bus);
 
 }

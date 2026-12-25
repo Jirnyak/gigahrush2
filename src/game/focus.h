@@ -21,7 +21,7 @@ struct Focus {
     bool valid() const { return entity != entt::null; }
 };
 
-// Достаёт ли тело интерактор: жив, включён, на том же этаже, не дальше руки и без стены между
+// Достаёт ли тело интерактор: жив, на том же этаже, не дальше руки и без стены между
 bool interactor_in_reach(const Registry& reg, const World& w, LayerId layer, Entity e,
                          const vec3& eye, float reachM);
 

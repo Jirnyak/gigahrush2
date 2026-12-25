@@ -4,40 +4,9 @@
 #include <cmath>
 #include <cstdio>
 
-#include "core/rng.h"
 #include "ecs/components.h"
-#include "game/flicker.h"
 
 namespace giga::game {
-
-LightCensus light_census(const Registry& reg, LayerId layer) {
-    LightCensus c{};
-    auto view = reg.view<const Transform, const PropLight>();
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const PropLight& pl = view.get<const PropLight>(e);
-        ++c.lights;
-        if (static_cast<FlickerProfile>(pl.flicker) == FlickerProfile::Mains)
-            ++c.mains;
-        if (pl.slot != kNoLightSlot) {
-            ++c.glowing;
-            if (pl.slot > c.maxSlot) c.maxSlot = pl.slot;
-        }
-        std::uint64_t h = fnv64_bytes(kFnv64Basis, &tr.pos, sizeof tr.pos);
-        h = fnv64_bytes(h, &pl.color, sizeof pl.color);
-        h = fnv64_bytes(h, &pl.radiusM, sizeof pl.radiusM);
-        h = fnv64_bytes(h, &pl.intensity, sizeof pl.intensity);
-        h = fnv64_bytes(h, &pl.dropM, sizeof pl.dropM);
-        h = fnv64_bytes(h, &pl.coneDeg, 1);
-        h = fnv64_bytes(h, &pl.flicker, 1);
-        const PropMesh* pm = reg.try_get<const PropMesh>(e);
-        const std::uint8_t meshFlags = pm != nullptr ? pm->flags : 0xFFu;
-        h = fnv64_bytes(h, &meshFlags, 1);
-        c.print += h;
-    }
-    return c;
-}
 
 Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     if (prop == entt::null || !reg.valid(prop) || !light_valid(id))
@@ -50,11 +19,7 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     pl.coneDeg   = ld.coneDeg;
     pl.flicker   = ld.flicker;
     pl.lightId   = static_cast<std::uint16_t>(id);
-    if (auto* pm = reg.try_get<PropMesh>(prop)) {
-        pl.dropM = pm->scale.z * 0.5f;
-        pm->flags = static_cast<std::uint8_t>((pm->flags & ~0x07u) |
-                                              (ld.flicker & 0x07u));
-    }
+    if (const auto* pm = reg.try_get<const PropMesh>(prop)) pl.dropM = pm->scale.z * 0.5f;
     reg.emplace_or_replace<PropLight>(prop, pl);
     return prop;
 }
@@ -72,8 +37,7 @@ void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t) {
         const Transform& tr = view.get<const Transform>(e);
         const PropLight& pl = view.get<const PropLight>(e);
         if (tr.layer != layer || pl.slot >= t.level.size()) continue;
-        const Interactable* ia = reg.try_get<const Interactable>(e);
-        t.level[pl.slot] = ia != nullptr && !ia->active ? 0.0f : pl.intensity;
+        t.level[pl.slot] = pl.intensity;
     }
 }
 
@@ -175,8 +139,10 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         inst.rot       = tr.q;
         inst.scale     = mesh.scale;
         inst.matId     = mesh.matId;
-        inst.flags     = mesh.flags;
-        if (const auto* pl = reg.try_get<const PropLight>(e)) inst.lightSlot = pl->slot;
+        if (const auto* pl = reg.try_get<const PropLight>(e)) {
+            inst.flags = pl->flicker;
+            inst.lightSlot = pl->slot;
+        }
         if (const auto* r = reg.try_get<const Renderable>(e)) {
             inst.color = r->color;
             inst.mesh = r->mesh;

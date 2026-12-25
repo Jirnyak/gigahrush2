@@ -71,7 +71,7 @@ bool interactor_in_reach(const Registry& reg, const World& w, LayerId layer, Ent
     if (!reg.valid(e)) return false;
     const Interactable* it = reg.try_get<const Interactable>(e);
     const Transform* tr = reg.try_get<const Transform>(e);
-    if (it == nullptr || tr == nullptr || !it->active || tr->layer != layer) return false;
+    if (it == nullptr || tr == nullptr || tr->layer != layer) return false;
     const float dx = wrap_delta_f(eye.x, tr->pos.x, kWorldExtent);
     const float dy = wrap_delta_f(eye.y, tr->pos.y, kWorldExtent);
     const float dz = wrap_delta_f(eye.z, tr->pos.z, kWorldExtent);
@@ -98,7 +98,7 @@ Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
         if (!interactor_in_reach(reg, w, layer, e, eye, reachM)) continue;
         bestAlong = c.along;
         best.entity = e;
-        best.kind = view.get<const Interactable>(e).kind;
+        best.kind = interact_def(view.get<const Interactable>(e).row).kind;
         best.pos = tr.pos;
         best.dist = c.along;
     }
@@ -109,11 +109,11 @@ const char* focus_prompt(const Focus& f, const Registry* reg) {
     if (!f.valid()) return nullptr;
     if (reg != nullptr && reg->valid(f.entity)) {
         if (const Interactable* ia = reg->try_get<const Interactable>(f.entity)) {
-            if (f.kind == Interactable::Kind::Serve) {
+            if (f.kind == InteractKind::Serve) {
                 const VerbId v = serve_interact_verb(ia->row);
                 if (v < kVerbCount) return kActionNames[serve_interact_act(ia->row, v)];
             }
-            if (interact_valid(ia->row)) return interact_def(ia->row).prompt;
+            return interact_def(ia->row).prompt;
         }
     }
     return interact_def(f.kind).prompt;

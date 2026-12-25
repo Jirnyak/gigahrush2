@@ -656,11 +656,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     entryFrames_ = 0;
     entryStepMs_ = 0.0;
     overflowEvents_ = 0;
-    if (remoteCount_ != 0 && held_ != &world)
-        std::fprintf(stderr,
-                     "[mirror] ПОТЕРЯ: %u страниц у автомата ушли со сменой "
-                     "мира без сбора (pull_remote)\n",
-                     remoteCount_);
     held_ = nullptr;
     std::fill(baseOf_.begin(), baseOf_.end(), kNoPage);
     baseTop_ = 0;
