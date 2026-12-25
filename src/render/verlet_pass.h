@@ -109,7 +109,6 @@ public:
         return wireDrawPipeline_ != VK_NULL_HANDLE &&
                clothDrawPipeline_ != VK_NULL_HANDLE;
     }
-    bool sim_ready() const { return simPipeline_ != VK_NULL_HANDLE; }
 
     void upload_wires(const GpuWireChain* chains, std::uint32_t count);
     void upload_cloths(const GpuClothSheet* sheets, std::uint32_t count);

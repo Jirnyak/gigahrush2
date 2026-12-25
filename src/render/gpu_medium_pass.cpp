@@ -574,7 +574,7 @@ bool GpuMediumPass::create_pipeline(const char* shaderDir) noexcept {
 }
 
 void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
-                               World& world, VoxelMirror&) {
+                               World& world) {
     if (!ready() || cells == nullptr || n == 0) return;
     std::uint64_t stamped[kHoldGridCells / 64]{};
     const auto wakeHoldTtl =
@@ -709,7 +709,7 @@ bool GpuMediumPass::sync_world(World& world, VoxelMirror& mirror,
         VkCommandBuffer cmd = mirror.sync_begin();
         if (cmd == VK_NULL_HANDLE) return false;
         mirror.flush(cmd, 0u, world);
-        record_substeps(cmd, 0u, lastDown_, 0u, world, 0u, mirror.flush_gen());
+        record_substeps(cmd, 0u, lastDown_, 0u, 0u, mirror.flush_gen());
         if (!mirror.sync_submit()) return false;
         ++passes;
         drain_ring();
@@ -925,14 +925,14 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     }
     if (!lazyDirty_.empty()) {
         mirror.mark_dirty(lazyDirty_.data(), lazyDirty_.size());
-        wake_cells(lazyDirty_.data(), lazyDirty_.size(), world, mirror);
+        wake_cells(lazyDirty_.data(), lazyDirty_.size(), world);
     }
 }
 
 void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                                     const CellStep& downStep,
                                     std::uint64_t substepBase,
-                                    const World&, std::uint32_t frameSlot,
+                                    std::uint32_t frameSlot,
                                     std::uint32_t mirrorFlushGen) {
     if (!ready()) return;
     const std::uint32_t slot = frameSlot % kMaxFramesInFlight;

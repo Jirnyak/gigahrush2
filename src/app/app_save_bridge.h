@@ -27,7 +27,6 @@ namespace game {
 struct BarterOffer;
 struct ConvState;
 struct Core;
-struct DetachedPiece;
 class EventBus;
 struct InputDeath;
 struct FastTravelState;
@@ -113,7 +112,6 @@ struct SaveBridgeCtx {
     LayerId& doorDirtyBuiltLayer;
     std::vector<std::uint32_t>& seamSyncMasks;
     std::vector<std::uint32_t>& seamSyncPages;
-    std::vector<game::DetachedPiece>& antourageFalling;
     LayerId& mediumLayer;
     CameraSeat& camera;
     CameraMatrices& lastCamMat;

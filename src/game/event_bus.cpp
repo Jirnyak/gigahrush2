@@ -7,9 +7,6 @@ void EventBus::init() {
     size_ = 0;
     ++epoch_;
     dropped_ = 0;
-    for (std::size_t i = 0; i < kEventTypeCount; ++i) {
-        cycle_[i] = 0;
-    }
     deeds_.assign(kDeedWindowCap, Fact{});
     deedActors_.assign(kDeedWindowCap, Entity{entt::null});
     deeds_forget();
@@ -22,10 +19,6 @@ bool EventBus::publish(const Event& e) {
         return false;
     }
     ring_[size_++] = e;
-    const std::size_t ix = static_cast<std::size_t>(e.type);
-    if (ix < kEventTypeCount) {
-        ++cycle_[ix];
-    }
     return true;
 }
 

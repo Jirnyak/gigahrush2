@@ -823,7 +823,8 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
             };
 
             bool keyNavMoved = false;
-            if (!ImGui::IsAnyItemActive() && listedCount > 0u) {
+            if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() &&
+                listedCount > 0u) {
                 std::size_t curIdx = 0u;
                 bool foundIdx = false;
                 for (std::size_t i = 0; i < listedCount; ++i) {
@@ -1110,9 +1111,10 @@ void draw_dice_board(GameUiDispatchCtx& ctx) {
         ImGui::Spacing();
         const bool canRoll = myTurn && !myHeld;
         const bool canHold = myTurn && !myHeld && myRolls > 0u;
+        const bool typing = ImGui::GetIO().WantTextInput;
         ImGui::BeginDisabled(!canRoll);
         if (ImGui::Button("БРОСИТЬ", ImVec2(140.0f, 44.0f)) ||
-            (canRoll && !ImGui::IsAnyItemActive() &&
+            (canRoll && !typing && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
               ImGui::IsKeyPressed(ImGuiKey_R, false)))) {
             game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
@@ -1122,7 +1124,7 @@ void draw_dice_board(GameUiDispatchCtx& ctx) {
         ImGui::SameLine();
         ImGui::BeginDisabled(!canHold);
         if (ImGui::Button("ВСКРЫТЬ", ImVec2(140.0f, 44.0f)) ||
-            (canHold && !ImGui::IsAnyItemActive() &&
+            (canHold && !typing && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_H, false)))) {
@@ -1176,7 +1178,7 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
 constexpr float kMenuBtnW = 260.0f;
 
 bool menu_back_pressed(const GameUiDispatchCtx& ctx) {
-    return ctx.rebindCapture < 0 && !ImGui::IsAnyItemActive() &&
+    return ctx.rebindCapture < 0 && !ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() &&
            (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
             ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false));
 }

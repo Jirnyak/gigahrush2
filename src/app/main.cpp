@@ -387,7 +387,6 @@ int main(int argc, char** argv) {
     game::FloorStreamer& streamer = core.streamer;
     game::RebakeScheduler& nav = core.floor.nav;
     game::Desires& g_desires = core.tower.desires;
-    std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
     core.floor.geomEcho = true;
     giga::app::LightBridgeState g_lightBridge{core.floor.lights};
     nav.set_light_cache(
@@ -532,7 +531,6 @@ int main(int argc, char** argv) {
         .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
         .seamSyncMasks = seamSyncMasks,
         .seamSyncPages = seamSyncPages,
-        .antourageFalling = antourageFalling,
         .mediumLayer = mediumLayer,
         .camera = camera,
         .lastCamMat = lastCamMat,
@@ -863,7 +861,7 @@ int main(int argc, char** argv) {
                     voxelMirror.mark_dirty(cells, e.count);
                 if (t != nullptr) t->mirrorMarkMs += carve_ms_since(ct0);
                 if ((debt & game::kDebtMedium) != 0 && mediumPass.ready())
-                    mediumPass.wake_cells(cells, e.count, w, voxelMirror);
+                    mediumPass.wake_cells(cells, e.count, w);
             }
             f.geomEchoes.clear();
             f.geomEchoCells.clear();
@@ -981,8 +979,7 @@ int main(int argc, char** argv) {
                             .count();
                     if (!wet.empty()) {
                         const auto tWake = std::chrono::steady_clock::now();
-                        mediumPass.wake_cells(wet.data(), wet.size(), mw,
-                                              voxelMirror);
+                        mediumPass.wake_cells(wet.data(), wet.size(), mw);
                         const double wakeMs =
                             std::chrono::duration<double, std::milli>(
                                 std::chrono::steady_clock::now() - tWake)
@@ -1132,13 +1129,15 @@ int main(int argc, char** argv) {
                     game::serve_holding(reg, player, doneTick) < game::kVerbCount)
                     deedBody = player;
                 const game::PinTally& pins = core.floor.tally.pins;
-                if (pins.added != 0 || pins.removed != 0)
+                if (pins.added != 0 || pins.removed != 0) {
+                    propPassNeedsRebuild = true;
                     std::fprintf(stderr,
                                  "[твердь] t=%llu пропы на якоре: +%u −%u, "
                                  "закреплено %u, атомов %llu\n",
                                  static_cast<unsigned long long>(doneTick),
                                  pins.added, pins.removed, pins.props,
                                  static_cast<unsigned long long>(pins.atoms));
+                }
                 if (const std::uint32_t bad = core.floor.tally.physicsBad)
                     std::fprintf(stderr,
                                  "[физика] t=%llu тел с не конечной позицией или "
@@ -1167,8 +1166,6 @@ int main(int argc, char** argv) {
                                                                : "кулак",
                                  who, static_cast<int>(sr.dmg), sr.lethal ? " насмерть" : "");
                 }
-                if (bus.cycle_count(game::EventType::PropDetached) > 0)
-                    propPassNeedsRebuild = true;
                 {
                     game::ActiveFloor& fl = core.floor;
                     const game::CarveTally& ct = fl.tally.carve;
@@ -1405,7 +1402,6 @@ int main(int argc, char** argv) {
             .clothClockReset = clothClockReset,
             .texMipSkipState = texMipSkipState,
             .mediumSubstepsDone = mediumSubstepsDone,
-            .antourageFalling = antourageFalling,
             .shotPath = shotPath,
             .shotFrames = shotFrames,
             .mirrorVerify = mirrorVerify,

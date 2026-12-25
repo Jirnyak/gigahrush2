@@ -5,7 +5,6 @@
 
 #include "ecs/registry.h"
 #include "game/anomalies/anomaly_window.h"
-#include "game/antourage/antourage.h"
 #include "game/chronicle.h"
 #include "game/combat.h"
 #include "game/condition.h"
@@ -162,7 +161,6 @@ struct ActiveFloor {
     std::vector<std::uint32_t> doorDirtyBuilt;
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
     std::vector<std::uint32_t> excretedCells;
-    std::vector<DetachedPiece> antourageFalling;
     CarveProposalQueue combatCarves;
     ParticleBurstQueue particleBursts;
     CarveScratch carveScratch;

@@ -62,7 +62,7 @@ bool run_batch(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
         medium.drain_wakes(w, mirror);
         mirror.flush(cmd, 0, w);
         medium.record_substeps(cmd, n, regime_down(w.gravity().regime), base,
-                               w, frameSlot, mirror.flush_gen());
+                               frameSlot, mirror.flush_gen());
         vkEndCommandBuffer(cmd);
         VkSubmitInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -170,7 +170,7 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
         CHECK(mirror.upload_all(w));
         static gpu::GpuMediumPass medium;
         CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
-        medium.wake_cells(&pourCell, 1, w, mirror);
+        medium.wake_cells(&pourCell, 1, w);
         std::uint64_t substep = 0;
         while (substep < kTotalSubsteps) {
             CHECK(run_batch(dev, mirror, medium, w, 8, substep));
@@ -195,7 +195,7 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
         CHECK(mirror.upload_all(w));
         static gpu::GpuMediumPass medium;
         CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
-        medium.wake_cells(&pourCell, 1, w, mirror);
+        medium.wake_cells(&pourCell, 1, w);
         static const std::uint32_t kPat[8] = {1, 0, 2, 1, 0, 4, 3, 1};
         std::uint64_t substep = 0;
         std::uint32_t frame = 0;
@@ -301,7 +301,7 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
         }
     medium.clear_live();
     CHECK(mirror.upload_all(w));
-    medium.wake_cells(seeds.data(), seeds.size(), w, mirror);
+    medium.wake_cells(seeds.data(), seeds.size(), w);
     const bool gasMat = material_phase(mat) == MatPhase::Gas;
     auto canon_mass = [&]() {
         const std::uint32_t* lv = medium_level_data(w);
@@ -404,7 +404,7 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
         }
     medium.clear_live();
     CHECK(mirror.upload_all(w));
-    medium.wake_cells(wet.data(), wet.size(), w, mirror);
+    medium.wake_cells(wet.data(), wet.size(), w);
     auto canon_mass = [&]() {
         std::uint32_t n = 0;
         for (int z = kFloorZ; z <= kFloorZ + 2; ++z)

@@ -553,8 +553,7 @@ bool put_matter(const PutCall& c) {
                     const int a[3] = {home[0] + i, home[1] + j, home[2] + k};
                     if (write_matter_atom(c.world, a[0] >> 3, a[1] >> 3, a[2] >> 3, a[0] & 7,
                                           a[1] & 7, a[2] & 7, static_cast<CellType>(c.row),
-                                          MatterWriteMode::Replace, &cells, nullptr,
-                                          &solid) == MatterAtomStatus::Written)
+                                          &cells, nullptr, &solid))
                         ++written;
                 }
     if (written == 0) {

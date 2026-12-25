@@ -16,7 +16,6 @@ struct SDL_Window;
 
 namespace giga {
 namespace game {
-struct DetachedPiece;
 class FloorRegistry;
 class NpcPool;
 class FloorStreamer;
@@ -70,7 +69,6 @@ struct RenderFrameState {
     std::vector<std::uint8_t> clothAliveFrame;
     std::vector<std::uint32_t> clothPinsFrame;
     std::vector<vec4> pushBodies;
-    bool fallingWasActive = false;
     std::uint32_t mirrorFrame = 0;
 };
 
@@ -121,8 +119,6 @@ struct RenderFrameCtx {
     bool& clothClockReset;
     int& texMipSkipState;
     std::uint64_t& mediumSubstepsDone;
-
-    std::vector<game::DetachedPiece>& antourageFalling;
 
     const char* shotPath = nullptr;
     int& shotFrames;

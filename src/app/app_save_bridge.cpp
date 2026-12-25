@@ -133,7 +133,7 @@ void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
 void upload_props(SaveBridgeCtx& ctx, LayerId layer) {
     if (!ctx.propPass.ready()) return;
     const game::AntourageBake* ab = ctx.streamer.antourage_at_layer(ctx.registry, layer);
-    ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, layer, ctx.propPass, ab);
+    ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, layer, ctx.propPass);
     ctx.particleBridge.upload_wires(ctx.verletPass, ab);
     ctx.particleBridge.upload_cloths(ctx.verletPass, ab);
 }
@@ -190,7 +190,6 @@ void clear_floor_state(SaveBridgeCtx& ctx) {
     ctx.doorDirty.clear();
     ctx.doorDirtyBuilt.clear();
     ctx.doorDirtyBuiltLayer = kInvalidLayer;
-    ctx.antourageFalling.clear();
     ctx.mediumLayer = kInvalidLayer;
     if (ctx.mediumPass.ready()) ctx.mediumPass.clear_live();
     big_judge_reset();

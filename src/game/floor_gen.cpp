@@ -24,15 +24,6 @@ constexpr bool lift_axis_ok(GravityRegime r) {
     return r == GravityRegime::NegZ || r == GravityRegime::PosZ ||
            r == GravityRegime::Zero;
 }
-constexpr bool all_grounds_at_arrival() {
-    for (const FloorModuleRow& r : kFloorModules)
-        if (r.groundCoord != kFloorArrivalCoord) return false;
-    return true;
-}
-static_assert(all_grounds_at_arrival(),
-              "земля модуля разъехалась с координатой прибытия лифта — верни геометрию "
-              "или подними контракт");
-
 constexpr bool all_frames_lift_compatible() {
     for (const FloorModuleRow& r : kFloorModules)
         if (!lift_axis_ok(r.gravity)) return false;

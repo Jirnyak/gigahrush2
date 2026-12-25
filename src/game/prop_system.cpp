@@ -56,8 +56,7 @@ static void publish_interact_supply(EventBus* bus, const Transform* tr,
     bus->publish(ev);
 }
 
-static void publish_prop_detached(const Registry& reg, Entity prop, EventBus& bus) {
-    bus.publish(EventType::PropDetached);
+static void publish_supply_lost(const Registry& reg, Entity prop, EventBus& bus) {
     if (const auto* ia = reg.try_get<const Interactable>(prop);
         ia != nullptr && reg.all_of<StaticPropTag>(prop))
         publish_interact_supply(&bus, reg.try_get<const Transform>(prop), ia->row, -1);
@@ -75,7 +74,7 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
                             std::vector<std::uint32_t>* dirtyCells,
                             std::uint32_t seed) {
     if (world != nullptr && world->masks().shielded_at(pos)) return;
-    publish_prop_detached(reg, prop, bus);
+    publish_supply_lost(reg, prop, bus);
     if (bursts != nullptr) {
         std::uint16_t matId = 0;
         std::uint32_t atoms = 1;
@@ -146,7 +145,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
 
     if (world != nullptr && world->masks().shielded_at(pos)) return;
 
-    publish_prop_detached(reg, prop, bus);
+    publish_supply_lost(reg, prop, bus);
 
     vec3 detachArm{};
     if (const auto* an = reg.try_get<SubVoxelAnchor>(prop);
@@ -271,8 +270,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts, std::uint32_t seed,
-                                   AntourageBake* antourage,
-                                   std::vector<DetachedPiece>* fell)
+                                   AntourageBake* antourage)
 {
     if (dirtyCells.empty()) return 0;
 
@@ -312,7 +310,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                     tr.pos, n});
             });
         if (antourage != nullptr)
-            letGo += antourage_anchor_step(world, *antourage, key, bursts, seed, fell);
+            letGo += antourage_anchor_step(world, *antourage, key, bursts, seed);
     }
 
     for (const auto& item : detached)

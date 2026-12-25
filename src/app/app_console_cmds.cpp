@@ -314,10 +314,10 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     } else if (has(ConsoleRequest::Menu) &&
                (ctx.shell.screen == AppScreen::Playing ||
                 ctx.shell.screen == AppScreen::Pause)) {
-        if (ctx.shell.playing() && ctx.showConsole) {
+        if (ctx.showConsole) {
             ctx.showConsole = false;
             sync_mouse_capture(ctx.input, ctx.window,
-                               ctx.shell.window == UiWindow::None);
+                               ctx.shell.playing() && ctx.shell.window == UiWindow::None);
         } else if (ctx.shell.playing() && ctx.shell.window != UiWindow::None) {
             ctx.shell.close_window();
             sync_mouse_capture(ctx.input, ctx.window, !ctx.showConsole);

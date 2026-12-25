@@ -11,15 +11,9 @@ namespace giga::game {
 
 enum class EventType : std::uint16_t {
     None = 0,
-    PropDetached,
     ContainerSupply,
     InteractSupply,
 };
-
-inline constexpr std::size_t kEventTypeCount = 4;
-static_assert(static_cast<std::size_t>(EventType::InteractSupply) + 1 ==
-                  kEventTypeCount,
-              "kEventTypeCount must cover every EventType value");
 
 struct Event {
     EventType type = EventType::None;
@@ -50,7 +44,6 @@ public:
     void clear() {
         size_ = 0;
         ++epoch_;
-        for (std::size_t i = 0; i < kEventTypeCount; ++i) cycle_[i] = 0;
         deedRead_ = deedNext_;
     }
 
@@ -90,17 +83,11 @@ public:
 
     std::uint64_t dropped() const { return dropped_; }
 
-    std::uint32_t cycle_count(EventType t) const {
-        const std::size_t i = static_cast<std::size_t>(t);
-        return i < kEventTypeCount ? cycle_[i] : 0u;
-    }
-
 private:
     std::vector<Event> ring_;
     // live events in the ring this cycle
     std::size_t size_ = 0;
     std::uint64_t dropped_ = 0;
-    std::uint32_t cycle_[kEventTypeCount] = {};
     std::uint32_t epoch_ = 0;
     std::vector<Fact> deeds_;
     std::vector<Entity> deedActors_;

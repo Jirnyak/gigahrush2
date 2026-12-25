@@ -135,11 +135,6 @@ inline constexpr ParticleDef kParticleTable[kParticleKindCount] = {
         body = ",\n".join("    static_cast<ParticleKind>(%du)" % k for k in mat_particle)
         fh.write("""};
 
-inline const ParticleDef& particle_def(ParticleKind k) {
-    const std::uint8_t i = static_cast<std::uint8_t>(k);
-    return kParticleTable[i < kParticleKindCount ? i : 0];
-}
-
 constexpr ParticleKind particle_id_by_name(const char* name) {
     for (std::uint8_t i = 0; i < kParticleKindCount; ++i) {
         const char* x = kParticleTable[i].id;

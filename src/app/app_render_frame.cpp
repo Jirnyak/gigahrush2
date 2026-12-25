@@ -471,20 +471,10 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::LightGrid);
 
-    {
-        const bool fallingActive = !ctx.antourageFalling.empty();
-        if (ctx.propPassNeedsRebuild && ctx.activeLayer != kInvalidLayer) {
-            const auto ctPs = std::chrono::steady_clock::now();
-            ctx.particleBridge.merge_ecs_prop_meshes(
-                ctx.reg, ctx.activeLayer, ctx.propPass,
-                ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer),
-                &ctx.antourageFalling);
-            ctx.prof.carveT.propSkinMs += carve_ms_since(ctPs);
-        } else if (fallingActive || st.fallingWasActive) {
-            ctx.particleBridge.emit_prop_instances(ctx.propPass,
-                                                   &ctx.antourageFalling);
-        }
-        st.fallingWasActive = fallingActive;
+    if (ctx.propPassNeedsRebuild && ctx.activeLayer != kInvalidLayer) {
+        const auto ctPs = std::chrono::steady_clock::now();
+        ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, ctx.activeLayer, ctx.propPass);
+        ctx.prof.carveT.propSkinMs += carve_ms_since(ctPs);
     }
 
     const float cullFogEnd = kWorldExtent * kFogEndFrac;
@@ -601,8 +591,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             regime_down(ctx.stack.layer(ctx.activeLayer).gravity().regime);
         ctx.mediumPass.record_substeps(
             cmd, static_cast<std::uint32_t>(owed), md, ctx.mediumSubstepsDone,
-            ctx.stack.layer(ctx.activeLayer), ctx.renderer.currentFrame,
-            ctx.voxelMirror.flush_gen());
+            ctx.renderer.currentFrame, ctx.voxelMirror.flush_gen());
         ctx.mediumSubstepsDone += owed;
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Medium);

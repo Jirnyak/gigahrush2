@@ -92,7 +92,13 @@ float ms_since(std::chrono::steady_clock::time_point t0);
 bool floor_up_entities(Core& c, LayerId layer, int floor);
 void floor_up_doors_nav(Core& c, LayerId layer, int floor, bool restored, bool lightAsync);
 
+NpcId input_record(const ActiveFloor& f) {
+    const NpcRef* ref = f.reg.valid(f.player) ? f.reg.try_get<const NpcRef>(f.player) : nullptr;
+    return ref != nullptr ? ref->id : kInvalidNpc;
+}
+
 const MaskGroup* lift_leaf(const ActiveFloor& f, int hub) {
+    if (hub < 0 || hub >= kFastHubsPerFloor) return nullptr;
     return f.doors.lift[hub] == kNoPortal ? nullptr : &f.doors.list[f.doors.lift[hub]];
 }
 
@@ -171,9 +177,7 @@ void step_lift(Core& c) {
             l.t0 = now;
         }
     } else if (l.phase == LiftPhase::Prebuilding && f.nav.take_prebuilt()) {
-        const NpcRef* ref =
-            f.reg.valid(f.player) ? f.reg.try_get<const NpcRef>(f.player) : nullptr;
-        NpcId rider = ref != nullptr ? ref->id : kInvalidNpc;
+        NpcId rider = input_record(f);
         c.streamer.prebuild_finish(f.stack, t.registry, f.reg, t.pool, rider, now);
         l.swapLayer = t.registry.layer_at(l.dstFloor);
         if (l.swapLayer == kInvalidLayer) {
@@ -827,14 +831,9 @@ void step_world_clock(Core& c) {
     }
     t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
-    t.sim.step_world(t.pool, t.passport.tick, t.params, t.passport.seat);
+    t.sim.step_world(t.pool, t.passport.tick, t.params, input_record(c.floor));
     c.streamer.embody_arrivals(c.floor.stack, t.registry, c.floor.reg, t.pool,
                                c.floor.rooms, c.floor.number, now);
-}
-
-void step_antourage_fall(Core& c) {
-    if (!c.floor.antourageFalling.empty())
-        antourage_detach_step(world_of(c), c.floor.antourageFalling, kSimDt);
 }
 
 void step_surface_debt(Core& c) {
@@ -901,7 +900,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"body_parts", step_body_parts},
     {"hit_layer", step_hit_layer},
     {"equip_lamps", step_equip_lamps},
-    {"antourage_fall", step_antourage_fall},
     {"surface_debt", step_surface_debt},
     {"world_clock", step_world_clock},
 };
@@ -994,8 +992,7 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
     std::uint32_t woken = 0;
     if (live && (debt & kDebtAnchors) != 0 &&
         anchor_validate_step(f.reg, w, layer, f.bus, cells, &f.particleBursts, seed,
-                             c.streamer.antourage_at_layer(c.tower.registry, layer),
-                             &f.antourageFalling) > 0)
+                             c.streamer.antourage_at_layer(c.tower.registry, layer)) > 0)
         ++f.anchorsLost;
     if (live && (debt & kDebtBodies) != 0)
         woken = rigid_wake_dirty_cells(f.reg, layer, cells.data(), cells.size());
@@ -1185,7 +1182,6 @@ FloorUp core_world_up(Core& c, const SaveState& in) {
                                                               : kInvalidNpc;
     const FloorUp up = core_floor_up(c, in.passport.floor, seat);
     if (up.player == entt::null) return up;
-    if (seat != kInvalidNpc) sync_armour(f.reg, t.pool, f.player);
     t.crafting = in.craft;
     f.reg.emplace_or_replace<PlayerMelee>(f.player, PlayerMelee{in.kills});
     t.fastTravel = in.fastTravel;

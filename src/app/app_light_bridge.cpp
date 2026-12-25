@@ -201,10 +201,6 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             const Transform& tr = lampView.get<const Transform>(e);
             if (tr.layer != activeLayer) continue;
             const game::PropLight& pl = lampView.get<const game::PropLight>(e);
-            if (const auto* ia = reg.try_get<const game::Interactable>(e);
-                ia && !ia->active)
-                continue;
-
             if (reg.all_of<game::StaticPropTag>(e) &&
                 pl.slot < lampTable.level.size()) {
                 const float baseLevel = lampTable.level[pl.slot];

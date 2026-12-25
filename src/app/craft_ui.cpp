@@ -446,7 +446,8 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     }
                 }
 
-                if (!ImGui::IsAnyItemActive() && visibleCount > 0) {
+                if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() &&
+                    visibleCount > 0) {
                     const bool navDown =
                         (ImGui::IsKeyPressed(ImGuiKey_DownArrow, false) ||
                          ImGui::IsKeyPressed(ImGuiKey_S, false) ||
@@ -729,7 +730,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 std::snprintf(craftLbl, sizeof craftLbl,
                               qty > 1 ? "Собрать ×%d" : "Собрать", qty);
                 const bool keyActivate =
-                    !ImGui::IsAnyItemActive() &&
+                    !ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() &&
                     (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
                      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false));
                 const float primaryW = std::min(

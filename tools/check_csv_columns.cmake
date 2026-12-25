@@ -573,7 +573,7 @@ set(GIGA_CSV_COLUMNS
     # --- data/props.csv: 11 столбцов модели (CANON S32 П4г 2026-12-01) ----
     "props.csv:id:GEN:slug строки props.csv — ключ PropId + kPropIds"
     "props.csv:name:GEN:показное имя пропа — генератор отказывает пустому, читателя в игре нет"
-    "props.csv:shape:LIVE:d.shape"
+    "props.csv:shape:LIVE:prop_mesh"
     "props.csv:fall_mode:LIVE:.fallMode"
     "props.csv:mat:LIVE:.matId"
     "props.csv:mass_g:LIVE:.massG"

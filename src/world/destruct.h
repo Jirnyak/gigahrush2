@@ -100,25 +100,10 @@ inline bool uniform_mask(const SubMask& m) { return m.empty() || m.full(); }
 
 bool settle_sub_page(World& w, std::size_t ci);
 
-enum class MatterWriteMode : std::uint8_t {
-    AirOnly = 0,
-    Replace = 1,
-};
-
-enum class MatterAtomStatus : std::uint8_t {
-    Written = 0,
-    Unchanged,
-    Shielded,
-    Occupied,
-    Invalid,
-};
-
-MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
-                                   int sy, int sz, CellType mat,
-                                   MatterWriteMode mode,
-                                   std::vector<std::uint32_t>* dirtyCells,
-                                   bool* outMaskChanged = nullptr,
-                                   bool* outSolidChanged = nullptr);
+bool write_matter_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
+                       CellType mat, std::vector<std::uint32_t>* dirtyCells,
+                       bool* outMaskChanged = nullptr,
+                       bool* outSolidChanged = nullptr);
 
 void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
                        std::vector<std::uint32_t>& dirtyCells);

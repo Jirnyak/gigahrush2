@@ -33,24 +33,13 @@ struct ParticleRng {
     }
 };
 
-struct CachedPropInstance {
-    std::uint16_t mesh = 0;
-    gpu::PropInstance instance{};
-};
-
 class ParticleBridgeState {
 public:
     void drain_particle_bursts(gpu::VerletPass& pass,
                                game::ParticleBurstQueue& q);
 
-    void emit_prop_instances(
-        gpu::PropPass& propPass,
-        const std::vector<game::DetachedPiece>* falling) const;
-
-    void merge_ecs_prop_meshes(
-        const Registry& reg, LayerId layer, gpu::PropPass& propPass,
-        const game::AntourageBake* ab,
-        const std::vector<game::DetachedPiece>* falling = nullptr);
+    void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
+                               gpu::PropPass& propPass);
 
     void upload_wires(gpu::VerletPass& verletPass,
                       const game::AntourageBake* ab);
@@ -69,7 +58,6 @@ private:
     std::vector<gpu::GpuParticle> particlesScratch_;
     std::vector<gpu::GpuParticle> shardsScratch_;
     std::vector<game::PropMeshInstance> propInstsScratch_;
-    std::vector<CachedPropInstance> propMergeCache_;
 };
 
 }

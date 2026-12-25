@@ -20,7 +20,7 @@ data/floors.csv — строка «этаж N → модуль M»: `number`, `m
 Перечисление FloorKind — модули в порядке первого упоминания (дописывать строки в конец:
 номер вида едет в ключ файла этажа). Манифест обязан объявить
   generate_<m>_floor, <m>_declare_rules, <m>_apply_rules, <m>_rooms, <m>_doorways,
-  <m>_place, k<M>Gravity, k<M>GroundCoord, k<M>GenVersion;
+  <m>_place, k<M>Gravity, k<M>GenVersion;
 <m>_bake_antourage и <m>_points (точки воплощения) — по желанию.
 
 Отказы: номер дважды; не ровно один старт; модуль без папки или манифеста; манифест без
@@ -59,7 +59,7 @@ def required(m):
     M = cap(m)
     return ["generate_%s_floor" % m, "%s_declare_rules" % m, "%s_apply_rules" % m,
             "%s_rooms" % m, "%s_doorways" % m, "%s_place" % m,
-            "k%sGravity" % M, "k%sGroundCoord" % M, "k%sGenVersion" % M]
+            "k%sGravity" % M, "k%sGenVersion" % M]
 
 
 def societies():
@@ -239,11 +239,11 @@ def main():
         M = cap(m)
         mrows += ("    FloorModuleRow{FloorKind::%s, generate_%s_floor, %s_declare_rules,\n"
                   "                   %s_apply_rules, %s_rooms, %s_doorways, %s_place,\n"
-                  "                   %s, %s, k%sGravity, k%sGenVersion, k%sGroundCoord,\n"
+                  "                   %s, %s, k%sGravity, k%sGenVersion,\n"
                   "                   material_row(\"%s\"), material_row(\"%s\")},\n"
                   % (M, m, m, m, m, m, m,
                      ("%s_bake_antourage" % m) if antourage[m] else "nullptr",
-                     ("%s_points" % m) if points[m] else "nullptr", M, M, M,
+                     ("%s_points" % m) if points[m] else "nullptr", M, M,
                      doors[m], shafts[m]))
     modules_h = (hdr + "#pragma once\n\n"
                  "#if !defined(GIGA_FLOOR_SEAM)\n"
@@ -271,7 +271,6 @@ def main():
                  "    FloorPointsFunc points;\n"
                  "    GravityRegime gravity;\n"
                  "    std::uint32_t genVersion;\n"
-                 "    int groundCoord;\n"
                  "    CellType doorMaterial;\n"
                  "    CellType shaftMaterial;\n"
                  "};\n\n"

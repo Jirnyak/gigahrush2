@@ -67,37 +67,11 @@ void ParticleBridgeState::drain_particle_bursts(gpu::VerletPass& pass,
     q.clear();
 }
 
-void ParticleBridgeState::emit_prop_instances(
-    gpu::PropPass& propPass,
-    const std::vector<game::DetachedPiece>* falling) const {
-    propPass.clear_instances();
-    for (const CachedPropInstance& c : propMergeCache_)
-        propPass.add_mesh_instance(c.mesh, c.instance);
-    if (falling != nullptr) {
-        for (const game::DetachedPiece& d : *falling) {
-            gpu::PropInstance pi{};
-            pi.origin = d.pos;
-            pi.rot = quat_about_z(d.yaw);
-            pi.scale = d.scale;
-            pi.matId = d.matId;
-            pi.color = kMaterial[d.matId < kMatCount ? d.matId : 0];
-            if (d.shape < static_cast<std::uint8_t>(gpu::kPropShapeCount))
-                propPass.add_instance(static_cast<gpu::PropShape>(d.shape), pi);
-        }
-    }
-}
-
-void ParticleBridgeState::merge_ecs_prop_meshes(
-    const Registry& reg, LayerId layer, gpu::PropPass& propPass,
-    const game::AntourageBake* ab,
-    const std::vector<game::DetachedPiece>* falling) {
-    propMergeCache_.clear();
+void ParticleBridgeState::merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
+                                                gpu::PropPass& propPass) {
     propInstsScratch_.clear();
     game::collect_static_prop_mesh_instances(reg, layer, propInstsScratch_);
-    const std::size_t expected =
-        propInstsScratch_.size() + (ab != nullptr ? ab->instances.size() : 0u);
-    propMergeCache_.reserve(expected);
-
+    propPass.clear_instances();
     for (const game::PropMeshInstance& m : propInstsScratch_) {
         if (m.mesh >= kMeshCount) continue;
         gpu::PropInstance pi{};
@@ -111,24 +85,8 @@ void ParticleBridgeState::merge_ecs_prop_meshes(
         pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
                            ? static_cast<std::uint16_t>(m.lightSlot)
                            : gpu::kNoGlowSlot;
-        propMergeCache_.push_back(CachedPropInstance{m.mesh, pi});
+        propPass.add_mesh_instance(m.mesh, pi);
     }
-    if (ab == nullptr) {
-        emit_prop_instances(propPass, falling);
-        return;
-    }
-    for (const game::AntourageInstance& it : ab->instances) {
-        if (!game::antourage_alive(it)) continue;
-        gpu::PropInstance pi{};
-        pi.origin = it.pos;
-        pi.scale = it.scale;
-        pi.matId = it.matId;
-        pi.color = kMaterial[it.matId < kMatCount ? it.matId : 0];
-        if (it.shape < static_cast<std::uint8_t>(gpu::kPropShapeCount))
-            propMergeCache_.push_back(CachedPropInstance{it.shape, pi});
-    }
-
-    emit_prop_instances(propPass, falling);
 }
 
 void ParticleBridgeState::upload_wires(gpu::VerletPass& verletPass,

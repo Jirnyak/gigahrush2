@@ -70,8 +70,7 @@ public:
     void destroy() noexcept;
     bool ready() const noexcept { return pipeline_ != VK_NULL_HANDLE; }
 
-    void wake_cells(const std::uint32_t* cells, std::size_t n, World& world,
-                    VoxelMirror& mirror);
+    void wake_cells(const std::uint32_t* cells, std::size_t n, World& world);
 
     void drain_wakes(World& world, VoxelMirror& mirror);
 
@@ -130,8 +129,7 @@ public:
 
     void record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                          const CellStep& downStep, std::uint64_t substepBase,
-                         const World& world, std::uint32_t frameSlot,
-                         std::uint32_t mirrorFlushGen);
+                         std::uint32_t frameSlot, std::uint32_t mirrorFlushGen);
 
     bool wakes_pending() const noexcept { return wakeHead_ < wakeQueue_.size(); }
 

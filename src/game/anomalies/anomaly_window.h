@@ -102,11 +102,11 @@ inline bool anomaly_put(AnomalyCall& a, Place at, CellType mat) {
     const int atom = place_atom(at);
     std::vector<std::uint32_t>& cells = *w.matter;
     bool mask = false;
-    const MatterAtomStatus st = write_matter_atom(
-        *w.world, cell % kMacroDim, (cell / kMacroDim) % kMacroDim,
-        cell / (kMacroDim * kMacroDim), atom % kSubDim, (atom / kSubDim) % kSubDim,
-        atom / (kSubDim * kSubDim), mat, MatterWriteMode::Replace, &cells, &mask);
-    if (st != MatterAtomStatus::Written) return false;
+    if (!write_matter_atom(
+            *w.world, cell % kMacroDim, (cell / kMacroDim) % kMacroDim,
+            cell / (kMacroDim * kMacroDim), atom % kSubDim, (atom / kSubDim) % kSubDim,
+            atom / (kSubDim * kSubDim), mat, &cells, &mask))
+        return false;
     if (mask) {
         w.geometry->push_back(cells.back());
         cells.pop_back();

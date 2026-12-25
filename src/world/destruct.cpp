@@ -534,20 +534,19 @@ void finalize_dirty(CarveResult& out) {
         out.dirtyCells.end());
 }
 
-template <bool kImmediatePost>
-inline MatterAtomStatus write_matter_atom_impl(
+template <bool kPour>
+inline bool write_matter_atom_impl(
     World& w, int cx, int cy, int cz, int sx, int sy, int sz, CellType mat,
-    MatterWriteMode mode, std::vector<std::uint32_t>* dirtyCells,
-    bool* outMaskChanged, bool* outSolidChanged) {
+    std::vector<std::uint32_t>* dirtyCells, bool* outMaskChanged, bool* outSolidChanged) {
     if (mat >= kMatCount || sx < 0 || sx >= kSubDim || sy < 0 ||
         sy >= kSubDim || sz < 0 || sz >= kSubDim)
-        return MatterAtomStatus::Invalid;
+        return false;
     cx = wrap_macro(cx);
     cy = wrap_macro(cy);
     cz = wrap_macro(cz);
     const std::size_t ci = macro_index(cx, cy, cz);
     const int bit = sub_bit(sx, sy, sz);
-    if (w.masks().shielded(ci, bit)) return MatterAtomStatus::Shielded;
+    if (w.masks().shielded(ci, bit)) return false;
     MacroGrid& grid = w.grid();
     const SubMask& mask = grid.masks()[ci];
     const bool hadBit = mask.test(bit);
@@ -563,11 +562,10 @@ inline MatterAtomStatus write_matter_atom_impl(
         else
             curMat = hadBit ? base : kCellAir;
     }
-    if (mode == MatterWriteMode::AirOnly && (hadBit || curMat != kCellAir))
-        return MatterAtomStatus::Occupied;
+    if (kPour && (hadBit || curMat != kCellAir)) return false;
     const bool wantBit =
         mat != kCellAir && material_phase(mat) == MatPhase::Solid;
-    if (hadBit == wantBit && curMat == mat) return MatterAtomStatus::Unchanged;
+    if (hadBit == wantBit && curMat == mat) return false;
     SubField<CellType>& sm = sf ? *sf : w.get_or_create_sub_material();
     matter_page(grid, sm, ci);
     matter_row(grid, sm, ci, bit >> 6, std::uint64_t{1} << (bit & 63), mat);
@@ -575,13 +573,11 @@ inline MatterAtomStatus write_matter_atom_impl(
     const bool solidChg = maskChg || material_bears_load(curMat) ||
                           material_bears_load(mat);
     if (solidChg) ++g_supportGen;
-    if constexpr (kImmediatePost) {
-        if (w.has_any_medium_field()) medium_recount_if_present(w, ci);
-    }
+    if (!kPour && w.has_any_medium_field()) medium_recount_if_present(w, ci);
     if (dirtyCells) dirtyCells->push_back(static_cast<std::uint32_t>(ci));
     if (outMaskChanged && maskChg) *outMaskChanged = true;
     if (outSolidChanged && solidChg) *outSolidChanged = true;
-    return MatterAtomStatus::Written;
+    return true;
 }
 
 void settle_and_recount_dirty_cells(World& w,
@@ -662,15 +658,11 @@ bool settle_sub_page(World& w, std::size_t ci) {
     return true;
 }
 
-MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
-                                   int sy, int sz, CellType mat,
-                                   MatterWriteMode mode,
-                                   std::vector<std::uint32_t>* dirtyCells,
-                                   bool* outMaskChanged,
-                                   bool* outSolidChanged) {
-    return write_matter_atom_impl<true>(w, cx, cy, cz, sx, sy, sz, mat, mode,
-                                        dirtyCells, outMaskChanged,
-                                        outSolidChanged);
+bool write_matter_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
+                       CellType mat, std::vector<std::uint32_t>* dirtyCells,
+                       bool* outMaskChanged, bool* outSolidChanged) {
+    return write_matter_atom_impl<false>(w, cx, cy, cz, sx, sy, sz, mat, dirtyCells,
+                                         outMaskChanged, outSolidChanged);
 }
 
 void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
@@ -715,12 +707,10 @@ int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                         const int ax = (gx + dx) & kSubGridMask;
                         const int ay = (gy + dy) & kSubGridMask;
                         const int az = (gz + dz) & kSubGridMask;
-                        const MatterAtomStatus st =
-                            write_matter_atom_impl<false>(
+                        if (write_matter_atom_impl<true>(
                                 w, ax >> 3, ay >> 3, az >> 3, ax & 7, ay & 7,
-                                az & 7, mat, MatterWriteMode::AirOnly,
-                                &dirtyCells, nullptr, nullptr);
-                        if (st == MatterAtomStatus::Written) ++written;
+                                az & 7, mat, &dirtyCells, nullptr, nullptr))
+                            ++written;
                     }
                 }
             }

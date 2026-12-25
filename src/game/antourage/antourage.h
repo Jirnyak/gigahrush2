@@ -44,36 +44,22 @@ struct ClothSheet {
     std::uint8_t loose = 0;
 };
 
-struct AntourageInstance {
-    // world centre
-    vec3 pos;
-    // metres per axis (unit shapes span +-0.5)
-    vec3 scale;
-    std::uint8_t shape = 0;
-    std::uint8_t matId = 0;
-    std::uint8_t loose = 0;
-    SubVoxelAnchor a0, a1;
-};
-
-enum class AntourageKind : std::uint8_t { Piece, Wire, Cloth };
+enum class AntourageKind : std::uint8_t { Wire, Cloth };
 
 struct AntourageEnd {
     std::uint32_t cell = 0;
     std::uint32_t index = 0;
-    AntourageKind kind = AntourageKind::Piece;
+    AntourageKind kind = AntourageKind::Wire;
     std::uint8_t bits = 0;
 };
 
 struct AntourageBake {
-    std::vector<AntourageInstance> instances;
     std::vector<WireChain> wires;
     std::vector<ClothSheet> cloths;
     std::vector<AntourageEnd> ends;
 };
 
 void antourage_index_anchors(const World& w, AntourageBake& b);
-
-bool antourage_alive(const AntourageInstance& it);
 
 std::uint8_t wire_live_pins(const WireChain& c);
 std::uint32_t cloth_live_pins(const ClothSheet& s);
@@ -105,26 +91,8 @@ struct FallClock {
     void clear() { left.clear(); }
 };
 
-struct DetachedPiece {
-    vec3 pos;
-    vec3 vel;
-    // metres per axis, as on AntourageInstance
-    vec3 scale;
-    float yaw = 0.0f;
-    // rad/s, scrubbed by every contact
-    float spin = 0.0f;
-    // seconds left; <= 0 is gone
-    float life = 0.0f;
-    std::uint8_t shape = 0;
-    std::uint8_t matId = 0;
-};
-
-void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
-                           float dt);
-
 std::uint32_t antourage_anchor_step(const World& w, AntourageBake& b,
                                     std::uint32_t cell, ParticleBurstQueue* bursts,
-                                    std::uint32_t seed,
-                                    std::vector<DetachedPiece>* fell);
+                                    std::uint32_t seed);
 
 }

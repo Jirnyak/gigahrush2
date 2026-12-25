@@ -28,7 +28,6 @@ using giga::SubVoxelAnchor;
 struct Interactable {
     InteractId row = kNoInteract;
     std::uint32_t group = kNoPortal;
-    bool active = true;
 };
 
 inline Renderable prop_renderable(const PropDef& d) {
@@ -44,7 +43,6 @@ struct PropMesh {
 };
 
 struct AntourageBake;
-struct DetachedPiece;
 
 struct PendingDetachedProp {
     Entity entity;
@@ -110,8 +108,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts = nullptr,
                                    std::uint32_t seed = 0,
-                                   AntourageBake* antourage = nullptr,
-                                   std::vector<DetachedPiece>* fell = nullptr);
+                                   AntourageBake* antourage = nullptr);
 
 }
 
