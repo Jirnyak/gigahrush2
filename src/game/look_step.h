@@ -33,8 +33,9 @@ inline void look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
             const vec3 flat = steer_tangent(gf, d.x, d.y, d.z);
             const float run = length(flat);
             // Рыскание — от оси тела: глаз едет вместе с поворотом, и вблизи цель перескакивала бы за спину
+            // Вылет глаза — со знаком: запрокинутая голова уводит глаз за ось, длина без знака тянула взгляд в зенит
             if (run > 1e-4f) {
-                const float ahead = length(steer_tangent(gf, eye.x, eye.y, eye.z));
+                const float ahead = dot(steer_tangent(gf, eye.x, eye.y, eye.z), flat) / run;
                 look->dir = normalize(flat * (std::fmax(run - ahead, kLookNearM) / run) +
                                       up * dot(d - eye, up));
                 return;
