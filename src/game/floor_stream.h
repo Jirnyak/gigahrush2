@@ -9,6 +9,7 @@
 
 #include "ecs/registry.h"
 #include "game/elevator.h"
+#include "game/fact.h"
 #include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/light_bake.h"
@@ -47,6 +48,9 @@ public:
                 NpcPool& pool, int number);
 
     void add_body(const FloorRegistry& reg, int number, Entity e);
+
+    void body_arrives(const Registry& ecs, Entity e, int floor, std::uint64_t tick,
+                      DeedRefusal outcome = DeedRefusal::None) const;
 
     bool take_raised(const FloorRegistry& reg, int number, FloorRaised& out);
 
@@ -118,8 +122,6 @@ private:
     bool embody_saved(Registry& ecs, NpcPool& pool, const World& world, ModuleId m,
                       int number, const FloorRow& row, LayerId layer, NpcId seat,
                       Entity& outPlayer, std::uint64_t tick);
-
-    void body_arrives(const Registry& ecs, Entity e, int floor, std::uint64_t tick) const;
 
     FloorColumn* column_ = nullptr;
     FloorDeltas* deltas_ = nullptr;

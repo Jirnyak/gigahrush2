@@ -114,8 +114,10 @@ struct LiftState {
     int dstFloor = 0;
     int hub = -1;
     std::uint64_t t0 = 0;
+    std::uint64_t saidAt = 0;
     LayerId swapLayer = kInvalidLayer;
     bool restored = false;
+    bool shut = true;
     bool handoff = false;
     bool seamSynced = false;
     bool uploaded = false;

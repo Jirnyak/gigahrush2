@@ -622,10 +622,11 @@ void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
     if (m != kInvalidModule && e != entt::null) bodies_[m].push_back(e);
 }
 
-void FloorStreamer::body_arrives(const Registry& ecs, Entity e, int floor,
-                                 std::uint64_t tick) const {
+void FloorStreamer::body_arrives(const Registry& ecs, Entity e, int floor, std::uint64_t tick,
+                                 DeedRefusal outcome) const {
     const ObjectRef where{ObjectKind::None, {}, static_cast<std::int16_t>(floor), 0};
-    deed_publish(*bus_, Deed{where, 1, kVerbArrive}, e, ecs.get<const Transform>(e).pos, tick);
+    deed_publish(*bus_, Deed{where, 1, kVerbArrive}, e, ecs.get<const Transform>(e).pos, tick, 0u,
+                 0u, outcome);
 }
 
 std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs,
