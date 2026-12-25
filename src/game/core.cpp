@@ -472,10 +472,6 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     const vec3 pos = f.reg.get<const Transform>(e).pos;
     const DeedRefusal no = deed_run(c, e, id, pos, act);
     if (no != DeedRefusal::None) deed_publish(f.bus, act, e, pos, tick_of(c), 0u, 0u, no);
-    if (e == f.player) {
-        f.seat.acted = act.verb;
-        f.seat.refused = no;
-    }
 }
 
 void step_brains(Core& c) {
@@ -483,7 +479,6 @@ void step_brains(Core& c) {
     Registry& reg = f.reg;
     NpcPool& pool = c.tower.pool;
     World& w = world_of(c);
-    f.seat.acted = kVerbNone;
     // рождение пула внутри обхода вида дангл'ит живой вид: пулы, что пишут модули, греются до него
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();

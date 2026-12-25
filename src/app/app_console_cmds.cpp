@@ -145,10 +145,9 @@ bool cmd_answer(game::ConsoleContext& ctx, int argc, const char* const* argv, ch
 
 }
 
-void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v) {
+void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r) {
     if (r == game::DeedRefusal::None) {
         if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
-        if (game::kVerbAction[v] < game::kActionCount) ctx.deedBody = ctx.player;
         return;
     }
     if (ctx.deedNote && ctx.deedNoteCap > 0) {

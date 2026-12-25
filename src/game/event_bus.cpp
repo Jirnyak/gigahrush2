@@ -32,4 +32,12 @@ bool EventBus::publish(EventType type, std::uint32_t a, std::uint32_t b,
     return publish(e);
 }
 
+const Fact* EventBus::deed_of(Entity who, std::uint32_t& at) const {
+    while (at != deedNext_) {
+        const std::uint32_t seq = at++;
+        if (deed_actor(seq) == who) return &deed(seq);
+    }
+    return nullptr;
+}
+
 }

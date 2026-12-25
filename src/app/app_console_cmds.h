@@ -130,7 +130,6 @@ struct ConsoleShellCtx {
     char* deedNote = nullptr;
     std::size_t deedNoteCap = 0;
     std::uint64_t& deedNoteAt;
-    Entity& deedBody;
 
     void* cbUser = nullptr;
     void (*saveBinds)(void*) = nullptr;
@@ -146,6 +145,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx);
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx);
 
-void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v);
+void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r);
 
 }

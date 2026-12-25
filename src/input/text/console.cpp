@@ -8,7 +8,6 @@
 #include <cstring>
 
 #include "core/text.h"
-#include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
@@ -165,23 +164,15 @@ bool script_step(Console& con, ConsoleContext& ctx, ExecScript& script, char* li
 }
 
 void seat_print(const Core& core) {
-    const VerbId v = core.floor.seat.acted;
-    if (v >= kVerbCount) return;
-    const ActionId a = kVerbAction[v];
-    const char* const what = a < kActionCount ? kActionNames[a] : kVerbNames[v];
-    if (core.floor.seat.refused != DeedRefusal::None) {
-        std::fprintf(stderr, "[deed] отказ: %s — %s\n", what,
-                     deed_refusal_text(core.floor.seat.refused));
-        return;
+    std::uint32_t at = core.floor.bus.deeds_begin();
+    while (const Fact* f = core.floor.bus.deed_of(core.floor.player, at)) {
+        const ActionId a = kVerbAction[f->what.verb];
+        const char* const what = a < kActionCount ? kActionNames[a] : kVerbNames[f->what.verb];
+        if (f->outcome == DeedRefusal::None)
+            std::fprintf(stderr, "[deed] исполнено: %s\n", what);
+        else
+            std::fprintf(stderr, "[deed] отказ: %s — %s\n", what, deed_refusal_text(f->outcome));
     }
-    if (a >= kActionCount) {
-        std::fprintf(stderr, "[deed] начато: %s\n", what);
-        return;
-    }
-    const Acting* const act = core.floor.reg.try_get<const Acting>(core.floor.player);
-    const std::uint32_t len = act != nullptr ? act_slot(*act, ActSlot::Body).durTicks : 0u;
-    std::fprintf(stderr, "[deed] начато: %s (%.1f с)\n", what,
-                 static_cast<double>(len) * static_cast<double>(kSimDt));
 }
 
 namespace {

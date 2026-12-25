@@ -813,8 +813,7 @@ int main(int argc, char** argv) {
         .pendingTeller = pendingTeller,
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
-        .deedNoteAt = deedNoteAt,
-        .deedBody = deedBody};
+        .deedNoteAt = deedNoteAt};
 
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     while (running) {
@@ -1085,9 +1084,9 @@ int main(int argc, char** argv) {
                 core.floor.seat.cmd = cmd;
                 game::core_tick(core);
                 game::seat_print(core);
-                if (core.floor.seat.acted < game::kVerbCount)
-                    giga::app::deed_say(consoleShellCtx, core.floor.seat.refused,
-                                        core.floor.seat.acted);
+                std::uint32_t deedAt = core.floor.bus.deeds_begin();
+                while (const game::Fact* deed = core.floor.bus.deed_of(player, deedAt))
+                    giga::app::deed_say(consoleShellCtx, deed->outcome);
                 simAccum -= kSimDt;
 
                 const std::uint64_t doneTick = simTick - 1;
