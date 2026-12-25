@@ -1,78 +1,53 @@
 #include "game/witness.h"
 
-#include <algorithm>
-#include <cmath>
-#include <utility>
-
-#include "ecs/components.h"
-#include "game/body_sheet.h"
+#include "core/calendar.h"
+#include "game/deed.h"
 #include "game/npc_ref.h"
-#include "world/types.h"
+#include "game/perceive.h"
 
 namespace giga::game {
 
-void witness_step(Registry& reg, NpcPool& pool,
-                  EventBus& bus, FloorRooms& rooms, Chronicle& chron,
-                  std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
-                  std::int16_t floor, std::uint64_t tick) {
+namespace {
+
+// Сбор отстаёт от шага башни на период восприятия: позже свидетель факт уже не метит
+constexpr std::uint64_t collected_until(std::uint64_t now) {
+    const std::uint64_t step = now & ~(kMacroStepTicks - 1u);
+    return step > kPerceivePeriod ? step - kPerceivePeriod : 0u;
+}
+
+NpcHandle doer_of(const Registry& reg, const NpcPool& pool, Entity actor, const Fact& f) {
+    const NpcRef* const ref = reg.valid(actor) ? reg.try_get<const NpcRef>(actor) : nullptr;
+    const NpcHandle who = ref != nullptr ? npc_handle(ref->id, ref->gen) : f.subject;
+    return pool.handle_owns_row(who) ? who : kInvalidHandle;
+}
+
+}
+
+void facts_collect(const Registry& reg, const NpcPool& pool, const EventBus& bus,
+                   std::uint16_t* witnessed, Chronicle& chron, std::int16_t floor,
+                   std::uint64_t now, bool leaving) {
     constexpr std::uint32_t kCap = EventBus::kDeedWindowCap;
+    const std::uint64_t from = collected_until(leaving ? now : now - 1u);
+    const std::uint64_t to = leaving ? ~std::uint64_t{0} : collected_until(now);
     const std::uint32_t end = bus.deeds_end();
-    if (cursor > end || end - cursor > kCap) {
-        std::fill_n(witnessed, kCap, std::uint16_t{0});
-        cursor = end;
-    }
-
-    constexpr std::size_t kDedupCap = 64;
-    std::uint32_t seenDeeds[kDedupCap];
-    std::size_t seenDeedCount = 0;
-
-    for (; cursor != end; ++cursor) {
-        const std::uint32_t i = cursor;
-        const Fact& ev = bus.deed(i);
-        if (ev.tick + kPerceivePeriod + 1u > tick) break;
-        const std::uint16_t marks = witnessed[i & (kCap - 1u)];
-        witnessed[i & (kCap - 1u)] = 0;
-        const VerbId verb = ev.what.verb;
-        const std::uint32_t merit = deed_merit(ev);
-        if (merit == 0) continue;
-        const Entity actor = bus.deed_actor(i);
-        bool duplicate = false;
-        for (std::size_t s = 0; s < seenDeedCount; ++s) {
-            const Fact& prev = bus.deed(seenDeeds[s]);
-            if (bus.deed_actor(seenDeeds[s]) == actor && prev.tick == ev.tick &&
-                prev.cell == ev.cell && prev.what.verb == ev.what.verb &&
-                prev.what.object.kind == ev.what.object.kind &&
-                prev.what.object.id == ev.what.object.id) {
-                duplicate = true;
-                break;
-            }
-        }
-        if (duplicate) continue;
-        if (seenDeedCount < kDedupCap) seenDeeds[seenDeedCount++] = i;
-
-        constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
-        const int dx = static_cast<int>(ev.cell % kDim);
-        const int dy = static_cast<int>((ev.cell / kDim) % kDim);
-        const int dz = static_cast<int>(ev.cell / (kDim * kDim));
-
-        if (actor == entt::null || !reg.valid(actor)) continue;
-        if (const auto* actorTr = reg.try_get<const Transform>(actor);
-            actorTr != nullptr && actorTr->layer != layer)
-            continue;
-        const NpcRef* const ref = reg.try_get<const NpcRef>(actor);
-        const NpcHandle actorHandle = ref != nullptr ? npc_handle(ref->id, ref->gen) : kInvalidHandle;
-        if (ref != nullptr && !pool.handle_owns_row(actorHandle)) continue;
-        if (body_sheet(std::as_const(reg), pool, actor).row == nullptr) continue;
-
-        const RoomId rid = room_at(rooms, dx, dy, dz);
-        const bool validRoom = (rid != kNoRoom && rid <= rooms.records.size());
-        if (validRoom && room_offers(rooms, rid, verb)) continue;
-
+    const std::uint32_t oldest = end > kCap ? end - kCap : 0u;
+    std::uint32_t at = end;
+    while (at != oldest && bus.deed(at - 1u).tick >= from) --at;
+    for (; at != end && bus.deed(at).tick < to; ++at) {
+        const Fact& f = bus.deed(at);
+        std::uint16_t& marks = witnessed[at & (kCap - 1u)];
+        const bool seen = marks != 0u || (f.flags & kFactKnown) != 0u;
+        marks = 0u;
+        if (f.outcome != DeedRefusal::None) continue;
+        // гибель записи летопись помнит всегда, а деятеля в ней называет только свидетель
+        const bool death = f.what.verb == kVerbKill && f.what.object.kind == ObjectKind::Record;
         // летопись переживает этаж, а номер тела — нет: деяние над телом без записи в неё не идёт
-        if ((marks != 0u || (ev.flags & kFactKnown) != 0) &&
-            ev.what.object.kind != ObjectKind::Body)
-            (void)chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor,
-                             merit);
+        if (!death && (!seen || deed_merit(f) == 0u || f.what.object.kind == ObjectKind::Body))
+            continue;
+        Fact kept = f;
+        kept.subject = seen ? doer_of(reg, pool, bus.deed_actor(at), f) : kInvalidHandle;
+        kept.floor = floor;
+        chron.put(kept);
     }
 }
 

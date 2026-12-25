@@ -135,7 +135,6 @@ struct ActiveFloor {
     PerceiveScratch perceiveScratch;
     std::vector<std::uint16_t> witnessed =
         std::vector<std::uint16_t>(EventBus::kDeedWindowCap, std::uint16_t{0});
-    std::uint32_t witnessCursor = 0;
     RebakeScheduler nav;
     Doors doors;
     FloorLights lights;
@@ -151,7 +150,6 @@ struct ActiveFloor {
     Entity player = entt::null;
     InputSeat seat;
     LiftState lift;
-    bool witnessHold = false;
     bool navWaitFresh = false;
 
     std::vector<std::uint32_t> doorDirty;

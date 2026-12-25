@@ -19,17 +19,7 @@ public:
 
     void init();
 
-    bool put(const Fact& f);
-    bool file(std::uint64_t tick, const Deed& what, NpcHandle subject, std::int16_t floor,
-              std::uint32_t value) {
-        Fact f;
-        f.tick = tick;
-        f.what = what;
-        f.subject = subject;
-        f.floor = floor;
-        f.value = value;
-        return put(f);
-    }
+    void put(const Fact& f);
     void plan(const Fact& f);
     void plan_step(std::uint64_t now);
     std::uint32_t plan_live() const { return planCount_; }
@@ -37,23 +27,18 @@ public:
         return i < planCount_ ? &plan_[i] : nullptr;
     }
 
-    std::uint32_t live() const { return next_ - first_; }
+    std::uint32_t live() const { return static_cast<std::uint32_t>(facts_.size()); }
 
-    const Fact* nth(std::uint32_t i) const {
-        if (i >= live()) return nullptr;
-        return &ring_[(first_ + i) % kCapacity];
-    }
+    const Fact* nth(std::uint32_t i) const { return i < live() ? &facts_[i] : nullptr; }
 
     void save_facts(std::vector<Fact>& out) const;
     bool load_facts(const Fact* facts, std::size_t n);
 
 private:
-    std::vector<Fact> ring_;
-    std::uint32_t first_ = 0;
+    std::vector<Fact> facts_;
     std::uint32_t next_ = 0;
     std::vector<Fact> plan_;
     std::uint32_t planCount_ = 0;
-
 };
 
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind, std::uint64_t now,

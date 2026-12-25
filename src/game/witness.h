@@ -2,22 +2,16 @@
 
 #include <cstdint>
 
-#include "core/math.h"
 #include "ecs/registry.h"
 #include "game/chronicle.h"
-#include "game/deed.h"
 #include "game/event_bus.h"
 #include "game/npc_pool.h"
-#include "game/perceive.h"
-#include "game/room.h"
-#include "game/verb_table.h"
-#include "world/level_stack.h"
 
 namespace giga::game {
 
-void witness_step(Registry& reg, NpcPool& pool,
-                  EventBus& bus, FloorRooms& rooms, Chronicle& chron,
-                  std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
-                  std::int16_t floor, std::uint64_t tick);
+// leaving: этаж уходит, и окно забудут, — берётся весь хвост
+void facts_collect(const Registry& reg, const NpcPool& pool, const EventBus& bus,
+                   std::uint16_t* witnessed, Chronicle& chron, std::int16_t floor,
+                   std::uint64_t now, bool leaving);
 
 }

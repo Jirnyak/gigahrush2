@@ -1,5 +1,6 @@
 #include "game/chronicle.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 
@@ -9,43 +10,30 @@
 namespace giga::game {
 
 void Chronicle::init() {
-    ring_.assign(kCapacity, Fact{});
-    first_ = 0;
+    facts_.clear();
+    facts_.reserve(kCapacity);
     next_ = 0;
     plan_.assign(kPlanCapacity, Fact{});
     planCount_ = 0;
 }
 
-bool Chronicle::put(const Fact& in) {
-    if (in.what.verb >= kVerbCount) return false;
-    if (next_ == kFactNone) return false;
-    if (ring_.empty()) init();
-
-    if (in.subject != kInvalidHandle)
-        for (std::uint32_t at = next_; at > first_;) {
-            Fact& f = ring_[--at % kCapacity];
-            if (f.tick < in.tick) break;
-            if (f.tick == in.tick && f.floor == in.floor && f.subject == kInvalidHandle &&
-                f.what == in.what) {
-                f.subject = in.subject;
-                if (in.value > f.value) f.value = in.value;
-                return true;
-            }
-        }
-
-    const std::uint32_t seq = next_++;
-    if (next_ - first_ > kCapacity) ++first_;
-    Fact& f = ring_[seq % kCapacity];
-    f = in;
-    f.seq = seq;
+void Chronicle::put(const Fact& in) {
+    if (in.what.verb >= kVerbCount || next_ == kFactNone) return;
+    if (live() >= kCapacity) {
+        // порядок — порядок записи, а min_element отдаёт первый из равных: уходит дешёвое, среди равных — старое
+        const auto cheapest =
+            std::min_element(facts_.begin(), facts_.end(),
+                             [](const Fact& a, const Fact& b) { return a.value < b.value; });
+        if (in.value < cheapest->value) return;
+        facts_.erase(cheapest);
+    }
+    Fact& f = facts_.emplace_back(in);
+    f.seq = next_++;
     f.flags = 0;
-    return true;
 }
 
 void Chronicle::plan(const Fact& in) {
-    if (in.what.verb >= kVerbCount) return;
-    if (ring_.empty()) init();
-    if (planCount_ >= kPlanCapacity) return;
+    if (in.what.verb >= kVerbCount || planCount_ >= kPlanCapacity) return;
     Fact& r = plan_[planCount_++];
     r = in;
     r.seq = 0;
@@ -56,7 +44,7 @@ void Chronicle::plan_step(std::uint64_t now) {
     for (std::uint32_t i = 0; i < planCount_;) {
         Fact& r = plan_[i];
         if ((r.flags & kFactBegun) == 0 && r.tick <= now) {
-            (void)put(r);
+            put(r);
             r.flags |= kFactBegun;
         }
         if ((r.flags & kFactBegun) != 0 && !fact_running(r, now)) {
@@ -68,11 +56,8 @@ void Chronicle::plan_step(std::uint64_t now) {
 }
 
 void Chronicle::save_facts(std::vector<Fact>& out) const {
-    out.clear();
-    const std::uint32_t n = live();
-    out.reserve(n + planCount_);
-    for (std::uint32_t i = 0; i < n; ++i) out.push_back(*nth(i));
-    for (std::uint32_t i = 0; i < planCount_; ++i) out.push_back(plan_[i]);
+    out = facts_;
+    out.insert(out.end(), plan_.begin(), plan_.begin() + planCount_);
 }
 
 bool Chronicle::load_facts(const Fact* facts, std::size_t total) {
@@ -82,18 +67,15 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t total) {
     for (std::size_t i = n; i < total; ++i)
         if ((facts[i].flags & kFactPlanned) == 0) return false;
     if (n > kCapacity || total - n > kPlanCapacity) return false;
-    if (n > 0 && facts[0].seq > kFactNone - static_cast<std::uint32_t>(n))
-        return false;
+    if (n > 0 && facts[n - 1].seq == kFactNone) return false;
     for (std::size_t i = 1; i < n; ++i)
-        if (facts[i].seq != facts[i - 1].seq + 1) return false;
+        if (facts[i].seq <= facts[i - 1].seq) return false;
 
     init();
     for (std::size_t i = n; i < total; ++i) plan_[planCount_++] = facts[i];
     if (n == 0) return true;
-    first_ = facts[0].seq;
-    next_ = facts[n - 1].seq + 1;
-
-    for (std::size_t i = 0; i < n; ++i) ring_[facts[i].seq % kCapacity] = facts[i];
+    facts_.assign(facts, facts + n);
+    next_ = facts_.back().seq + 1;
     return true;
 }
 
