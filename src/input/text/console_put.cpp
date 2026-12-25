@@ -1,4 +1,4 @@
-#include "app/console_put.h"
+#include "input/text/console_put.h"
 
 #include <algorithm>
 #include <climits>
@@ -9,7 +9,6 @@
 #include <numbers>
 #include <vector>
 
-#include "app/app_fmt.h"
 #include "core/text.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -662,8 +661,9 @@ bool cmd_put(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         std::size_t at = 0;
         for (const PutTable& t : kPutTables)
             for (std::uint32_t i = 0; i < t.rows; ++i)
-                if (text_eq(argv[1], t.row(i)))
-                    app::append_fmt(found, sizeof found, at, " %s:%s", t.name, t.row(i));
+                if (at < sizeof found && text_eq(argv[1], t.row(i)))
+                    at += static_cast<std::size_t>(std::snprintf(
+                        found + at, sizeof found - at, " %s:%s", t.name, t.row(i)));
         if (at == 0)
             return refuse("tables are props containers mobs factions materials items, not",
                           argv[1]);

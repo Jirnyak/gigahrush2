@@ -4,12 +4,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "core/rng.h"
+#include "ecs/components.h"
 #include "game/core.h"
 #include "game/save.h"
 #include "game/world_passport.h"
+#include "input/text/console.h"
 
 using namespace giga;
 
@@ -94,6 +97,21 @@ bool same_record(const std::vector<std::uint8_t>& a, const std::vector<std::uint
     return diff == 0;
 }
 
+// тот же пакет, что собирает окно: взгляд держится прежний, заявки консоли идут кнопками и деянием
+void seat_say(game::Core& core, game::ConsoleContext& ctx) {
+    game::PlayerCommand cmd{};
+    if (const Look* const held = core.floor.reg.valid(core.floor.player)
+                                     ? core.floor.reg.try_get<const Look>(core.floor.player)
+                                     : nullptr)
+        cmd.look = held->dir;
+    cmd.buttons = std::exchange(ctx.buttons, 0u);
+    if (!ctx.deeds.empty()) {
+        cmd.act = ctx.deeds.front();
+        ctx.deeds.erase(ctx.deeds.begin());
+    }
+    core.floor.seat.cmd = cmd;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -101,11 +119,28 @@ int main(int argc, char** argv) {
         for (const Scene& s : kScenes) std::printf("%d %d %u\n", s.floor, s.ticks, s.seed);
         return 0;
     }
-    const int floor = argc > 1 ? std::atoi(argv[1]) : 0;
-    const long long ticks = argc > 2 ? std::atoll(argv[2]) : 1280;
+    const char* place[3] = {};
+    int places = 0;
+    game::ExecScript script;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--exec") == 0 && i + 1 < argc) {
+            script.rest = argv[++i];
+        } else if (std::strncmp(argv[i], "--", 2) == 0 || places == 3) {
+            std::fprintf(stderr,
+                         "[headless] не разобрано: '%s' | giga_headless [этаж] [тиков] [сид] "
+                         "[--exec \"команда; wait N; …\"] | --scenes\n",
+                         argv[i]);
+            return 1;
+        } else {
+            place[places++] = argv[i];
+        }
+    }
+    const bool scripted = !script.over();
+    const int floor = places > 0 ? std::atoi(place[0]) : 0;
+    const long long ticks = places > 1 ? std::atoll(place[1]) : 1280;
     const std::uint32_t seed =
-        argc > 3 ? static_cast<std::uint32_t>(std::strtoul(argv[3], nullptr, 10))
-                 : game::kDefaultWorldSeed;
+        places > 2 ? static_cast<std::uint32_t>(std::strtoul(place[2], nullptr, 10))
+                   : game::kDefaultWorldSeed;
     std::fprintf(stderr, "[headless] этаж %d, тиков %lld, сид мира %u\n", floor, ticks,
                  seed);
 
@@ -128,10 +163,29 @@ int main(int argc, char** argv) {
     matter_print(core, "тик 0");
     (void)floor_record(core, "тик 0");
 
+    game::Console console;
+    if (!game::console_register_defaults(console)) return 1;
+    game::ConsoleContext say;
+    say.geomUser = &core;
+    say.geomChanged = [](void* user, game::GeomWriter who, LayerId layer,
+                         const std::vector<std::uint32_t>& cells, std::uint32_t salt) {
+        (void)game::core_geometry_changed(*static_cast<game::Core*>(user), who, layer, cells,
+                                          salt);
+    };
+
     std::uint64_t& tick = core.tower.passport.tick;
     const auto t1 = std::chrono::steady_clock::now();
-    for (long long i = 0; i < ticks; ++i) {
+    long long done = 0;
+    for (; done < ticks || !script.over() || tick < script.resumeTick; ++done) {
+        if (scripted) {
+            char line[256];
+            char msg[512];
+            game::console_bind(say, core);
+            (void)game::script_step(console, say, script, line, sizeof line, msg, sizeof msg);
+            seat_say(core, say);
+        }
         game::core_tick(core);
+        game::seat_print(core);
         f.particleBursts.clear();
     }
     const double tickMs =
@@ -140,7 +194,10 @@ int main(int argc, char** argv) {
 
     std::fprintf(stderr, "[headless] тик %llu, тики %.0f ms (%.3f ms на тик)\n",
                  static_cast<unsigned long long>(tick), tickMs,
-                 ticks > 0 ? tickMs / static_cast<double>(ticks) : 0.0);
+                 done > 0 ? tickMs / static_cast<double>(done) : 0.0);
+    if (scripted)
+        std::fprintf(stderr, "[headless] сценарий исполнен: команд %u, отказов %u\n", script.said,
+                     script.refused);
 
     matter_print(core, "после тиков");
     game::SaveState record;

@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "app/console_ctx.h"
 #include "core/math.h"
 #include "ecs/registry.h"
+#include "input/text/console_ctx.h"
 
 namespace giga {
 class World;

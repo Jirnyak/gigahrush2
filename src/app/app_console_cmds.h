@@ -12,6 +12,7 @@
 #include "ecs/registry.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
+#include "input/text/console_ctx.h"
 #include "world/level_stack.h"
 
 struct SDL_Window;
@@ -22,18 +23,15 @@ class InputState;
 struct UiShell;
 namespace game {
 struct BarterOffer;
-struct CarveProposalQueue;
 struct CondView;
 class Console;
-struct ConsoleContext;
 struct ConvState;
 struct CraftingState;
 struct Desires;
 struct Doors;
 class EventBus;
+struct ExecScript;
 struct FloorColumn;
-class FloorRegistry;
-class FloorStreamer;
 struct Focus;
 class KeybindTable;
 struct NoiseField;
@@ -47,12 +45,29 @@ class ImGuiLayer;
 
 namespace giga::app {
 
+enum class ConsoleRequest : std::uint32_t {
+    Menu,
+    Quit,
+    Hud,
+    Console,
+    Mouselook,
+    Save,
+    Load,
+    Interact,
+    Journal,
+    Inventory,
+};
+
+// команды окна получают этот же объект по ссылке на основу: иного контекста у консоли окна нет
+struct WindowConsole : game::ConsoleContext {
+    std::uint32_t requestBits = 0;
+    int convAnswer = -1;
+};
+
 struct ConsoleShellCtx {
     Registry& reg;
     game::NpcPool& pool;
     LevelStack& stack;
-    game::FloorRegistry& registry;
-    game::FloorStreamer& streamer;
     game::EventBus& bus;
     game::NoiseField& noiseField;
     game::Doors& doors;
@@ -70,24 +85,20 @@ struct ConsoleShellCtx {
     SDL_Window* window = nullptr;
 
     game::Console& console;
-    game::ConsoleContext& consoleCtx;
+    WindowConsole& consoleCtx;
     std::vector<std::string>& consoleLog;
     game::KeybindTable& binds;
     int& rebindCapture;
-
-    game::CarveProposalQueue& carves;
 
     Entity& player;
     LayerId activeLayer = kInvalidLayer;
     int currentFloor = 0;
     std::uint64_t simTick = 0;
     bool& running;
-    bool& godWanted;
 
     const char* shotPath = nullptr;
     int shotFramesSeen = 0;
-    const char*& execScript;
-    std::uint64_t& execResumeTick;
+    game::ExecScript& script;
 
     bool& showHud;
     bool& showConsole;
@@ -95,12 +106,9 @@ struct ConsoleShellCtx {
 
     bool& attackHeld;
     bool& rmbHeld;
-    bool& reliefWanted;
     bool& saveWanted;
     bool& loadWanted;
-    bool& throwWanted;
     bool& interactWanted;
-    game::ItemId& useItemWanted;
 
     Entity& lootEntity;
     bool& lootIsCorpse;
@@ -130,15 +138,11 @@ struct ConsoleShellCtx {
 
 void register_shell_commands(game::Console& console);
 
-void refresh_console_ctx(ConsoleShellCtx& ctx);
-
 void step_focus_pick(ConsoleShellCtx& ctx);
 
 void poll_sdl_events(ConsoleShellCtx& ctx);
 
 void step_exec_and_console_requests(ConsoleShellCtx& ctx);
-
-void step_console_carve(ConsoleShellCtx& ctx);
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx);
 

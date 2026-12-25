@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "app/console_ctx.h"
+#include "input/text/console_ctx.h"
 
 namespace giga::game {
 
@@ -29,6 +29,8 @@ class Console {
 public:
     static constexpr std::size_t kMaxCommands = 64;
 
+    bool add(const ConsoleCommand& cmd);
+
     bool exec(ConsoleContext& ctx, const char* line, char* out, std::size_t cap);
 
     std::uint32_t complete(const ConsoleContext& ctx, const char* line,
@@ -38,8 +40,6 @@ public:
     const ConsoleCommand& at(std::size_t i) const { return commands_[i]; }
 
 private:
-    friend bool console_register_defaults(Console& con);
-    bool add(const ConsoleCommand& cmd);
     const ConsoleCommand* find(const char* name) const;
 
     ConsoleCommand commands_[kMaxCommands] = {};
@@ -47,5 +47,22 @@ private:
 };
 
 bool console_register_defaults(Console& con);
+
+struct ExecScript {
+    const char* rest = nullptr;
+    std::uint64_t resumeTick = 0;
+    std::uint32_t said = 0;
+    std::uint32_t refused = 0;
+
+    bool over() const { return rest == nullptr || *rest == '\0'; }
+};
+
+// не больше одной команды за вызов: деяние ложится в пакет ввода по одному на тик
+bool script_step(Console& con, ConsoleContext& ctx, ExecScript& script, char* line,
+                 std::size_t lineCap, char* out, std::size_t cap);
+
+bool use_cell(ConsoleContext& ctx, std::uint32_t cell, char* out, std::size_t cap);
+
+void seat_print(const Core& core);
 
 }

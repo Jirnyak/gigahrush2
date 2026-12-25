@@ -16,7 +16,6 @@
 #include "app/app_floor_io.h"
 #include "app/app_floor_setup.h"
 #include "app/app_paths.h"
-#include "app/console.h"
 #include "app/console_ui.h"
 #include "app/hud_ui.h"
 #include "app/save_slot.h"
@@ -550,13 +549,14 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         sort_bag(ctx.deeds, pinv, peq, ctx.invUi.sel, r.sortMode);
         break;
     case InvUiRequest::Kind::Use:
-        if (r.slot < game::kInvSlots &&
-            pinv.slots[r.slot].item != game::kInvalidItem)
-            ctx.useItemWanted = pinv.slots[r.slot].item;
+        if (r.slot < game::kInvSlots) {
+            char msg[256];
+            (void)game::use_cell(ctx.consoleCtx, r.slot, msg, sizeof msg);
+            std::fprintf(stderr, "[сумка] %s\n", msg);
+        }
         break;
     case InvUiRequest::Kind::AddAttr:
         if (r.slot < game::kAttrCount) {
-            if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
             char cmd[32];
             std::snprintf(cmd, sizeof cmd, "attr %s", game::kAttrTag[r.slot]);
             exec_shell_command(ctx, cmd);
@@ -564,7 +564,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         break;
     case InvUiRequest::Kind::TakePerk:
         if (r.slot < game::kPerkCount) {
-            if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
             char cmd[96];
             std::snprintf(cmd, sizeof cmd, "perk %s", game::kPerkIds[r.slot]);
             exec_shell_command(ctx, cmd);
@@ -792,7 +791,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не закроются");
             if (cabin >= 0) ctx.fastTravel.unlock(ctx.currentFloor);
             ImGui::Separator();
-            if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
 
             std::array<int, game::kFloorClaimCount> sortedFloors{};
             std::size_t listedCount = 0u;
@@ -1353,7 +1351,6 @@ void draw_main_menu(GameUiDispatchCtx& ctx) {
 
 void pause_root_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
     int& confirm = ctx.shell.menuConfirm;
-    if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
     if (confirm != 0) {
         if (ImGui::Button("Отмена", btn) || menu_back_pressed(ctx)) {
             confirm = 0;
@@ -1492,8 +1489,7 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
 
     if (ctx.showConsole) {
         const bool wasOpen = ctx.showConsole;
-        if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
-        draw_console_ui(&ctx.showConsole, &ctx.consoleFocus, ctx.consoleInput,
+            draw_console_ui(&ctx.showConsole, &ctx.consoleFocus, ctx.consoleInput,
                         ctx.consoleInputCap, ctx.console, ctx.consoleCtx,
                         ctx.consoleLog, ctx.consoleHistory, ctx.consoleHistPos);
         if (wasOpen && !ctx.showConsole && ctx.shell.playing() &&

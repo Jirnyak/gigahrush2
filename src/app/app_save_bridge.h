@@ -132,12 +132,10 @@ struct SaveBridgeCtx {
     game::BarterOffer& barterOffer;
     bool& attackHeld;
     bool& rmbHeld;
-    bool& reliefWanted;
-    game::ItemId& useItemWanted;
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;
     TellerUiRequest& pendingTeller;
-    bool& throwWanted;
+    std::uint32_t& seatButtons;
     std::vector<game::Deed>& deeds;
     bool& saveWanted;
     bool& loadWanted;

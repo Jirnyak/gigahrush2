@@ -4,14 +4,14 @@
 #include <imgui.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "app/app_floor_setup.h"
 #include "app/app_fmt.h"
-#include "app/console.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
-#include "core/tick.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/barter.h"
@@ -35,6 +35,7 @@
 #include "game/serve.h"
 #include "input/input.h"
 #include "input/keybind.h"
+#include "input/text/console.h"
 #include "render/conversation_ui.h"
 #include "render/imgui_layer.h"
 
@@ -95,27 +96,59 @@ void conv_leave_table(ConsoleShellCtx& ctx) {
                  game::dialogue_said_name(step.what, step.move, step.said));
 }
 
+struct RequestRow {
+    const char* name;
+    const char* help;
+    ConsoleRequest req;
+};
+
+constexpr RequestRow kRequestRows[] = {
+    {"menu", "toggle the pause menu", ConsoleRequest::Menu},
+    {"quit", "quit to desktop", ConsoleRequest::Quit},
+    {"hud", "toggle the frame rate line", ConsoleRequest::Hud},
+    {"console", "toggle this console", ConsoleRequest::Console},
+    {"mouselook", "toggle mouse look", ConsoleRequest::Mouselook},
+    {"save", "save the run", ConsoleRequest::Save},
+    {"load", "load the saved run", ConsoleRequest::Load},
+    {"interact", "take the offered job / use what is in front", ConsoleRequest::Interact},
+    {"journal", "toggle the desire journal", ConsoleRequest::Journal},
+    {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
+};
+
+constexpr std::uint32_t request_bit(ConsoleRequest r) {
+    return 1u << static_cast<std::uint32_t>(r);
+}
+
+bool cmd_request(game::ConsoleContext& ctx, int, const char* const* argv, char* out,
+                 std::size_t cap) {
+    for (const RequestRow& row : kRequestRows) {
+        if (!text_eq(argv[0], row.name)) continue;
+        static_cast<WindowConsole&>(ctx).requestBits |= request_bit(row.req);
+        std::snprintf(out, cap, "%s: requested", row.name);
+        return true;
+    }
+    return false;
+}
+
+bool cmd_answer(game::ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+                std::size_t cap) {
+    char* end = nullptr;
+    const long n = argc >= 2 ? std::strtol(argv[1], &end, 10) : 0;
+    if (argc < 2 || end == argv[1] || (end && *end) || n < 1 || n > 64) {
+        std::snprintf(out, cap, "usage: answer <n> — номер ответа открытого разговора, с 1");
+        return false;
+    }
+    static_cast<WindowConsole&>(ctx).convAnswer = static_cast<int>(n - 1);
+    std::snprintf(out, cap, "answer: %ld — requested", n);
+    return true;
+}
+
 }
 
 void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v) {
-    const game::ActionId a =
-        v < game::kVerbCount ? game::kVerbAction[v] : game::kActionCount;
-    const bool windowed = a < game::kActionCount;
-    const char* what = windowed               ? game::kActionNames[a]
-                       : v < game::kVerbCount ? game::kVerbNames[v]
-                                              : "?";
     if (r == game::DeedRefusal::None) {
         if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
-        if (!windowed) {
-            std::fprintf(stderr, "[deed] начато: %s\n", what);
-            return;
-        }
-        ctx.deedBody = ctx.player;
-        const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player);
-        const std::uint32_t len =
-            act != nullptr ? game::act_slot(*act, game::ActSlot::Body).durTicks : 0u;
-        std::fprintf(stderr, "[deed] начато: %s (%.1f с)\n", what,
-                     static_cast<double>(len) * static_cast<double>(kSimDt));
+        if (game::kVerbAction[v] < game::kActionCount) ctx.deedBody = ctx.player;
         return;
     }
     if (ctx.deedNote && ctx.deedNoteCap > 0) {
@@ -123,26 +156,16 @@ void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v) {
                       game::deed_refusal_text(r));
     }
     ctx.deedNoteAt = ctx.simTick;
-    std::fprintf(stderr, "[deed] отказ: %s — %s\n", what,
-                 ctx.deedNote ? ctx.deedNote : "");
 }
 
 void register_shell_commands(game::Console& console) {
-    if (!game::console_register_defaults(console))
-        std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
-}
-
-void refresh_console_ctx(ConsoleShellCtx& ctx) {
-    ctx.consoleCtx.cond = &ctx.condView;
-    ctx.consoleCtx.ecs = &ctx.reg;
-    ctx.consoleCtx.pool = &ctx.pool;
-    ctx.consoleCtx.stack = &ctx.stack;
-    ctx.consoleCtx.floors = &ctx.registry;
-    ctx.consoleCtx.player = ctx.player;
-    ctx.consoleCtx.currentFloor = ctx.currentFloor;
-    ctx.consoleCtx.tick = ctx.simTick;
-    ctx.consoleCtx.godWanted = &ctx.godWanted;
-    ctx.consoleCtx.streamer = &ctx.streamer;
+    bool ok = game::console_register_defaults(console);
+    for (const RequestRow& row : kRequestRows)
+        ok &= console.add({row.name, row.name, row.help, cmd_request, nullptr});
+    ok &= console.add({"answer", "answer <n>",
+                       "pick answer n of the open conversation (same request as a click)",
+                       cmd_answer, nullptr});
+    if (!ok) std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
 }
 
 void step_focus_pick(ConsoleShellCtx& ctx) {
@@ -270,41 +293,26 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
 }
 
 void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
-    if (ctx.execScript != nullptr && *ctx.execScript && ctx.shell.playing() &&
-        ctx.reg.valid(ctx.player) && ctx.simTick >= ctx.execResumeTick) {
-        char line[256];
-        std::size_t n = 0;
-        bool blank = true;
-        while (*ctx.execScript && *ctx.execScript != ';') {
-            if (*ctx.execScript != ' ' && *ctx.execScript != '\t') blank = false;
-            if (!blank && n + 1 < sizeof line) line[n++] = *ctx.execScript;
-            ++ctx.execScript;
-        }
-        if (*ctx.execScript == ';') ++ctx.execScript;
-        line[n] = '\0';
-        if (!blank) {
-            char msg[256];
-            ctx.console.exec(ctx.consoleCtx, line, msg, sizeof msg);
-            ctx.consoleLog.push_back(std::string("> ") + line);
-            if (msg[0]) ctx.consoleLog.push_back(msg);
-            ctx.execResumeTick = ctx.simTick + ctx.consoleCtx.waitTicks;
-        }
+    char line[256];
+    char msg[256];
+    if (ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
+        game::script_step(ctx.console, ctx.consoleCtx, ctx.script, line, sizeof line, msg,
+                          sizeof msg)) {
+        ctx.consoleLog.push_back(std::string("> ") + line);
+        if (msg[0]) ctx.consoleLog.push_back(msg);
     }
-    ctx.consoleCtx.waitTicks = 0;
-    if (ctx.consoleCtx.useItem != game::kInvalidItem) {
-        ctx.useItemWanted = ctx.consoleCtx.useItem;
-        ctx.consoleCtx.useItem = game::kInvalidItem;
+    if (const game::LearnResult learnt = std::exchange(ctx.consoleCtx.learnt, {});
+        learnt.source < game::kCraftSourceCount) {
+        if (ctx.deedNote && ctx.deedNoteCap > 0)
+            std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s +%u",
+                          game::kCraftSourceText[learnt.source], learnt.learned);
+        ctx.deedNoteAt = ctx.simTick;
     }
-    if (ctx.consoleCtx.convAnswer >= 0) {
-        ctx.convAnswerWanted = ctx.consoleCtx.convAnswer;
-        ctx.consoleCtx.convAnswer = -1;
-    }
+    if (ctx.consoleCtx.convAnswer >= 0)
+        ctx.convAnswerWanted = std::exchange(ctx.consoleCtx.convAnswer, -1);
 
-    using game::ConsoleRequest;
-    const std::uint32_t reqs = ctx.consoleCtx.take_requests();
-    const auto has = [&](ConsoleRequest r) {
-        return (reqs & game::request_bit(r)) != 0;
-    };
+    const std::uint32_t reqs = std::exchange(ctx.consoleCtx.requestBits, 0u);
+    const auto has = [&](ConsoleRequest r) { return (reqs & request_bit(r)) != 0; };
     if (has(ConsoleRequest::Quit)) ctx.running = false;
     if (ctx.shotPath && has(ConsoleRequest::Menu)) {
         std::fprintf(stderr,
@@ -352,7 +360,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
                                ctx.shell.window == UiWindow::None &&
                                !ctx.showConsole);
     }
-    if (has(ConsoleRequest::Relief)) ctx.reliefWanted = true;
     if (has(ConsoleRequest::Save)) ctx.saveWanted = true;
     if (has(ConsoleRequest::Load)) ctx.loadWanted = true;
     if (has(ConsoleRequest::Journal)) {
@@ -362,22 +369,7 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
                                ctx.shell.window == UiWindow::None &&
                                !ctx.showConsole);
     }
-    if (has(ConsoleRequest::Throw)) ctx.throwWanted = true;
-    if (has(ConsoleRequest::Interact)) {
-        ctx.interactWanted = true;
-    }
-}
-
-void step_console_carve(ConsoleShellCtx& ctx) {
-    if (ctx.consoleCtx.carveEnergy > 0.0f && ctx.reg.valid(ctx.player) &&
-        ctx.reg.all_of<Look>(ctx.player)) {
-        const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
-        const vec3 fwd = ctx.reg.get<const Look>(ctx.player).dir;
-        (void)ctx.carves.push(ppos.x + fwd.x, ppos.y + fwd.y, ppos.z + fwd.z,
-                              ctx.consoleCtx.carveEnergy,
-                              static_cast<std::uint32_t>(ctx.simTick));
-        ctx.consoleCtx.carveEnergy = 0.0f;
-    }
+    if (has(ConsoleRequest::Interact)) ctx.interactWanted = true;
 }
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
@@ -577,62 +569,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             std::fprintf(stderr,
                          "[разговор] t=%llu ответ %d: разговор не открыт\n",
                          static_cast<unsigned long long>(ctx.simTick), pick + 1);
-        }
-    }
-
-    if (ctx.reliefWanted || ctx.useItemWanted != game::kInvalidItem) {
-        const bool relief = ctx.reliefWanted;
-        const game::ItemId useItem = ctx.useItemWanted;
-        ctx.reliefWanted = false;
-        ctx.useItemWanted = game::kInvalidItem;
-        const auto* nrU = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<game::NpcRef>(ctx.player)
-                              : nullptr;
-        if (nrU != nullptr && ctx.pool.valid(nrU->id) &&
-            ctx.activeLayer != kInvalidLayer) {
-            if (relief) {
-                game::Deed here;
-                here.verb = game::kVerbToilet;
-                ctx.deeds.push_back(here);
-            }
-            if (useItem != game::kInvalidItem) {
-                const game::VerbId v = game::serve_item_verb(useItem);
-                if (v < game::kVerbCount) {
-                    const game::Inventory& inv = ctx.pool.inventory(nrU->id);
-                    std::uint32_t cell = 0;
-                    while (cell < game::kInvSlots &&
-                           (inv.slots[cell].item != useItem || inv.slots[cell].count == 0))
-                        ++cell;
-                    game::Deed own;
-                    own.object = game::bag_ref(cell);
-                    own.verb = v;
-                    ctx.deeds.push_back(own);
-                } else if (game::craft_source_for_item(useItem) !=
-                           game::kCraftSourceCount) {
-                    const game::LearnResult lr = game::craft_learn_from_item(
-                        ctx.crafting, ctx.pool.inventory(nrU->id), useItem);
-                    std::fprintf(
-                        stderr,
-                        "[крафт] чертёж %s: источник %s, выучено %u, "
-                        "израсходован %d, известно %u\n",
-                        game::item_name(useItem),
-                        lr.source < game::kCraftSourceCount
-                            ? game::kCraftSourceIds[lr.source]
-                            : "нет",
-                        static_cast<unsigned>(lr.learned),
-                        lr.consumed ? 1 : 0,
-                        game::craft_known_count(ctx.crafting));
-                    if (lr.source < game::kCraftSourceCount) {
-                        if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                            std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                          "%s +%u",
-                                          game::kCraftSourceText[lr.source],
-                                          static_cast<unsigned>(lr.learned));
-                        }
-                        ctx.deedNoteAt = ctx.simTick;
-                    }
-                }
-            }
         }
     }
 

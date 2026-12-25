@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "app/console.h"
 #include "app/craft_ui.h"
 #include "app/hud_ui.h"
 #include "core/rng.h"
@@ -17,6 +16,7 @@
 #include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
+#include "input/text/console.h"
 #include "render/conversation_ui.h"
 #include "sim/camera.h"
 #include "world/level_stack.h"
@@ -128,7 +128,6 @@ struct GameUiDispatchCtx {
     std::uint64_t deedNoteAt = 0;
     const char* saveLine = nullptr;
 
-    game::ItemId& useItemWanted;
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;
     TellerUiRequest& pendingTeller;
@@ -142,7 +141,6 @@ struct GameUiDispatchCtx {
     bool& pauseMenuReturnWanted;
 
     void* cbUser = nullptr;
-    void (*refreshConsoleCtx)(void*) = nullptr;
     bool (*startLiftRide)(void*, int dst, int hub) = nullptr;
     void (*drawSettingsPage)(void*) = nullptr;
 };

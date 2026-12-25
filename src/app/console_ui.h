@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/console.h"
+#include "input/text/console.h"
 #include <string>
 #include <vector>
 

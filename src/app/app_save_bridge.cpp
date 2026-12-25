@@ -171,12 +171,10 @@ void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.barterOffer = game::BarterOffer{};
     ctx.attackHeld = false;
     ctx.rmbHeld = false;
-    ctx.reliefWanted = false;
-    ctx.useItemWanted = game::kInvalidItem;
     ctx.pendingCraftReq = CraftUiRequest{};
     ctx.pendingBarter = BarterUiPending{};
     ctx.pendingTeller = TellerUiRequest{};
-    ctx.throwWanted = false;
+    ctx.seatButtons = 0;
     ctx.deeds.clear();
     ctx.saveWanted = false;
     lift.rideAutosaveArmed = false;

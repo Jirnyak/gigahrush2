@@ -331,7 +331,12 @@ giga_ladder_wall(${GIGA_GAME_SOURCES})
 target_link_libraries(giga_game PUBLIC giga_core)
 giga_target_flags(giga_game OFF)
 
-add_executable(giga_headless tools/giga_headless.cpp)
+# Текстовый клиент стыка ввода: разбор команд стенда, один на игру с окном и без него; окно берёт
+# те же файлы своим обходом src/input. Не библиотека: доска ядра видит зовущих только в целях
+# gigahrush2 и giga_audio, двери, которые зовёт один клиент, она сочла бы дверями без вызова.
+file(GLOB GIGA_TEXT_CLIENT_SOURCES CONFIGURE_DEPENDS src/input/text/*.cpp)
+giga_ladder_wall(${GIGA_TEXT_CLIENT_SOURCES})
+add_executable(giga_headless tools/giga_headless.cpp ${GIGA_TEXT_CLIENT_SOURCES})
 target_link_libraries(giga_headless PRIVATE giga_game giga_src)
 giga_target_flags(giga_headless OFF)
 

@@ -1,4 +1,4 @@
-#include "app/console.h"
+#include "input/text/console.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -7,23 +7,26 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "app/console_put.h"
+#include "core/text.h"
+#include "core/tick.h"
+#include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/action_table.h"
+#include "game/body_pose.h"
+#include "game/body_sheet.h"
+#include "game/condition.h"
+#include "game/core.h"
 #include "game/effect.h"
 #include "game/embody.h"
 #include "game/encumbrance.h"
-#include "game/save.h"
-#include "game/condition.h"
 #include "game/npc_pool.h"
-#include "game/body_pose.h"
-#include "game/body_sheet.h"
 #include "game/rpg.h"
-#include "game/wear.h"
+#include "game/save.h"
+#include "game/serve.h"
 #include "game/xp.h"
+#include "input/text/console_put.h"
 #include "sim/camera.h"
 #include "sim/physics.h"
-#include "core/text.h"
-#include "core/wrap.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -127,6 +130,60 @@ std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
     return cmd->complete(ctx, wordsBefore, wordStart, out, cap);
 }
 
+void console_bind(ConsoleContext& ctx, Core& core) {
+    ctx.cond = &core.condView;
+    ctx.ecs = &core.floor.reg;
+    ctx.pool = &core.tower.pool;
+    ctx.stack = &core.floor.stack;
+    ctx.floors = &core.tower.registry;
+    ctx.streamer = &core.streamer;
+    ctx.crafting = &core.tower.crafting;
+    ctx.carves = &core.floor.combatCarves;
+    ctx.carveScratch = &core.floor.carveScratch;
+    ctx.player = core.floor.player;
+    ctx.currentFloor = core.floor.number;
+    ctx.tick = core.tower.passport.tick;
+}
+
+bool script_step(Console& con, ConsoleContext& ctx, ExecScript& script, char* line,
+                 std::size_t lineCap, char* out, std::size_t cap) {
+    if (script.over() || ctx.tick < script.resumeTick) return false;
+    std::size_t n = 0;
+    bool blank = true;
+    for (; *script.rest && *script.rest != ';'; ++script.rest) {
+        if (*script.rest != ' ' && *script.rest != '\t') blank = false;
+        if (!blank && n + 1 < lineCap) line[n++] = *script.rest;
+    }
+    if (*script.rest == ';') ++script.rest;
+    line[n] = '\0';
+    if (blank) return false;
+    ctx.waitTicks = 0;
+    ++script.said;
+    if (!con.exec(ctx, line, out, cap)) ++script.refused;
+    script.resumeTick = ctx.tick + ctx.waitTicks;
+    return true;
+}
+
+void seat_print(const Core& core) {
+    const VerbId v = core.floor.seat.acted;
+    if (v >= kVerbCount) return;
+    const ActionId a = kVerbAction[v];
+    const char* const what = a < kActionCount ? kActionNames[a] : kVerbNames[v];
+    if (core.floor.seat.refused != DeedRefusal::None) {
+        std::fprintf(stderr, "[deed] отказ: %s — %s\n", what,
+                     deed_refusal_text(core.floor.seat.refused));
+        return;
+    }
+    if (a >= kActionCount) {
+        std::fprintf(stderr, "[deed] начато: %s\n", what);
+        return;
+    }
+    const Acting* const act = core.floor.reg.try_get<const Acting>(core.floor.player);
+    const std::uint32_t len = act != nullptr ? act_slot(*act, ActSlot::Body).durTicks : 0u;
+    std::fprintf(stderr, "[deed] начато: %s (%.1f с)\n", what,
+                 static_cast<double>(len) * static_cast<double>(kSimDt));
+}
+
 namespace {
 
 bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
@@ -169,28 +226,6 @@ bool cmd_noclip(ConsoleContext& ctx, int, const char* const*, char* out,
     put(out, cap, on ? "noclip ON (fly)" : "noclip OFF (walk)");
     return true;
 }
-
-struct RequestRow {
-    const char* name;
-    const char* help;
-    ConsoleRequest req;
-};
-
-constexpr RequestRow kRequestRows[] = {
-    {"menu", "toggle the pause menu", ConsoleRequest::Menu},
-    {"quit", "quit to desktop", ConsoleRequest::Quit},
-    {"hud", "toggle the frame rate line", ConsoleRequest::Hud},
-    {"console", "toggle this console", ConsoleRequest::Console},
-    {"mouselook", "toggle mouse look", ConsoleRequest::Mouselook},
-    {"save", "save the run", ConsoleRequest::Save},
-    {"load", "load the saved run", ConsoleRequest::Load},
-    {"relief", "relieve bladder and bowel here (a deed, takes time)", ConsoleRequest::Relief},
-    {"interact", "take the offered job / use what is in front",
-     ConsoleRequest::Interact},
-    {"grenade", "pull the pin on the best grenade carried", ConsoleRequest::Throw},
-    {"journal", "toggle the desire journal", ConsoleRequest::Journal},
-    {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
-};
 
 BodySheet seat_sheet(ConsoleContext& ctx) {
     return ctx.ecs != nullptr && ctx.pool != nullptr
@@ -288,19 +323,6 @@ std::uint32_t complete_perk(const ConsoleContext&, int argIndex, const char* pre
     return n;
 }
 
-bool cmd_request(ConsoleContext& ctx, int, const char* const* argv, char* out,
-                 std::size_t cap) {
-    for (const RequestRow& row : kRequestRows) {
-        if (!text_eq(argv[0], row.name)) continue;
-        ctx.requestBits |= request_bit(row.req);
-        if (out && cap) std::snprintf(out, cap, "%s: requested", row.name);
-        return true;
-    }
-    // unreachable via a registered name
-    put(out, cap, "request: unknown row");
-    return false;
-}
-
 bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
     if (argc != 2) {
@@ -314,7 +336,16 @@ bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
             std::snprintf(out, cap, "carve: '%s' is not an energy (joules)", argv[1]);
         return false;
     }
-    ctx.carveEnergy = energy;
+    if (!has_player(ctx) || !ctx.ecs->all_of<Look>(ctx.player)) {
+        put(out, cap, "carve: no live player");
+        return false;
+    }
+    const vec3 at = ctx.ecs->get<const Transform>(ctx.player).pos +
+                    ctx.ecs->get<const Look>(ctx.player).dir;
+    if (!ctx.carves->push(at.x, at.y, at.z, energy, static_cast<std::uint32_t>(ctx.tick))) {
+        put(out, cap, "carve: очередь ударов этого тика полна");
+        return false;
+    }
     if (out && cap)
         std::snprintf(out, cap, "carve: %.0f J — next tick", static_cast<double>(energy));
     return true;
@@ -447,19 +478,10 @@ bool cmd_equip(ConsoleContext& ctx, int argc, const char* const* argv,
     deed.verb = kVerbWear;
     deed.slot = static_cast<std::uint8_t>(
         to != EquipSlot::None || !item_valid(item) ? to : role_slot(item_def(item).equipRole));
-    if (!wear(*ctx.ecs, *ctx.pool, ctx.player, id, deed)) {
-        if (out && cap)
-            std::snprintf(out, cap, "equip: slot %ld is empty or not wearable there",
-                          idx);
-        return false;
-    }
-    const Equipped& eq = ctx.ecs->get<const Equipped>(ctx.player);
-    const char* row = "?";
-    for (std::size_t r = 0; r < kPersonSlots; ++r)
-        if (eq.at[r] == cell) row = slot_name(slot_of_row(r));
+    ctx.deeds.push_back(deed);
     if (out && cap)
-        std::snprintf(out, cap, "equipped: %s (slot %ld) -> %s",
-                      item_name(inv.slots[idx].item), idx, row);
+        std::snprintf(out, cap, "equip: %s (slot %ld) — requested",
+                      item_valid(item) ? item_name(item) : "пусто", idx);
     return true;
 }
 
@@ -475,8 +497,8 @@ bool cmd_unequip(ConsoleContext& ctx, int argc, const char* const* argv,
     Deed deed;
     deed.verb = kVerbWear;
     deed.slot = static_cast<std::uint8_t>(slot);
-    (void)wear(*ctx.ecs, *ctx.pool, ctx.player, id, deed);
-    if (out && cap) std::snprintf(out, cap, "unequipped %s", argv[1]);
+    ctx.deeds.push_back(deed);
+    if (out && cap) std::snprintf(out, cap, "unequip: %s — requested", argv[1]);
     return true;
 }
 
@@ -513,26 +535,30 @@ bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
             std::snprintf(out, cap, "use: unknown item '%s' — Tab lists ids", argv[1]);
         return false;
     }
-    if (inventory_count(ctx.pool->inventory(id), item) == 0) {
+    const Inventory& bag = ctx.pool->inventory(id);
+    std::uint32_t cell = 0;
+    while (cell < kInvSlots &&
+           (item_row(bag.slots[cell].item) != item_row(item) || bag.slots[cell].count == 0))
+        ++cell;
+    if (cell == kInvSlots) {
         if (out && cap)
             std::snprintf(out, cap, "use: в сумке нет %s", item_name(item));
         return false;
     }
-    ctx.useItem = item;
-    if (out && cap) std::snprintf(out, cap, "use: %s — requested", item_name(item));
+    return use_cell(ctx, cell, out, cap);
+}
+
+bool cmd_relief(ConsoleContext& ctx, int, const char* const*, char* out, std::size_t cap) {
+    NpcId id{};
+    if (!equip_ctx(ctx, "relief", out, cap, &id)) return false;
+    ctx.deeds.push_back(Deed{.verb = kVerbToilet});
+    put(out, cap, "relief: requested");
     return true;
 }
 
-bool cmd_answer(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-                std::size_t cap) {
-    char* end = nullptr;
-    const long n = argc >= 2 ? std::strtol(argv[1], &end, 10) : 0;
-    if (argc < 2 || end == argv[1] || (end && *end) || n < 1 || n > 64) {
-        put(out, cap, "usage: answer <n> — номер ответа открытого разговора, с 1");
-        return false;
-    }
-    ctx.convAnswer = static_cast<int>(n - 1);
-    if (out && cap) std::snprintf(out, cap, "answer: %ld — requested", n);
+bool cmd_grenade(ConsoleContext& ctx, int, const char* const*, char* out, std::size_t cap) {
+    ctx.buttons |= bit(Button::ThrowBag);
+    put(out, cap, "grenade: requested");
     return true;
 }
 
@@ -794,6 +820,37 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
 
 }
 
+bool use_cell(ConsoleContext& ctx, std::uint32_t cell, char* out, std::size_t cap) {
+    NpcId id{};
+    if (!equip_ctx(ctx, "use", out, cap, &id)) return false;
+    Inventory& bag = ctx.pool->inventory(id);
+    const ItemId item = cell < kInvSlots ? bag.slots[cell].item : kInvalidItem;
+    if (!item_valid(item)) {
+        put(out, cap, "use: ячейка пуста");
+        return false;
+    }
+    if (const VerbId verb = serve_item_verb(item); verb < kVerbCount) {
+        ctx.deeds.push_back(Deed{.object = bag_ref(cell), .verb = verb});
+        if (out && cap) std::snprintf(out, cap, "use: %s — requested", item_name(item));
+        return true;
+    }
+    if (craft_source_for_item(item) == kCraftSourceCount) {
+        if (out && cap)
+            std::snprintf(out, cap, "use: у %s нет своего действия", item_name(item));
+        return false;
+    }
+    ctx.learnt = craft_learn_from_item(*ctx.crafting, bag, item);
+    if (out && cap)
+        std::snprintf(out, cap,
+                      "use: чертёж %s — источник %s, выучено %u, израсходован %d, известно %u",
+                      item_name(item),
+                      ctx.learnt.source < kCraftSourceCount ? kCraftSourceIds[ctx.learnt.source]
+                                                            : "нет",
+                      ctx.learnt.learned, ctx.learnt.consumed ? 1 : 0,
+                      craft_known_count(*ctx.crafting));
+    return true;
+}
+
 bool console_register_defaults(Console& con) {
     bool ok = true;
     ok &= con.add({"help", "help", "list every command", cmd_help, nullptr});
@@ -814,9 +871,10 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"use", "use <item>",
                    "use an item from the pack (same door as the inventory key)",
                    cmd_use, complete_item});
-    ok &= con.add({"answer", "answer <n>",
-                   "pick answer n of the open conversation (same request as a click)",
-                   cmd_answer, nullptr});
+    ok &= con.add({"relief", "relief", "relieve bladder and bowel here (a deed, takes time)",
+                   cmd_relief, nullptr});
+    ok &= con.add({"grenade", "grenade", "pull the pin on the best grenade carried", cmd_grenade,
+                   nullptr});
     ok &= con.add({"wait", "wait <ticks>", "pause an --exec script for sim ticks",
                    cmd_wait, nullptr});
     ok &= con.add({"gear", "gear",
@@ -828,8 +886,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"unequip", "unequip <lmb|rmb|<body part>>",
                    "clear an equip decision back to fists/none",
                    cmd_unequip, nullptr});
-    for (const RequestRow& row : kRequestRows)
-        ok &= con.add({row.name, row.name, row.help, cmd_request, nullptr});
     ok &= con.add({"attr", "attr [str|agi|int|cha|wil|end|vit|spd]",
                    "list the sheet, or spend one unspent attribute point",
                    cmd_attr, complete_attr});

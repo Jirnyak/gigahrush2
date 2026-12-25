@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "app/app_camera.h"
@@ -23,7 +24,6 @@
 #include "app/app_render_frame.h"
 #include "app/app_save_bridge.h"
 #include "app/app_ui_dispatch.h"
-#include "app/console.h"
 #include "app/cpuid_guard.h"
 #include "app/craft_ui.h"
 #include "app/crash_log.h"
@@ -61,6 +61,7 @@
 #include "game/npc_pool.h"
 #include "input/input.h"
 #include "input/keybind.h"
+#include "input/text/console.h"
 #include "render/material_textures.h"
 #include "render/gpu_medium_pass.h"
 #include "world/medium.h"
@@ -151,8 +152,7 @@ int main(int argc, char** argv) {
     const bool hasCustomAng = cli.hasCustomAng;
     const float customYaw = cli.customYaw;
     const float customPitch = cli.customPitch;
-    const char* execScript = cli.execScript;
-    std::uint64_t execResumeTick = 0;
+    game::ExecScript script{.rest = cli.execScript};
     bool showHud = false;
     const bool noCrt = cli.noCrt;
     bool vrMode = cli.vrMode;
@@ -411,7 +411,6 @@ int main(int argc, char** argv) {
     LayerId& doorDirtyBuiltLayer = core.floor.doorDirtyBuiltLayer;
     game::Focus g_focus;
     bool interactWanted = false;
-    bool throwWanted = false;
 
     Entity& player = core.floor.player;
     LayerId& activeLayer = core.floor.layer;
@@ -449,8 +448,6 @@ int main(int argc, char** argv) {
     bool attackHeld = false;
     bool rmbHeld = false;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
-    bool reliefWanted = false;
-    game::ItemId useItemWanted = game::kInvalidItem;
     CraftUiRequest pendingCraftReq{};
     using giga::app::BarterUiPending;
     BarterUiPending pendingBarter{};
@@ -473,7 +470,8 @@ int main(int argc, char** argv) {
     std::vector<JournalRow> journalRows;
     ConvUiState convUi{};
     game::BarterOffer barterOffer{};
-    std::vector<game::Deed> seatDeeds;
+    giga::app::WindowConsole consoleCtx;
+    std::vector<game::Deed>& seatDeeds = consoleCtx.deeds;
     char dealLine[160] = {};
     Entity tellerEntity = entt::null;
     char consoleInput[256] = {};
@@ -549,12 +547,10 @@ int main(int argc, char** argv) {
         .barterOffer = barterOffer,
         .attackHeld = attackHeld,
         .rmbHeld = rmbHeld,
-        .reliefWanted = reliefWanted,
-        .useItemWanted = useItemWanted,
         .pendingCraftReq = pendingCraftReq,
         .pendingBarter = pendingBarter,
         .pendingTeller = pendingTeller,
-        .throwWanted = throwWanted,
+        .seatButtons = consoleCtx.buttons,
         .deeds = seatDeeds,
         .saveWanted = saveWanted,
         .loadWanted = loadWanted,
@@ -648,9 +644,6 @@ int main(int argc, char** argv) {
     } else
         std::fprintf(stderr, "[audio] звук ВЫКЛЮЧЕН (%s) — устройство не открыто\n",
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
-
-    game::ConsoleContext consoleCtx;
-    consoleCtx.carveScratch = &core.floor.carveScratch;
 
     game::KeybindTable binds;
     if (!game::keybind_register_defaults(binds))
@@ -753,6 +746,7 @@ int main(int argc, char** argv) {
         }
     };
     bool godWanted = false;
+    consoleCtx.godWanted = &godWanted;
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
             reg.emplace<game::GodMode>(player);
@@ -768,8 +762,6 @@ int main(int argc, char** argv) {
         .reg = reg,
         .pool = pool,
         .stack = stack,
-        .registry = registry,
-        .streamer = streamer,
         .bus = bus,
         .noiseField = noiseField,
         .doors = doors,
@@ -788,28 +780,22 @@ int main(int argc, char** argv) {
         .consoleLog = consoleLog,
         .binds = binds,
         .rebindCapture = rebindCapture,
-        .carves = core.floor.combatCarves,
         .player = player,
         .activeLayer = activeLayer,
         .currentFloor = currentFloor,
         .simTick = simTick,
         .running = running,
-        .godWanted = godWanted,
         .shotPath = shotPath,
         .shotFramesSeen = shotState.framesSeen,
-        .execScript = execScript,
-        .execResumeTick = execResumeTick,
+        .script = script,
         .showHud = showHud,
         .showConsole = showConsole,
         .consoleFocus = consoleFocus,
         .attackHeld = attackHeld,
         .rmbHeld = rmbHeld,
-        .reliefWanted = reliefWanted,
         .saveWanted = saveWanted,
         .loadWanted = loadWanted,
-        .throwWanted = throwWanted,
         .interactWanted = interactWanted,
-        .useItemWanted = useItemWanted,
         .lootEntity = lootEntity,
         .lootIsCorpse = lootIsCorpse,
         .lootIsBarter = lootIsBarter,
@@ -950,7 +936,7 @@ int main(int argc, char** argv) {
         giga::app::step_focus_pick(consoleShellCtx);
         if (frameDt > 0.1f) frameDt = 0.1f;
         if (shotStep > 0) frameDt = static_cast<float>(shotStep) * kSimDt;
-        giga::app::refresh_console_ctx(consoleShellCtx);
+        game::console_bind(consoleCtx, core);
         giga::app::poll_sdl_events(consoleShellCtx);
         giga::app::step_exec_and_console_requests(consoleShellCtx);
 
@@ -1067,7 +1053,6 @@ int main(int argc, char** argv) {
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
                 consoleShellCtx.simTick = simTick;
-                giga::app::step_console_carve(consoleShellCtx);
                 giga::app::step_player_interact_and_ui_requests(
                     consoleShellCtx);
                 const bool uiHolds = showConsole || shell.window != UiWindow::None;
@@ -1092,14 +1077,14 @@ int main(int argc, char** argv) {
                     cmd.buttons |= game::bit(game::Button::HandL);
                 if (handsLive && (rmbHeld || input.hand_right_held()))
                     cmd.buttons |= game::bit(game::Button::HandR);
-                if (throwWanted) cmd.buttons |= game::bit(game::Button::ThrowBag);
-                throwWanted = false;
+                cmd.buttons |= std::exchange(consoleCtx.buttons, 0u);
                 if (!seatDeeds.empty()) {
                     cmd.act = seatDeeds.front();
                     seatDeeds.erase(seatDeeds.begin());
                 }
                 core.floor.seat.cmd = cmd;
                 game::core_tick(core);
+                game::seat_print(core);
                 if (core.floor.seat.acted < game::kVerbCount)
                     giga::app::deed_say(consoleShellCtx, core.floor.seat.refused,
                                         core.floor.seat.acted);
@@ -1264,12 +1249,12 @@ int main(int argc, char** argv) {
             consoleShellCtx.activeLayer = activeLayer;
             consoleShellCtx.currentFloor = currentFloor;
             consoleShellCtx.simTick = simTick;
+            game::console_bind(consoleCtx, core);
             struct UiDispatchCb {
-                giga::app::ConsoleShellCtx& con;
                 giga::app::SaveBridgeCtx& save;
                 giga::app::LiftRideState& lift;
                 decltype(draw_settings_page)& drawSettings;
-            } uiCb{consoleShellCtx, saveCtx, liftRide, draw_settings_page};
+            } uiCb{saveCtx, liftRide, draw_settings_page};
             giga::app::GameUiDispatchCtx uiCtx{
                 .reg = reg,
                 .pool = pool,
@@ -1333,7 +1318,6 @@ int main(int argc, char** argv) {
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
                 .saveLine = saveLine,
-                .useItemWanted = useItemWanted,
                 .pendingCraftReq = pendingCraftReq,
                 .pendingBarter = pendingBarter,
                 .pendingTeller = pendingTeller,
@@ -1345,11 +1329,6 @@ int main(int argc, char** argv) {
                 .reincarnateWanted = reincarnateWanted,
                 .pauseMenuReturnWanted = pauseMenuReturnWanted,
                 .cbUser = &uiCb,
-                .refreshConsoleCtx =
-                    [](void* u) {
-                        giga::app::refresh_console_ctx(
-                            static_cast<UiDispatchCb*>(u)->con);
-                    },
                 .startLiftRide =
                     [](void* u, int dst, int hub) -> bool {
                         auto* cb = static_cast<UiDispatchCb*>(u);
