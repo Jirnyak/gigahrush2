@@ -323,6 +323,24 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 3125, 0, 4, 0, 37, 0, 150, 150, 150, 255, 0 },
     // [158] trubnyy_avtomat_shot
     PropDef{ 1067, 0, 4, 0, 15, 0, 150, 150, 150, 255, 0 },
+    // [159] air_compressor
+    PropDef{ 135000, 0, 0, 0, 20, 0, 1200, 536, 900, 2, 0 },
+    // [160] airlock_console
+    PropDef{ 180000, 0, 0, 0, 11, 0, 1638, 934, 1492, 3, 0 },
+    // [161] archive_shelf
+    PropDef{ 95000, 0, 0, 0, 11, 0, 964, 632, 2000, 7, 0 },
+    // [162] boiler_control_cabinet
+    PropDef{ 160000, 0, 0, 0, 20, 0, 1312, 638, 1888, 19, 0 },
+    // [163] diesel_generator
+    PropDef{ 640000, 60000, 0, 0, 20, 27, 1860, 947, 1506, 38, 0 },
+    // [164] exhaust_fan
+    PropDef{ 42000, 0, 0, 0, 33, 0, 934, 360, 934, 44, 0 },
+    // [165] filing_cabinet
+    PropDef{ 75000, 0, 0, 0, 11, 0, 877, 376, 1450, 46, 0 },
+    // [166] hand_truck
+    PropDef{ 24000, 0, 0, 0, 15, 0, 560, 609, 895, 59, 0 },
+    // [167] welding_unit
+    PropDef{ 145000, 10000, 0, 0, 15, 34, 702, 550, 1320, 126, 0 },
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -485,6 +503,15 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "kantselyarskiy_idol_shot",
     "chervie_avatar_shot",
     "trubnyy_avtomat_shot",
+    "air_compressor",
+    "airlock_console",
+    "archive_shelf",
+    "boiler_control_cabinet",
+    "diesel_generator",
+    "exhaust_fan",
+    "filing_cabinet",
+    "hand_truck",
+    "welding_unit",
 }};
 
 } // namespace giga::game

@@ -158,3 +158,12 @@ paupsina_web,Снаряд: Паупсина,Sphere,SimpleFall,fabric,10,0.1,0.1,
 kantselyarskiy_idol_shot,Снаряд: Канцелярский идол,Sphere,SimpleFall,fabric,2200,0.15,0.15,0.15,,
 chervie_avatar_shot,Снаряд: Червие,Sphere,SimpleFall,flesh,3125,0.15,0.15,0.15,,
 trubnyy_avtomat_shot,Снаряд: Трубный автомат,Sphere,SimpleFall,pipe_metal,1067,0.15,0.15,0.15,,
+air_compressor,Компрессор СО-7Б,Model,SimpleFall,door_steel,135000,,,,,
+airlock_console,Пульт гермошлюза,Model,SimpleFall,factory_wall,180000,,,,,
+archive_shelf,Архивный стеллаж,Model,SimpleFall,factory_wall,95000,,,,,
+boiler_control_cabinet,Щит управления котлом,Model,SimpleFall,door_steel,160000,,,,,
+diesel_generator,Дизель-генератор,Model,SimpleFall,door_steel,640000,,,,fuel,60
+exhaust_fan,Вытяжной вентилятор ВО-06,Model,SimpleFall,tin,42000,,,,,
+filing_cabinet,Картотека ОВБ,Model,SimpleFall,factory_wall,75000,,,,,
+hand_truck,Грузовая тележка,Model,SimpleFall,pipe_metal,24000,,,,,
+welding_unit,Сварочный пост,Model,SimpleFall,pipe_metal,145000,,,,methane,10
