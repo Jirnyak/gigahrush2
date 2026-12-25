@@ -2,7 +2,6 @@
 
 #include "core/rng.h"
 #include "core/wrap.h"
-#include "ecs/components.h"
 #include "world/anchor.h"
 #include "world/gravity.h"
 #include "world/lattice.h"

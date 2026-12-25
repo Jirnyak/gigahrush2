@@ -732,10 +732,6 @@ int cantina_s1_index(int number, std::uint32_t seed) {
     return ca_layout_of(seed, number).s1Idx;
 }
 
-int cantina_s2_index(int number, std::uint32_t seed) {
-    return ca_layout_of(seed, number).s2Idx;
-}
-
 CantinaRect cantina_s1_rect(int number, std::uint32_t seed) {
     return kS1Rects[ca_layout_of(seed, number).s1Idx];
 }

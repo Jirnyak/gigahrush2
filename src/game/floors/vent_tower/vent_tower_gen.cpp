@@ -368,7 +368,7 @@ void stamp_base_deck(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void stamp_tier_catwalks(MacroGrid& g, SubField<CellType>& sm,
+void stamp_tier_catwalks(World& world, MacroGrid& g, SubField<CellType>& sm,
                          const VtSeedLayout& lay) {
     for (int t = 1; t < kTierCount; ++t) {
         const int walkZ = kTierWalkZ[t];
@@ -458,10 +458,10 @@ void stamp_tier_catwalks(MacroGrid& g, SubField<CellType>& sm,
             const int sy = ds[1] * (6 * kSubDim + s);
             const int sz = 5 * kSubDim + (s * 3) / 2;
             for (int w = -1; w <= 1; ++w) {
-                put_sub(g, sm, kShaftCz, kShaftCz, kBaseZ, sx + w, sy, sz,
-                        mats().pipe_metal);
-                put_sub(g, sm, kShaftCz, kShaftCz, kBaseZ, sx, sy + w, sz - 1,
-                        mats().rust);
+                put_atom(world, kShaftCz, kShaftCz, kBaseZ, sx + w, sy, sz,
+                         mats().pipe_metal);
+                put_atom(world, kShaftCz, kShaftCz, kBaseZ, sx, sy + w, sz - 1,
+                         mats().rust);
             }
         }
     }
@@ -972,7 +972,7 @@ void generate_vent_tower_floor(World& world, int number, std::uint32_t seed) {
 
     stamp_base_deck(g, sm);
     stamp_central_turbines(g, sm, lay);
-    stamp_tier_catwalks(g, sm, lay);
+    stamp_tier_catwalks(world, g, sm, lay);
     stamp_switchback_tower(g, sm, kShaftCz - kRingIn - 1, kShaftCz - 2);
     stamp_switchback_tower(g, sm, kShaftCz + kRingIn, kShaftCz - 2);
     stamp_mach_rooms(g, sm);

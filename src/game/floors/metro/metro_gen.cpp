@@ -719,7 +719,7 @@ void met_stamp_kiosks_and_workshop(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
+void met_stamp_secrets(World& world, MacroGrid& g, SubField<CellType>& sm,
                        const MetSeedLayout& lay) {
     const CellType brick = met_mats().brick;
     const CellType plaster = met_mats().plaster;
@@ -833,11 +833,11 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
         const MetStationSpec& st = kMetStations[line];
         for (int bx : {st.x0 + 8, st.x0 + 24, st.x1 - 8}) {
             for (int s = 0; s < 32; ++s) {
-                put_sub(g, sm, bx, st.yPlatS0 + 1, 10, 4, s, s, pipe);
-                put_sub(g, sm, bx, st.yPlatN1 - 1, 10, 4, -s, s, pipe);
+                put_atom(world, bx, st.yPlatS0 + 1, 10, 4, s, s, pipe);
+                put_atom(world, bx, st.yPlatN1 - 1, 10, 4, -s, s, pipe);
                 if ((s & 3) == 0 && s > 0) {
-                    put_sub(g, sm, bx, st.yPlatS0 + 1, 10, 3, s, s - 1, rust);
-                    put_sub(g, sm, bx, st.yPlatN1 - 1, 10, 3, -s, s - 1, rust);
+                    put_atom(world, bx, st.yPlatS0 + 1, 10, 3, s, s - 1, rust);
+                    put_atom(world, bx, st.yPlatN1 - 1, 10, 3, -s, s - 1, rust);
                 }
             }
         }
@@ -951,7 +951,7 @@ void generate_metro_floor(World& world, int number, std::uint32_t seed) {
     met_stamp_tubing_and_tracks(g, sm);
     met_stamp_subway_cars(g, sm, lay);
     met_stamp_kiosks_and_workshop(g, sm);
-    met_stamp_secrets(g, sm, lay);
+    met_stamp_secrets(world, g, sm, lay);
     met_stamp_track_stairs(g, sm);
     met_stamp_platform_gallery(g, sm);
 }

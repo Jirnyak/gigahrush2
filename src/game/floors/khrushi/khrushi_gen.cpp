@@ -555,7 +555,7 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
         }
 }
 
-void stamp_pole(MacroGrid& g, SubField<CellType>& sm, const KhrushiPole& p) {
+void stamp_pole(World& world, const KhrushiPole& p) {
     const int bx = p.dx < 0 ? p.x - 1 : p.x;
     const int by = p.dy < 0 ? p.y - 1 : p.y;
     const int cx0 = (p.x - bx) * kSubDim;
@@ -566,44 +566,44 @@ void stamp_pole(MacroGrid& g, SubField<CellType>& sm, const KhrushiPole& p) {
     for (int H = 0; H < 3; ++H) {
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
-                put_sub(g, sm, bx, by, kKhrushiGroundCoord, px + dx, py + dy, H,
-                        H == 2 ? mats().rust : mats().dirty_concrete);
+                put_atom(world, bx, by, kKhrushiGroundCoord, px + dx, py + dy, H,
+                         H == 2 ? mats().rust : mats().dirty_concrete);
     }
     for (int H = 3; H < 9; ++H) {
         for (int a = 0; a <= 1; ++a) {
             const int sx = px + (p.dx ? 0 : a);
             const int sy = py + (p.dy ? 0 : a);
-            put_sub(g, sm, bx, by, kKhrushiGroundCoord, sx, sy, H,
-                    H < 5 ? mats().rust : mats().pipe_metal);
+            put_atom(world, bx, by, kKhrushiGroundCoord, sx, sy, H,
+                     H < 5 ? mats().rust : mats().pipe_metal);
         }
     }
     for (int H = 9; H <= kKhrushiPoleTopH; ++H)
-        put_sub(g, sm, bx, by, kKhrushiGroundCoord, px, py, H,
-                H == kKhrushiPoleTopH ? mats().rust : mats().pipe_metal);
+        put_atom(world, bx, by, kKhrushiGroundCoord, px, py, H,
+                 H == kKhrushiPoleTopH ? mats().rust : mats().pipe_metal);
     const int armH = kKhrushiPoleTopH - 1;
     for (int i = 0; i < 8; ++i) {
         const int ox = p.dx ? cx0 + (p.dx > 0 ? 5 + i : 2 - i) : px;
         const int oy = p.dy ? cy0 + (p.dy > 0 ? 5 + i : 2 - i) : py;
-        put_sub(g, sm, bx, by, kKhrushiGroundCoord, ox, oy, armH,
-                mats().pipe_metal);
+        put_atom(world, bx, by, kKhrushiGroundCoord, ox, oy, armH,
+                 mats().pipe_metal);
         if (i < 3) {
             const int braceH = armH - 2 + (i == 2 ? 1 : 0);
-            put_sub(g, sm, bx, by, kKhrushiGroundCoord, ox, oy, braceH,
-                    mats().rust);
+            put_atom(world, bx, by, kKhrushiGroundCoord, ox, oy, braceH,
+                     mats().rust);
         }
         if (i >= 5) {
             for (int w = -1; w <= 1; ++w) {
                 const int hx = ox + (p.dx ? 0 : w);
                 const int hy = oy + (p.dy ? 0 : w);
-                put_sub(g, sm, bx, by, kKhrushiGroundCoord, hx, hy,
-                        kKhrushiPoleTopH, mats().asbestos_slate);
+                put_atom(world, bx, by, kKhrushiGroundCoord, hx, hy,
+                         kKhrushiPoleTopH, mats().asbestos_slate);
             }
         }
     }
 }
 
-void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b,
-                    const std::vector<SkyBridge>& bridges) {
+void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
+                    const Building& b, const std::vector<SkyBridge>& bridges) {
     const int La = b.axis ? b.lenY : b.lenX;
     const int sections = building_sections(b);
     const int nStoreys = static_cast<int>(b.storeys);
@@ -722,11 +722,11 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b,
                         const int czc = kKhrushiGroundCoord + (H >> 3);
                         const int u = static_cast<int>(chip >> 8) % kSubDim;
                         if (b.axis)
-                            put_sub(g, sm, x, y, czc, side ? kSubDim - 1 : 0, u,
-                                    H & 7, mats().plaster);
+                            put_atom(world, x, y, czc, side ? kSubDim - 1 : 0, u,
+                                     H & 7, mats().plaster);
                         else
-                            put_sub(g, sm, x, y, czc, u, side ? kSubDim - 1 : 0,
-                                    H & 7, mats().plaster);
+                            put_atom(world, x, y, czc, u, side ? kSubDim - 1 : 0,
+                                     H & 7, mats().plaster);
                     }
                 }
             }
@@ -816,8 +816,8 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b,
         const int ry = celly(La - 1, 0);
         const int rebarH = topH - kStoreyRise;
         for (int i = 0; i < 6; ++i) {
-            put_sub(g, sm, rx, ry, kKhrushiGroundCoord, 2 + i, 2, rebarH + i, mats().rust);
-            put_sub(g, sm, rx, ry, kKhrushiGroundCoord, 6, 1 + i, rebarH + (i & 3), mats().rust);
+            put_atom(world, rx, ry, kKhrushiGroundCoord, 2 + i, 2, rebarH + i, mats().rust);
+            put_atom(world, rx, ry, kKhrushiGroundCoord, 6, 1 + i, rebarH + (i & 3), mats().rust);
         }
         const int debX = b.axis ? rx : rx + 1;
         const int debY = b.axis ? ry + 1 : ry;
@@ -842,7 +842,7 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b,
                 b.courtSign > 0 ? kBldgDepth * kSubDim - 1 - du : du;
             const int SX = b.axis ? dsub : fsub;
             const int SY = b.axis ? fsub : dsub;
-            put_sub(g, sm, b.x0, b.y0, kKhrushiGroundCoord, SX, SY, H, mat);
+            put_atom(world, b.x0, b.y0, kKhrushiGroundCoord, SX, SY, H, mat);
         };
         for (int s = 0; s + 1 < nStoreys; ++s) {
             const int base = s * kStoreyRise;
@@ -1526,14 +1526,15 @@ void generate_khrushi_floor(World& world, int number, std::uint32_t seed) {
         }
 
     for (const YardCollector& c : plan.collectors) stamp_yard_collector(g, sm, c);
-    for (const Building& b : plan.bldgs) stamp_building(g, sm, b, plan.bridges);
+    for (const Building& b : plan.bldgs)
+        stamp_building(world, g, sm, b, plan.bridges);
     for (const SkyBridge& br : plan.bridges) stamp_sky_bridge(g, sm, br);
     for (const KhrushiSecretBox& sb : plan.secrets) stamp_secret_penal(g, sm, sb);
     stamp_yard_rubble(plan, g, sm, seed, number);
 
     std::vector<KhrushiPole> poles;
     khrushi_poles(seed, number, poles);
-    for (const KhrushiPole& p : poles) stamp_pole(g, sm, p);
+    for (const KhrushiPole& p : poles) stamp_pole(world, p);
 
     const CellType hubMats[4] = {
         mats().ceramic_tile,

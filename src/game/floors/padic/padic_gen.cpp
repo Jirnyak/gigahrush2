@@ -831,8 +831,8 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
     }
 }
 
-void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
-                 int b, std::uint32_t storeyHash) {
+void stamp_stair(World& world, MacroGrid& g, SubField<CellType>& sm,
+                 const PlanStair& st, int b, std::uint32_t storeyHash) {
     const int X = st.x, Y = st.y;
     const bool basement = b <= kBasementTopZ;
     const bool attic = b > kHiveTopZ;
@@ -845,22 +845,22 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
             const int SX = 5 + 2 * (i - 1) + dx;
             for (int SY = 0; SY < 8; ++SY)
                 for (int L = i > 1 ? i - 2 : 0; L < i; ++L)
-                    put_sub(g, sm, X, Y, b, SX, SY, L,
-                            L == i - 1 ? treadMat : baseMat);
+                    put_atom(world, X, Y, b, SX, SY, L,
+                             L == i - 1 ? treadMat : baseMat);
         }
     }
     for (int SX = 27; SX < 32; ++SX)
         for (int SY = 0; SY < 16; ++SY)
             for (int L = 10; L < 12; ++L)
-                put_sub(g, sm, X, Y, b, SX, SY, L,
-                        L == 11 ? treadMat : baseMat);
+                put_atom(world, X, Y, b, SX, SY, L,
+                         L == 11 ? treadMat : baseMat);
     for (int k = 1; k <= 11; ++k) {
         for (int dx = 0; dx < 2; ++dx) {
             const int SX = 27 - 2 * k + dx;
             for (int SY = 8; SY < 16; ++SY)
                 for (int L = 10 + k; L < 12 + k; ++L)
-                    put_sub(g, sm, X, Y, b, SX, SY, L,
-                            L == 11 + k ? treadMat : baseMat);
+                    put_atom(world, X, Y, b, SX, SY, L,
+                             L == 11 + k ? treadMat : baseMat);
         }
     }
     for (int row = 0; row < 2; ++row) {
@@ -877,9 +877,9 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                 const int Lb = onA ? i : 12 + i;
                 for (int SY = SY0; SY < SY0 + 8; ++SY)
                     for (int L = Lb; L < Lb + 6; ++L)
-                        put_sub(g, sm, X, Y, b, SX, SY, L, mats().rubble);
+                        put_atom(world, X, Y, b, SX, SY, L, mats().rubble);
                 for (int SY = SY0 + 3; SY < SY0 + 5; ++SY)
-                    put_sub(g, sm, X, Y, b, SX, SY, Lb + 6, mats().wood);
+                    put_atom(world, X, Y, b, SX, SY, Lb + 6, mats().wood);
             }
         }
     }
@@ -1036,7 +1036,7 @@ void generate_padic_floor(World& world, int number, std::uint32_t seed) {
         stamp_sandwich(g, sm, p, b + 2);
         stamp_walls(g, sm, p, b, floorSalt);
         for (std::size_t s = 0; s < p.stairs.size(); ++s)
-            stamp_stair(g, sm, p.stairs[s], b,
+            stamp_stair(world, g, sm, p.stairs[s], b,
                         hash_u32(sh ^ (0x57A12u + static_cast<std::uint32_t>(s))));
     }
     stamp_sandwich(g, sm, p, kMacroDim - 1);

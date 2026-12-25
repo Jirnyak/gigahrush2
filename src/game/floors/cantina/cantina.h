@@ -30,7 +30,6 @@ struct CantinaRect {
 inline constexpr CantinaRect kCantinaS1b{94, 57, 99, 62};
 
 int cantina_s1_index(int number, std::uint32_t seed);
-int cantina_s2_index(int number, std::uint32_t seed);
 CantinaRect cantina_s1_rect(int number, std::uint32_t seed);
 CantinaRect cantina_s2_rect(int number, std::uint32_t seed);
 

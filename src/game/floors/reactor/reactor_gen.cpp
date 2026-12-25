@@ -578,7 +578,8 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
+void rea_stamp_stairs_and_traps(World& world, MacroGrid& g,
+                                SubField<CellType>& sm,
                                 const ReaSeedLayout& lay) {
     const CellType dconc = rea_mats().dirty_concrete;
     const CellType tread = rea_mats().tread;
@@ -676,11 +677,11 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
             const int sx = dg[0] * (7 * kSubDim + s);
             const int sy = dg[1] * (7 * kSubDim + s);
             const int sz = 14 * kSubDim + (s * 2);
-            put_sub(g, sm, kReaCoreX, kReaCoreY, 2, sx, sy, sz, pipe);
-            put_sub(g, sm, kReaCoreX, kReaCoreY, 2, sx + dg[0], sy, sz, tin);
+            put_atom(world, kReaCoreX, kReaCoreY, 2, sx, sy, sz, pipe);
+            put_atom(world, kReaCoreX, kReaCoreY, 2, sx + dg[0], sy, sz, tin);
             if ((s & 7) == 0)
-                put_sub(g, sm, kReaCoreX, kReaCoreY, 2, sx, sy + dg[1], sz + 1,
-                        tin);
+                put_atom(world, kReaCoreX, kReaCoreY, 2, sx, sy + dg[1], sz + 1,
+                         tin);
         }
         for (int d = 8; d <= 12; ++d) {
             const int bx = kReaCoreX + dg[0] * d;
@@ -1074,7 +1075,7 @@ void generate_reactor_floor(World& world, int number, std::uint32_t seed) {
     rea_stamp_shell_and_floors(g, sm, lay.s1Idx);
     rea_stamp_active_core(g, sm);
     rea_stamp_bshu_ring_and_bridges(g, sm);
-    rea_stamp_stairs_and_traps(g, sm, lay);
+    rea_stamp_stairs_and_traps(world, g, sm, lay);
     rea_stamp_sleeve_collapse(g, sm, lay);
     rea_stamp_s2_passage(g, sm);
 }

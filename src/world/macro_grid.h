@@ -165,8 +165,6 @@ public:
         return masks_[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
     }
 
-    void clear_cell(int x, int y, int z);
-
     const std::vector<CellType>& types() const { return types_; }
     const std::vector<SubMask>& masks() const { return masks_; }
 

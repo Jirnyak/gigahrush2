@@ -1004,7 +1004,8 @@ void stamp_rotunda_lift_marking(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm,
+void stamp_rotunda_arches_gutters_streaks(World& world, MacroGrid& g,
+                                          SubField<CellType>& sm,
                                           const CollectorPlan& plan) {
     const int ix = kMainAxis[0];
     const int iy = kMainAxis[0];
@@ -1019,11 +1020,11 @@ void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm,
                 for (int band = 3; band <= 4; ++band) {
                     const int su = sxDir != 0 ? u2 : band;
                     const int sv = sxDir != 0 ? band : u2;
-                    put_sub(g, sm, cx, cy, 4, su, sv, u * u,
-                            mats().dirty_concrete);
+                    put_atom(world, cx, cy, 4, su, sv, u * u,
+                             mats().dirty_concrete);
                     if (u < 3)
-                        put_sub(g, sm, cx, cy, 4, su, sv, u * u + 1,
-                                mats().dirty_concrete);
+                        put_atom(world, cx, cy, 4, su, sv, u * u + 1,
+                                 mats().dirty_concrete);
                 }
             }
         }
@@ -1041,15 +1042,15 @@ void stamp_rotunda_arches_gutters_streaks(MacroGrid& g, SubField<CellType>& sm,
                     const int su = static_cast<int>(
                         spatial_hash(c, b, 1, 0xC012u) & 7u);
                     for (int k = 0; k < 3; ++k)
-                        put_sub(g, sm, c, b, 1, su, side < 0 ? 7 : 0, 13 + k,
-                                mats().rust);
+                        put_atom(world, c, b, 1, su, side < 0 ? 7 : 0, 13 + k,
+                                 mats().rust);
                 }
                 if ((spatial_hash(c, b, 2, 0xC013u) & 3u) < 2u) {
                     for (int su = 0; su < kSubDim; ++su) {
-                        put_sub(g, sm, c, b, 2, su, side < 0 ? 7 : 0, 7,
-                                mats().tread);
-                        put_sub(g, sm, c, b, 2, su, side < 0 ? 4 : 3, 7,
-                                mats().tread);
+                        put_atom(world, c, b, 2, su, side < 0 ? 7 : 0, 7,
+                                 mats().tread);
+                        put_atom(world, c, b, 2, su, side < 0 ? 4 : 3, 7,
+                                 mats().tread);
                     }
                 }
             }
@@ -1311,7 +1312,7 @@ void generate_collector_floor(World& world, int number, std::uint32_t seed) {
     stamp_s1_alcoves(g, sm, plan);
     stamp_s2_shortcuts(g, sm, plan);
     stamp_rotunda_lift_marking(g, sm);
-    stamp_rotunda_arches_gutters_streaks(g, sm, plan);
+    stamp_rotunda_arches_gutters_streaks(world, g, sm, plan);
     stamp_acid_bypass_screen(g, sm);
 }
 

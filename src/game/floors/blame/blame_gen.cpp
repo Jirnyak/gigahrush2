@@ -1104,7 +1104,8 @@ void stamp_pylon_slits_and_grates(World& world, MacroGrid& g,
     }
 }
 
-void stamp_secret_barriers(MacroGrid& g, SubField<CellType>& sm, const Plan& p) {
+void stamp_secret_barriers(World& world, MacroGrid& g, SubField<CellType>& sm,
+                           const Plan& p) {
     const int r = p.rot;
     const CellType brick = mats().brick;
     const CellType plaster = mats().plaster;
@@ -1183,8 +1184,8 @@ void stamp_secret_barriers(MacroGrid& g, SubField<CellType>& sm, const Plan& p) 
         const int cy = pick_clear_y(p.yc1 + ci * 32 + 22, 7);
         const int boomZ = kCraneZ[ci];
         for (int s = 0; s < 32; ++s) {
-            put_sub(g, sm, r + p.tA, cy, boomZ, s, 4, 32 - s, mats().pipe_metal);
-            put_sub(g, sm, r + p.tA, cy, boomZ, s, 3, 31 - s, rust);
+            put_atom(world, r + p.tA, cy, boomZ, s, 4, 32 - s, mats().pipe_metal);
+            put_atom(world, r + p.tA, cy, boomZ, s, 3, 31 - s, rust);
         }
     }
 }
@@ -1287,8 +1288,8 @@ void stamp_abyss_perches(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
     }
 }
 
-void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
-                      int zTop, int zBot) {
+void stamp_serpentine(World& world, MacroGrid& g, SubField<CellType>& sm,
+                      int cx0, int y0, int zTop, int zBot) {
     zTop -= (zTop - zBot) % 3;
     const int legs = (zTop - zBot) / 3;
     for (int l = 0; l <= legs; ++l) {
@@ -1314,8 +1315,8 @@ void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
                                        : 16 + 2 * (i - 1) + pair;
                 for (int SX = lane; SX < lane + 8; ++SX)
                     for (int L = i > 1 ? i - 2 : 0; L < i; ++L)
-                        put_sub(g, sm, cx0, y0, baseZ, SX, sy, L,
-                                mats().dirty_concrete);
+                        put_atom(world, cx0, y0, baseZ, SX, sy, L,
+                                 mats().dirty_concrete);
             }
         }
     }
@@ -1335,15 +1336,15 @@ int strip_y(std::uint32_t& rng) {
     return lattice_coord(rnd(rng, 0, kLatticeDim - 1)) + 7 + rnd(rng, 0, 15);
 }
 
-void stamp_faces(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
-                 std::uint32_t& rng) {
+void stamp_faces(World& world, MacroGrid& g, SubField<CellType>& sm,
+                 const Plan& p, std::uint32_t& rng) {
     const int r = p.rot;
     for (int i = 0; i < 2; ++i)
-        stamp_serpentine(g, sm, r + p.tA, strip_y(rng), 123, 3);
-    stamp_serpentine(g, sm, r + p.tA + p.gap - 2, strip_y(rng), 123, 3);
-    stamp_serpentine(g, sm, r - 2, strip_y(rng), 123, p.zPlat);
-    stamp_serpentine(g, sm, r + p.xc - 2, strip_y(rng), 123, p.zPlat);
-    stamp_serpentine(g, sm, r + p.wellX, p.wellY, 123, 3);
+        stamp_serpentine(world, g, sm, r + p.tA, strip_y(rng), 123, 3);
+    stamp_serpentine(world, g, sm, r + p.tA + p.gap - 2, strip_y(rng), 123, 3);
+    stamp_serpentine(world, g, sm, r - 2, strip_y(rng), 123, p.zPlat);
+    stamp_serpentine(world, g, sm, r + p.xc - 2, strip_y(rng), 123, p.zPlat);
+    stamp_serpentine(world, g, sm, r + p.wellX, p.wellY, 123, 3);
     for (int i = 0; i < 3; ++i)
         stamp_cornice(g, sm, r + p.pSlit0, rnd(rng, 0, kDim - 40),
                       rnd(rng, 24, 40), p.zPlat + 8 + 16 * i);
@@ -1700,11 +1701,11 @@ void generate_blame_floor(World& world, int number, std::uint32_t seed) {
     stamp_buttress_ribs(g, sm, p);
     stamp_cranes_and_hanging_cages(g, sm, s, p);
     stamp_crane_artery_beams(g, sm, s, p);
-    stamp_secret_barriers(g, sm, p);
+    stamp_secret_barriers(world, g, sm, p);
     stamp_catwalks(g, sm, s, nodes);
     stamp_abyss_perches(g, sm, s, p);
     stamp_deck_ascents(g, sm, s, p, bridgeSpans);
-    stamp_faces(g, sm, p, faceRng);
+    stamp_faces(world, g, sm, p, faceRng);
     stamp_roofs(g, sm, p, roofs);
     stamp_drift_catwalks(g, sm, s, drifts);
     stamp_lattice_spirals(g, sm);

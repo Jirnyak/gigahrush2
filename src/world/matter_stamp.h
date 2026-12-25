@@ -119,13 +119,6 @@ inline void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     if (solid) m.set_all(); else m.clear_all();
 }
 
-inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
-                    int baseZ, int SX, int SY, int L, CellType mat) {
-    const int ax = cx * kSubDim + SX, ay = cy * kSubDim + SY;
-    put_bits(g, sm, ax >> 3, ay >> 3, baseZ, L,
-             std::uint64_t{1} << ((ax & 7) + (ay & 7) * kSubDim), mat);
-}
-
 inline void put_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                      CellType mat) {
     const int ax = cx * kSubDim + sx, ay = cy * kSubDim + sy, az = cz * kSubDim + sz;

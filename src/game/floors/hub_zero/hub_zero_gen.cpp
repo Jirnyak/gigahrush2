@@ -1036,8 +1036,8 @@ void hz_stamp_technical_quarters(MacroGrid& g, SubField<CellType>& sm) {
                       m.dirty_concrete);
     for (int y = kHzBoilerPit.y0; y <= kHzBoilerPit.y1; ++y)
         for (int x = kHzBoilerPit.x0; x <= kHzBoilerPit.x1; ++x) {
-            g.clear_cell(x, y, 2);
-            g.clear_cell(x, y, 1);
+            put_cell(g, sm, x, y, 2, kCellAir);
+            put_cell(g, sm, x, y, 1, kCellAir);
             put_cell(g, sm, x, y, 0, m.dirty_concrete);
         }
     hz_fill_slab_rect(g, sm, 60, 90, 64, 95, 1, m.concrete, m.rubber_floor);
