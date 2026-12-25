@@ -58,7 +58,8 @@ bool walled(const Registry& reg, const World& w, LayerId layer, const vec3& eye,
     const vec3 from{eye.x + d.x * step, eye.y + d.y * step, eye.z + d.z * step};
     SubRayHit hit;
     Entity prop = entt::null;
-    if (!solid_march(reg, w.grid(), layer, from, target, hit, prop)) return false;
+    const vec3 to{eye.x + d.x, eye.y + d.y, eye.z + d.z};
+    if (!solid_march(reg, w.grid(), layer, from, to, hit, prop)) return false;
     if (hit.pinned) return prop != self;
     const float seg = dist - kVoxelSize;
     return hit.t * seg < seg - kCellSize * 0.5f;
