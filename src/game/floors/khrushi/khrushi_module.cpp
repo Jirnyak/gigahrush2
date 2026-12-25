@@ -908,6 +908,18 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     attach_prop_light(reg, b2, light_row("duty_lantern"));
                     ++count;
                 }
+                const int bx3 = wrap_macro(rc + kFastLobbyR);
+                const int by3 = wrap_macro(cc - kFastLobbyR);
+                if (const Entity b3 = kh_hang(
+                        reg, world, layer, bx3, by3, kKhrushiGroundCoord,
+                        upFace, PropId::BareBulb, 0.08f);
+                    b3 != entt::null) {
+                    attach_prop_light(
+                        reg, b3,
+                        (hubIdx & 3) == 0 ? light_row("sodium_depot_lamp")
+                                          : light_row("duty_lantern"));
+                    ++count;
+                }
             } else if (((ni + nj) & 1) != 0) {
                 const int bnx = wrap_macro(rc + kFastLobbyR);
                 const int bny = wrap_macro(cc - kFastLobbyR);
@@ -935,10 +947,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 reg, world, layer, cxOut, cyOut, kKhrushiGroundCoord + 1,
                 downFace, PropId::BareBulb, 0.16f);
             pb != entt::null) {
-            attach_prop_light(
-                reg, pb,
-                (di & 1u) == 0u ? light_row("flat_bulb")
-                                : light_row("duty_lantern"));
+            attach_prop_light(reg, pb, light_row("drl_fluorescent"));
             ++count;
         }
         for (int s : {0, 2, 4, 6}) {
@@ -1845,18 +1854,20 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             const bool lowStorey = rboxes[0].z <= 8u;
             bool wantLamp = false;
             LightId roomLid = light_row("flat_bulb");
+            const bool groundStorey =
+                static_cast<int>(rboxes[0].z) == kKhrushiGroundCoord;
             if (declared[kVerbShelter] > 0) {
-                wantLamp = (lh % (lowStorey ? 2u : 3u)) == 0u;
+                wantLamp = true;
                 roomLid = light_row("bunker_cage_lamp");
             } else if (declared[kVerbSocial] > 0) {
-                wantLamp = (lh % (lowStorey ? 2u : 7u)) == 0u;
+                wantLamp = groundStorey || (lh % (lowStorey ? 2u : 7u)) == 0u;
                 roomLid = light_row("flat_bulb");
             } else if (declared[kVerbEat] > 0) {
                 wantLamp = (lh % (lowStorey ? 3u : 11u)) == 0u;
                 roomLid = (lh & 8u) != 0u ? light_row("drl_fluorescent")
                                           : light_row("flat_bulb");
             } else if (declared[kVerbSleep] > 0) {
-                wantLamp = (lh % (lowStorey ? 4u : 15u)) == 0u;
+                wantLamp = groundStorey || (lh % (lowStorey ? 4u : 15u)) == 0u;
                 roomLid = light_row("flat_bulb");
             } else if (declared[kVerbToilet] > 0) {
                 wantLamp = (lh % (lowStorey ? 5u : 19u)) == 0u;
