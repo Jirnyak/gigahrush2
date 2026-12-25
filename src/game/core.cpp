@@ -694,7 +694,6 @@ void step_combat_carve(Core& c) {
             f.carveEchoes.push_back(e);
         }
         if (ap.removed <= 0) continue;
-        group_strike(f.doors, f.carveResult);
         ++t.sites;
         t.cells += f.carveResult.dirtyCells.size();
         (void)core_geometry_changed(c, GeomWriter::Carve, f.layer,

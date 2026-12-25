@@ -936,13 +936,10 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
     if (doors != nullptr) {
         for (std::size_t i = 0; i < doors->list.size(); ++i) {
             const MaskGroup& g = doors->list[i];
-            std::uint32_t standing = 0;
-            for (const MaskCell& mc : g.cells)
-                standing += static_cast<std::uint32_t>(mc.allow.count());
-            if (standing >= g.atoms) continue;
-            for (const MaskCell& mc : g.cells)
-                out.groupRests.push_back(
-                    GroupRest{static_cast<std::uint32_t>(i), mc.ci, mc.allow});
+            for (std::size_t k = 0; k < g.pocket.size(); ++k)
+                if (std::memcmp(&g.pocket[k], &g.cells[k].allow, sizeof(SubMask)) != 0)
+                    out.groupRests.push_back(
+                        GroupRest{static_cast<std::uint32_t>(i), g.cells[k].ci, g.pocket[k]});
         }
     }
 }
@@ -1014,18 +1011,19 @@ static void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> de
 static std::size_t restore_group_rests(Doors& doors, std::span<const GroupRest> rests) {
     std::size_t made = 0;
     for (const GroupRest& r : rests) {
-        MaskCell* at = nullptr;
-        if (r.group < doors.list.size())
-            for (MaskCell& mc : doors.list[r.group].cells)
-                if (mc.ci == r.ci) at = &mc;
+        SubMask* at = nullptr;
+        if (r.group < doors.list.size()) {
+            const MaskGroup& g = doors.list[r.group];
+            for (std::size_t k = 0; k < g.pocket.size(); ++k)
+                if (g.cells[k].ci == r.ci) at = &g.pocket[k];
+        }
         if (at == nullptr) {
             std::fprintf(stderr,
                          "[save] restore_group_rests: group %u has no cell %u (groups %zu) — skipped\n",
                          r.group, r.ci, doors.list.size());
             continue;
         }
-        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
-            at->allow.words[wd] &= r.left.words[wd];
+        *at = r.pocket;
         ++made;
     }
     return made;

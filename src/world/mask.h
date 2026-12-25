@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "core/math.h"
@@ -27,6 +28,8 @@ struct MaskGroup {
     vec3 centre{0.0f, 0.0f, 0.0f};
     std::vector<MaskCell> cells;
     std::uint32_t atoms = 0;
+    // Убранные кубики, маска на клетку в порядке cells; память у хозяина списка: копия группы смотрит в подлинник
+    std::span<SubMask> pocket;
 };
 
 inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;

@@ -1,6 +1,5 @@
 #include "game/door.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -70,8 +69,9 @@ bool body_in_portal(const MaskGroup& g, const Registry& reg, LayerId layer) {
         const float h[3] = {half.x > 0.0f ? half.x : 0.0f,
                             half.y > 0.0f ? half.y : 0.0f,
                             half.z > 0.0f ? half.z : 0.0f};
-        for (const MaskCell& mc : g.cells) {
-            if (mc.ci >= kMacroCells) continue;
+        for (std::size_t i = 0; i < g.pocket.size(); ++i) {
+            const MaskCell& mc = g.cells[i];
+            if (mc.ci >= kMacroCells || g.pocket[i].empty()) continue;
             int c[3] = {0, 0, 0};
             cell_coords(mc.ci, c[0], c[1], c[2]);
             int s0[3] = {0, 0, 0}, s1[3] = {0, 0, 0};
@@ -94,25 +94,32 @@ bool body_in_portal(const MaskGroup& g, const Registry& reg, LayerId layer) {
             for (int sz = s0[2]; sz <= s1[2]; ++sz)
                 for (int sy = s0[1]; sy <= s1[1]; ++sy)
                     for (int sx = s0[0]; sx <= s1[0]; ++sx)
-                        if (mc.allow.test(sub_bit(sx, sy, sz))) return true;
+                        if (g.pocket[i].test(sub_bit(sx, sy, sz))) return true;
         }
     }
     return false;
 }
 
-bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
-    const FloorMasks& fm = w.masks();
-    for (const MaskCell& mc : g.cells)
-        if (mc.ci < kMacroCells && fm.shield_overlap(mc.ci, mc.allow.words))
-            return true;
-    return false;
+SubMask own_standing(const World& w, const MaskGroup& g, const MaskCell& mc) {
+    SubMask own;
+    if (mc.ci >= kMacroCells) return own;
+    const SubMask& m = w.grid().masks()[mc.ci];
+    const SubField<CellType>* f = w.cached_sub_material();
+    const CellType* pg = f ? f->page(mc.ci) : nullptr;
+    if (!pg && w.grid().types()[mc.ci] != g.mat) return own;
+    for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
+        own.words[wd] = mc.allow.words[wd] & m.words[wd];
+    if (pg)
+        for (int b = 0; b < kSubVoxels; ++b)
+            if (own.test(b) && pg[b] != g.mat) own.clear(b);
+    return own;
 }
 
 }
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafMat) {
     doors.list.clear();
-    doors.cells.clear();
+    doors.pocket.clear();
     for (auto& l : doors.lift) l = kNoPortal;
     if (leafMat >= kMatCount) {
         std::fprintf(stderr,
@@ -150,143 +157,72 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafM
             static_cast<std::uint8_t>(kFloorArrivalCoord), /*h=*/1, leafMat, shaftWall));
     }
 
-    for (std::size_t gi = 0; gi < doors.list.size(); ++gi)
-        for (const MaskCell& mc : doors.list[gi].cells)
-            doors.cells.push_back(DoorCell{mc.ci, static_cast<std::uint32_t>(gi)});
-    std::sort(doors.cells.begin(), doors.cells.end(),
-              [](const DoorCell& a, const DoorCell& b) {
-                  return a.ci != b.ci ? a.ci < b.ci : a.group < b.group;
-              });
-}
-
-void group_strike(Doors& doors, const CarveResult& carved) {
-    if (doors.cells.empty()) return;
-    for (const auto* atoms : {&carved.destroyed, &carved.detached}) {
-        for (const CarvedVoxel& v : *atoms) {
-            auto it = std::lower_bound(
-                doors.cells.begin(), doors.cells.end(), v.cell,
-                [](const DoorCell& a, std::uint32_t ci) { return a.ci < ci; });
-            for (; it != doors.cells.end() && it->ci == v.cell; ++it) {
-                MaskGroup& g = doors.list[it->group];
-                // без сверки вещества выстрел по куче или косяку в открытом проёме дырявил бы убранное полотно
-                if (v.mat != g.mat) continue;
-                for (MaskCell& mc : g.cells)
-                    if (mc.ci == v.cell) mc.allow.clear(v.bit);
-            }
-        }
+    for (const MaskGroup& g : doors.list)
+        for (const MaskCell& mc : g.cells) doors.pocket.push_back(mc.allow);
+    std::size_t at = 0;
+    for (MaskGroup& g : doors.list) {
+        g.pocket = std::span(doors.pocket).subspan(at, g.cells.size());
+        at += g.cells.size();
     }
 }
 
 bool door_closed(const World& w, const MaskGroup& g) {
-    const SubField<CellType>* f = w.cached_sub_material();
-    const bool hermetic = door_in_hermetic_zone(w, g);
-    bool hasLeaf = false;
-    for (const MaskCell& mc : g.cells) {
-        if (mc.ci >= kMacroCells) continue;
-        const SubMask& m = w.grid().masks()[mc.ci];
-        if (hermetic) {
-            for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
-                if ((mc.allow.words[wd] & ~m.words[wd]) != 0ull) return false;
-        }
-        if (m.empty()) continue;
-        const CellType* pg = f ? f->page(mc.ci) : nullptr;
-        if (!pg) {
-            if (w.grid().types()[mc.ci] != g.mat) continue;
-            for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
-                if (m.words[wd] & mc.allow.words[wd]) {
-                    if (!hermetic) return true;
-                    hasLeaf = true;
-                    break;
-                }
-            continue;
-        }
-        for (int b = 0; b < kSubVoxels; ++b)
-            if (mc.allow.test(b) && m.test(b) && pg[b] == g.mat) {
-                if (!hermetic) return true;
-                hasLeaf = true;
-                break;
-            }
-    }
-    return hasLeaf;
+    for (const MaskCell& mc : g.cells)
+        if (!own_standing(w, g, mc).empty()) return true;
+    return false;
 }
 
 namespace {
 
-// Закрыть: материя полотна в каждый СВОБОДНЫЙ субвоксель ФОРМЫ (allow) —
-// чужая материя (косяки, вода) не трогается, полотно обтекает её честно.
-bool stamp_group(World& w, const MaskGroup& g,
-                 std::vector<std::uint32_t>& dirty) {
-    const bool hermetic = door_in_hermetic_zone(w, g);
-    const SubField<CellType>* f = w.cached_sub_material();
-    bool anyWrote = false;
-    for (const MaskCell& mc : g.cells) {
-        if (mc.ci >= kMacroCells) continue;
-        const SubMask& m = w.grid().masks()[mc.ci];
-        const CellType* pg = f ? f->page(mc.ci) : nullptr;
-        const bool cellMedium = !pg && m.empty() &&
-                                material_is_medium(w.grid().types()[mc.ci]);
-        if (!hermetic && cellMedium) continue;
-        MaskCell pick{mc.ci, {}};
-        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
-            pick.allow.words[wd] = mc.allow.words[wd] & ~m.words[wd];
-        if (!hermetic && pg) {
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (pick.allow.test(b) && pg[b] != kCellAir) pick.allow.clear(b);
+bool pocket_put(World& w, const MaskGroup& g, std::vector<std::uint32_t>& dirty) {
+    bool wrote = false;
+    for (std::size_t i = 0; i < g.pocket.size(); ++i) {
+        MaskCell put{g.cells[i].ci, {}};
+        if (put.ci >= kMacroCells) continue;
+        // занятое чужим твёрдым место кубика не съедает: он ждёт в кармане
+        const SubMask& solid = w.grid().masks()[put.ci];
+        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd) {
+            put.allow.words[wd] = g.pocket[i].words[wd] & ~solid.words[wd];
+            g.pocket[i].words[wd] &= solid.words[wd];
         }
-        if (pick.allow.empty()) continue;
-        write_matter_cell(w, pick, g.mat, dirty);
-        anyWrote = true;
+        if (put.allow.empty()) continue;
+        write_matter_cell(w, put, g.mat, dirty);
+        wrote = true;
     }
-    return anyWrote;
+    return wrote;
 }
 
-bool clear_group(World& w, const MaskGroup& g,
-                 std::vector<std::uint32_t>& dirty) {
-    const SubField<CellType>* f = w.cached_sub_material();
-    bool anyWrote = false;
-    for (const MaskCell& mc : g.cells) {
-        if (mc.ci >= kMacroCells) continue;
-        const SubMask& m = w.grid().masks()[mc.ci];
-        const CellType* pg = f ? f->page(mc.ci) : nullptr;
-        if (!pg && w.grid().types()[mc.ci] != g.mat) continue;
-        MaskCell pick{mc.ci, {}};
-        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
-            pick.allow.words[wd] = mc.allow.words[wd] & m.words[wd];
-        if (pg) {
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (pick.allow.test(b) && pg[b] != g.mat) pick.allow.clear(b);
-        }
-        if (pick.allow.empty()) continue;
-        write_matter_cell(w, pick, kCellAir, dirty);
-        anyWrote = true;
+bool pocket_take(World& w, const MaskGroup& g, std::vector<std::uint32_t>& dirty) {
+    bool wrote = false;
+    for (std::size_t i = 0; i < g.pocket.size(); ++i) {
+        const MaskCell own{g.cells[i].ci, own_standing(w, g, g.cells[i])};
+        if (own.allow.empty()) continue;
+        g.pocket[i].merge(own.allow);
+        write_matter_cell(w, own, kCellAir, dirty);
+        wrote = true;
     }
-    return anyWrote;
+    return wrote;
 }
 
-void door_publish_sound(const World& w, const MaskGroup& g, bool closing,
-                        LayerId layer, NoiseField* noise,
-                        std::uint32_t actor) {
+void door_publish_sound(const MaskGroup& g, bool closing, LayerId layer,
+                        NoiseField* noise, std::uint32_t actor) {
     if (noise == nullptr) return;
-    const bool hermetic = door_in_hermetic_zone(w, g);
     const bool heavyMetal =
         g.mat < kMatCount && kMatDensity[g.mat] >= 2500.0f;
     SoundRow row = SoundRow::Door;
-    if (hermetic)
-        row = closing ? SoundRow::HermeticSlam : SoundRow::SteelDoorCreak;
-    else if (heavyMetal && !closing)
-        row = SoundRow::SteelDoorCreak;
+    if (heavyMetal) row = closing ? SoundRow::HermeticSlam : SoundRow::SteelDoorCreak;
     noise_publish(*noise, layer, g.centre, sound_noise(row), actor);
 }
 
 }
 
-bool group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
-                  LayerId layer, std::vector<std::uint32_t>& dirty,
-                  NoiseField* noise, std::uint32_t actor) {
-    if (!open && body_in_portal(g, reg, layer)) return false;
-    if (open ? clear_group(w, g, dirty) : stamp_group(w, g, dirty))
-        door_publish_sound(w, g, !open, layer, noise, actor);
-    return true;
+DeedRefusal group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
+                         LayerId layer, std::vector<std::uint32_t>& dirty,
+                         NoiseField* noise, std::uint32_t actor) {
+    if (!open && body_in_portal(g, reg, layer)) return DeedRefusal::Body;
+    if (open ? pocket_take(w, g, dirty) : pocket_put(w, g, dirty))
+        door_publish_sound(g, !open, layer, noise, actor);
+    return open || door_closed(w, g) ? DeedRefusal::None : DeedRefusal::Dead;
 }
 
 DeedRefusal switch_use(World& w, const Registry& reg, const Doors& doors, LayerId layer,
@@ -294,9 +230,7 @@ DeedRefusal switch_use(World& w, const Registry& reg, const Doors& doors, LayerI
                        NoiseField* noise, std::uint32_t actor) {
     const Interactable* ia = reg.valid(sw) ? reg.try_get<const Interactable>(sw) : nullptr;
     if (ia == nullptr || ia->group >= doors.list.size()) return DeedRefusal::Dead;
-    return group_switch(w, doors.list[ia->group], on, reg, layer, dirty, noise, actor)
-               ? DeedRefusal::None
-               : DeedRefusal::Body;
+    return group_switch(w, doors.list[ia->group], on, reg, layer, dirty, noise, actor);
 }
 
 static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,
@@ -409,7 +343,10 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId lay
                          "[lift] hub %d: у потолка кабины нет открытой "
                          "грани — лампа не рождена\n",
                          hub);
-        if (corridor) group_switch(w, p, false, reg, layer, dirty);
+        if (corridor && group_switch(w, p, false, reg, layer, dirty) != DeedRefusal::None)
+            std::fprintf(stderr,
+                         "[lift] hub %d: в проёме тело — створка осталась открытой\n",
+                         hub);
     }
 }
 

@@ -210,7 +210,7 @@ GIGA_ROW_BYTES(giga::game::RoomDelta, 2 + 2);
 struct GroupRest {
     std::uint32_t group = 0;
     std::uint32_t ci = 0;
-    SubMask left{};
+    SubMask pocket{};
 };
 GIGA_ROW_BYTES(giga::game::GroupRest, 4 + 4 + 8 * kSubMaskWords);
 
@@ -263,7 +263,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 52u;
+inline constexpr std::uint32_t kFloorFileVersion = 53u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
