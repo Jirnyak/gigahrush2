@@ -20,21 +20,6 @@ struct GpuWireChain {
 };
 static_assert(sizeof(GpuWireChain) == 272, "three-vec4-clean layout");
 
-// Ряды сверху вниз; meta: x — шаг по ширине, y — жив, z — по высоте, w — строка материала; cur[i].w — обратная масса
-inline constexpr int kClothGridW = game::kClothW;
-inline constexpr int kClothGridH = game::kClothH;
-inline constexpr int kClothGridPoints = kClothGridW * kClothGridH;
-struct GpuClothSheet {
-    vec4 meta;
-    vec4 cur[kClothGridPoints];
-    vec4 prev[kClothGridPoints];
-};
-static_assert(sizeof(GpuClothSheet) == 1040, "vec4-clean layout");
-
-// 7 x 3 quads x 6 vertices — cloth.vert derives the grid cell from the index.
-inline constexpr std::uint32_t kClothVertsPerSheet =
-    (kClothGridW - 1) * (kClothGridH - 1) * 6;
-
 inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;
 
 // Базы банков ниже — литералы в verlet_sim.comp, particle.vert и shard.vert: менять вместе
@@ -56,7 +41,7 @@ inline constexpr std::uint32_t kShardElemBase =
 inline constexpr std::uint32_t kMaxAntourageElems =
     kRootAntouragePoints / static_cast<std::uint32_t>(kWireChainPoints);
 
-// = Pt в verlet_sim.comp/wire.vert/cloth.vert: cur.w — обратная масса (0 = пин), prev.w — жизнь
+// = Pt в verlet_sim.comp/wire.vert: cur.w — обратная масса (0 = пин), prev.w — жизнь
 struct VerletPoint {
     vec4 cur;
     vec4 prev;
@@ -83,15 +68,6 @@ struct VerletParticleAux {
 };
 static_assert(sizeof(VerletParticleAux) == 48, "three-vec4-clean layout");
 
-// Свой vertex-диапазон сразу за CubePush (смещение 112), не внутри: CubePush общий у семьи пассов
-struct VerletDrawPush {
-    std::uint32_t clothPointBase;
-    std::uint32_t wireElemCount;
-    std::uint32_t pad0, pad1;
-};
-static_assert(sizeof(CubePush) + sizeof(VerletDrawPush) <= 128,
-              "must fit the 128-byte guaranteed push range");
-
 inline constexpr std::uint32_t kMaxPushBodies = 512;
 
 class VerletPass {
@@ -105,21 +81,15 @@ public:
               VkBuffer masksBuffer, VkBuffer typesBuffer,
               VkDescriptorSetLayout lightGridSetLayout = VK_NULL_HANDLE);
     void destroy();
-    bool ready() const {
-        return wireDrawPipeline_ != VK_NULL_HANDLE &&
-               clothDrawPipeline_ != VK_NULL_HANDLE;
-    }
+    bool ready() const { return wireDrawPipeline_ != VK_NULL_HANDLE; }
 
     void upload_wires(const GpuWireChain* chains, std::uint32_t count);
-    void upload_cloths(const GpuClothSheet* sheets, std::uint32_t count);
 
     // CPU-side aliveness (the anchor probe against the live grid): flags[i]=0
     // kills element i this frame — written into the element table.
     void write_wire_alive(const std::uint8_t* flags, std::uint32_t count);
-    void write_cloth_alive(const std::uint8_t* flags, std::uint32_t count);
 
     void write_wire_pins(const std::uint8_t* masks, std::uint32_t count);
-    void write_cloth_pins(const std::uint32_t* masks, std::uint32_t count);
 
     // This frame's push bodies (every Transform+AABB body on the layer, the
     // camera holder among them — nobody special). vec4 = xyz pos, w radius.
@@ -134,8 +104,6 @@ public:
 
     void record_draw_wires(VkCommandBuffer cmd, const CubePush& push,
                            VkDescriptorSet lightSet);
-    void record_draw_cloths(VkCommandBuffer cmd, const CubePush& push,
-                            VkDescriptorSet lightSet);
     // Particle billboards: alpha-blended, depth-tested, NO depth write — the
     // one draw of the family with its own fixed-function state.
     void record_draw_particles(VkCommandBuffer cmd, const CubePush& push,
@@ -146,15 +114,9 @@ public:
                             VkDescriptorSet lightSet);
 
     std::uint32_t chain_count() const { return wireCount_; }
-    std::uint32_t sheet_count() const { return clothCount_; }
 
 private:
     bool create_pipelines(VkRenderPass renderPass, const char* shaderDir);
-    // stage vectors -> pool + element table
-    void repack();
-    std::uint32_t cloth_point_base() const {
-        return wireCount_ * static_cast<std::uint32_t>(kWireChainPoints);
-    }
 
     VulkanDevice* dev_ = nullptr;
     // persistent, host-visible: the ONE pool
@@ -167,16 +129,12 @@ private:
     VulkanBuffer aux_;
     std::uint32_t bodyCount_ = 0;
     std::uint32_t wireCount_ = 0;
-    std::uint32_t clothCount_ = 0;
     std::uint32_t particleCursor_ = 0;
     std::uint32_t shardCursor_ = 0;
     float particleMaxLife_ = 0.0f;
     float shardMaxLife_ = 0.0f;
 
-    // Upload staging: kept so either bank can be replaced independently while
-    // the pool stays packed back to back (repack cost is a small memcpy).
     std::vector<GpuWireChain> wireStage_;
-    std::vector<GpuClothSheet> clothStage_;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
@@ -187,7 +145,6 @@ private:
     VkPipelineLayout drawLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout lightGridSetLayout_ = VK_NULL_HANDLE;
     VkPipeline wireDrawPipeline_ = VK_NULL_HANDLE;
-    VkPipeline clothDrawPipeline_ = VK_NULL_HANDLE;
     VkPipeline particleDrawPipeline_ = VK_NULL_HANDLE;
     VkPipeline shardDrawPipeline_ = VK_NULL_HANDLE;
 };

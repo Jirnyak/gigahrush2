@@ -28,41 +28,20 @@ struct WireChain {
     std::uint8_t loose = 0;
 };
 
-inline constexpr int kClothW = 8;
-inline constexpr int kClothH = 4;
-// 32 — one pin bit each
-inline constexpr int kClothPoints = kClothW * kClothH;
-struct ClothSheet {
-    // rest pose, world units, row-major from the top
-    vec3 p[kClothPoints];
-    float restX = 0.0f;
-    float restY = 0.0f;
-    SubVoxelAnchor a0, a1;
-    // Bit i pins point i. Default: the whole top row hangs, the rest swings.
-    std::uint32_t pinMask = 0xFFu;
-    std::uint8_t matId = 0;
-    std::uint8_t loose = 0;
-};
-
-enum class AntourageKind : std::uint8_t { Wire, Cloth };
-
 struct AntourageEnd {
     std::uint32_t cell = 0;
     std::uint32_t index = 0;
-    AntourageKind kind = AntourageKind::Wire;
     std::uint8_t bits = 0;
 };
 
 struct AntourageBake {
     std::vector<WireChain> wires;
-    std::vector<ClothSheet> cloths;
     std::vector<AntourageEnd> ends;
 };
 
 void antourage_index_anchors(const World& w, AntourageBake& b);
 
 std::uint8_t wire_live_pins(const WireChain& c);
-std::uint32_t cloth_live_pins(const ClothSheet& s);
 
 inline constexpr float kAntourageFallSec = 8.0f;
 

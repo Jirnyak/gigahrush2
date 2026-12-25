@@ -113,28 +113,4 @@ void ParticleBridgeState::upload_wires(gpu::VerletPass& verletPass,
                             static_cast<std::uint32_t>(wiresScratch_.size()));
 }
 
-void ParticleBridgeState::upload_cloths(gpu::VerletPass& verletPass,
-                                        const game::AntourageBake* ab) {
-    if (!verletPass.ready()) return;
-    clothsScratch_.clear();
-    if (ab != nullptr) {
-        clothsScratch_.reserve(ab->cloths.size());
-        for (const game::ClothSheet& s : ab->cloths) {
-            gpu::GpuClothSheet g{};
-            g.meta = vec4{s.restX, 1.0f, s.restY, static_cast<float>(s.matId)};
-            for (int i = 0; i < gpu::kClothGridPoints; ++i) {
-                const bool pinned =
-                    (s.pinMask & (1u << static_cast<std::uint32_t>(i))) != 0u;
-                g.cur[i] = vec4{s.p[i].x, s.p[i].y, s.p[i].z,
-                                pinned ? 0.0f : 1.0f};
-                g.prev[i] = vec4{s.p[i].x, s.p[i].y, s.p[i].z, 0.0f};
-            }
-            clothsScratch_.push_back(g);
-        }
-    }
-    verletPass.upload_cloths(
-        clothsScratch_.data(),
-        static_cast<std::uint32_t>(clothsScratch_.size()));
-}
-
 }

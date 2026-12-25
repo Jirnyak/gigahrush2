@@ -18,10 +18,6 @@ layout(push_constant) uniform Push {
     vec4 camPos;
     vec4 fog;
     vec4 torus;
-    uint clothPointBase;
-    uint wireElemCount;
-    uint pad0;
-    uint pad1;
 } pc;
 
 layout(location = 0) out vec3 vColor;

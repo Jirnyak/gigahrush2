@@ -220,48 +220,25 @@ void pace_frame_to_cap() noexcept {
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
     st.wireAliveFrame.clear();
     st.wirePinsFrame.clear();
-    st.clothAliveFrame.clear();
-    st.clothPinsFrame.clear();
     if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer &&
-        (ctx.verletPass.chain_count() > 0 || ctx.verletPass.sheet_count() > 0)) {
+        ctx.verletPass.chain_count() > 0) {
         if (const game::AntourageBake* ab =
                 ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer)) {
-            if (ctx.verletPass.chain_count() > 0) {
-                if (ctx.wireClockReset || st.wireFallFloor != ctx.currentFloor ||
-                    st.wireFallLayer != ctx.activeLayer ||
-                    st.wireFall.left.size() != ab->wires.size()) {
-                    st.wireFall.clear();
-                    st.wireFallFloor = ctx.currentFloor;
-                    st.wireFallLayer = ctx.activeLayer;
-                    ctx.wireClockReset = false;
-                }
-                st.wirePinsFrame.reserve(ab->wires.size());
-                st.wireAliveFrame.reserve(ab->wires.size());
-                for (std::size_t wi = 0; wi < ab->wires.size(); ++wi) {
-                    const std::uint8_t m = game::wire_live_pins(ab->wires[wi]);
-                    st.wirePinsFrame.push_back(m);
-                    st.wireAliveFrame.push_back(
-                        st.wireFall.step(wi, m != 0u, ctx.frameDt) ? 1u : 0u);
-                }
+            if (ctx.wireClockReset || st.wireFallFloor != ctx.currentFloor ||
+                st.wireFallLayer != ctx.activeLayer ||
+                st.wireFall.left.size() != ab->wires.size()) {
+                st.wireFall.clear();
+                st.wireFallFloor = ctx.currentFloor;
+                st.wireFallLayer = ctx.activeLayer;
+                ctx.wireClockReset = false;
             }
-            if (ctx.verletPass.sheet_count() > 0) {
-                if (ctx.clothClockReset || st.clothFallFloor != ctx.currentFloor ||
-                    st.clothFallLayer != ctx.activeLayer ||
-                    st.clothFall.left.size() != ab->cloths.size()) {
-                    st.clothFall.clear();
-                    st.clothFallFloor = ctx.currentFloor;
-                    st.clothFallLayer = ctx.activeLayer;
-                    ctx.clothClockReset = false;
-                }
-                st.clothPinsFrame.reserve(ab->cloths.size());
-                st.clothAliveFrame.reserve(ab->cloths.size());
-                for (std::size_t si = 0; si < ab->cloths.size(); ++si) {
-                    const std::uint32_t m =
-                        game::cloth_live_pins(ab->cloths[si]);
-                    st.clothPinsFrame.push_back(m);
-                    st.clothAliveFrame.push_back(
-                        st.clothFall.step(si, m != 0u, ctx.frameDt) ? 1u : 0u);
-                }
+            st.wirePinsFrame.reserve(ab->wires.size());
+            st.wireAliveFrame.reserve(ab->wires.size());
+            for (std::size_t wi = 0; wi < ab->wires.size(); ++wi) {
+                const std::uint8_t m = game::wire_live_pins(ab->wires[wi]);
+                st.wirePinsFrame.push_back(m);
+                st.wireAliveFrame.push_back(
+                    st.wireFall.step(wi, m != 0u, ctx.frameDt) ? 1u : 0u);
             }
         }
     }
@@ -540,19 +517,10 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::SimPhysics);
     const float gpuSimDt = std::min(ctx.frameDt, 2.0f / 60.0f);
     if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer &&
-        (ctx.verletPass.chain_count() > 0 || ctx.verletPass.sheet_count() > 0)) {
-        if (ctx.verletPass.chain_count() > 0 && !st.wirePinsFrame.empty()) {
-            const auto wireN =
-                static_cast<std::uint32_t>(st.wirePinsFrame.size());
-            ctx.verletPass.write_wire_alive(st.wireAliveFrame.data(), wireN);
-            ctx.verletPass.write_wire_pins(st.wirePinsFrame.data(), wireN);
-        }
-        if (ctx.verletPass.sheet_count() > 0 && !st.clothPinsFrame.empty()) {
-            const auto clothN =
-                static_cast<std::uint32_t>(st.clothPinsFrame.size());
-            ctx.verletPass.write_cloth_alive(st.clothAliveFrame.data(), clothN);
-            ctx.verletPass.write_cloth_pins(st.clothPinsFrame.data(), clothN);
-        }
+        ctx.verletPass.chain_count() > 0 && !st.wirePinsFrame.empty()) {
+        const auto wireN = static_cast<std::uint32_t>(st.wirePinsFrame.size());
+        ctx.verletPass.write_wire_alive(st.wireAliveFrame.data(), wireN);
+        ctx.verletPass.write_wire_pins(st.wirePinsFrame.data(), wireN);
     }
 
     const bool mirrorCurrent =
@@ -748,8 +716,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             set_eye_viewport(e);
             ctx.verletPass.record_draw_wires(cmd, eyePush[e],
                                              ctx.lightGrid.descriptor_set());
-            ctx.verletPass.record_draw_cloths(cmd, eyePush[e],
-                                              ctx.lightGrid.descriptor_set());
             ctx.verletPass.record_draw_shards(cmd, eyePush[e],
                                               ctx.lightGrid.descriptor_set());
             ctx.verletPass.record_draw_particles(cmd, eyePush[e],

@@ -135,7 +135,6 @@ void upload_props(SaveBridgeCtx& ctx, LayerId layer) {
     const game::AntourageBake* ab = ctx.streamer.antourage_at_layer(ctx.registry, layer);
     ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, layer, ctx.propPass);
     ctx.particleBridge.upload_wires(ctx.verletPass, ab);
-    ctx.particleBridge.upload_cloths(ctx.verletPass, ab);
 }
 
 void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
@@ -192,7 +191,6 @@ void clear_floor_state(SaveBridgeCtx& ctx) {
     if (ctx.mediumPass.ready()) ctx.mediumPass.clear_live();
     big_judge_reset();
     ctx.wireClockReset = true;
-    ctx.clothClockReset = true;
 }
 
 GravityFrame player_frame(const SaveBridgeCtx& ctx) {

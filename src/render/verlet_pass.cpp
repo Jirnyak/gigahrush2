@@ -61,9 +61,8 @@ std::string join(const char* dir, const char* file) {
 }
 
 struct VerletPush {
-    // x point count (this dispatch), y point base, z cloth point base, w phase
+    // x point count (this dispatch), y point base, z — мёртвая лейна, пушится нулём, w phase
     vec4 dims;
-               //   z cloth point base, w phase
     // x dt, y damping, z wrap period (m), w element count
     vec4 sim;
     // xyz gravity vector (m/s^2), w body count — NEVER assume -Z
@@ -75,18 +74,14 @@ static_assert(sizeof(VerletPush) == 48,
 // Демпфер среды γ = ½·C_d·A·v₀·ρ/m: CPU кладёт в els.w всё, кроме ρ; плотность клетки множит GPU
 // цилиндр поперёк потока (справочный)
 constexpr float kCdCylinder = 1.2f;
-// пластина ткани — тот же порядок
-constexpr float kCdPlate = 1.2f;
 // м/с — масштаб скорости качания точек
 constexpr float kSwingV0 = 0.5f;
                                      // (линеаризация квадратичного закона)
 // = 2·kHalfWidth (wire.vert)
 constexpr float kWireDiameterM = 0.044f;
                                          // диаметр из бейка — будущий шов
-// лист рисуется без толщины; грубое полотно ~1 мм
-constexpr float kClothThickM = 0.001f;
 
-// els.z провода и ткани: 0 — мёртв, иначе 1 + строка материала; шейдеры судят «мёртв» по z < 0.5
+// els.z провода: 0 — мёртв, иначе 1 + строка материала; шейдеры судят «мёртв» по z < 0.5
 float elem_state(bool alive, float mat) { return alive ? 1.0f + mat : 0.0f; }
 
 float mat_density(float mat) {
@@ -261,19 +256,16 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
     if (renderPass == VK_NULL_HANDLE) return true;
 
     {
-        VkPushConstantRange pr[2] = {
-            {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
-             sizeof(CubePush)},
-            {VK_SHADER_STAGE_VERTEX_BIT, sizeof(CubePush),
-             sizeof(VerletDrawPush)},
-        };
+        VkPushConstantRange pr{
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+            sizeof(CubePush)};
         VkDescriptorSetLayout sls[2] = {setLayout_, lightGridSetLayout_};
         VkPipelineLayoutCreateInfo pl{};
         pl.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
         pl.setLayoutCount = lightGridSetLayout_ != VK_NULL_HANDLE ? 2u : 1u;
         pl.pSetLayouts = sls;
-        pl.pushConstantRangeCount = 2;
-        pl.pPushConstantRanges = pr;
+        pl.pushConstantRangeCount = 1;
+        pl.pPushConstantRanges = &pr;
         if (vkCreatePipelineLayout(d, &pl, nullptr, &drawLayout_) != VK_SUCCESS)
             return false;
 
@@ -284,9 +276,8 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
             // particles: alpha-blend, no depth write
             bool translucent;
         };
-        const DrawSpec specs[4] = {
+        const DrawSpec specs[3] = {
             {"wire.vert.spv", "wire.frag.spv", &wireDrawPipeline_, false},
-            {"cloth.vert.spv", "cloth.frag.spv", &clothDrawPipeline_, false},
             {"particle.vert.spv", "particle.frag.spv",
              &particleDrawPipeline_, true},
             {"shard.vert.spv", "shard.frag.spv", &shardDrawPipeline_, false},
@@ -334,7 +325,7 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
             rs.sType =
                 VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
             rs.polygonMode = VK_POLYGON_MODE_FILL;
-            // ribbon and cloth: two faces each
+            // ribbon: two faces
             rs.cullMode = VK_CULL_MODE_NONE;
             rs.lineWidth = 1.0f;
 
@@ -401,10 +392,13 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
     return true;
 }
 
-void VerletPass::repack() {
+void VerletPass::upload_wires(const GpuWireChain* chains, std::uint32_t count) {
     if (!points_.mapped || !elems_.mapped) return;
+    if (chains != nullptr && count > 0)
+        wireStage_.assign(chains, chains + count);
+    else
+        wireStage_.clear();
     std::uint32_t nw = static_cast<std::uint32_t>(wireStage_.size());
-    std::uint32_t nc = static_cast<std::uint32_t>(clothStage_.size());
     const std::uint32_t maxWireCap = std::min(
         kShardPointBase / static_cast<std::uint32_t>(kWireChainPoints),
         kShardElemBase);
@@ -414,20 +408,7 @@ void VerletPass::repack() {
                      "[verlet] TRUNCATED: %zu chains baked, pool fits %u\n",
                      wireStage_.size(), nw);
     }
-    const std::uint32_t clothCap =
-        (kShardPointBase - nw * kWireChainPoints) / kClothGridPoints;
-    if (nc > clothCap) {
-        std::fprintf(stderr,
-                     "[verlet] TRUNCATED: %zu sheets baked, pool fits %u\n",
-                     clothStage_.size(), clothCap);
-        nc = clothCap;
-    }
-    if (nw + nc > kShardElemBase) {
-        nc = kShardElemBase - nw;
-        std::fprintf(stderr, "[verlet] TRUNCATED: element table full\n");
-    }
     wireCount_ = nw;
-    clothCount_ = nc;
 
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     auto* els = static_cast<VerletElem*>(elems_.mapped);
@@ -446,37 +427,6 @@ void VerletPass::repack() {
             pts[i * kWireChainPoints + k].prev = c.prev[k];
         }
     }
-    const std::uint32_t cb = cloth_point_base();
-    for (std::uint32_t i = 0; i < nc; ++i) {
-        const GpuClothSheet& s = clothStage_[i];
-        const float dragK = 0.5f * kCdPlate * kSwingV0 /
-                            (mat_density(s.meta.w) * kClothThickM);
-        els[nw + i].v = vec4{s.meta.x, s.meta.z,
-                             elem_state(s.meta.y > 0.5f, s.meta.w), dragK};
-        for (int k = 0; k < kClothGridPoints; ++k) {
-            pts[cb + i * kClothGridPoints + k].cur = s.cur[k];
-            pts[cb + i * kClothGridPoints + k].prev = s.prev[k];
-        }
-    }
-}
-
-void VerletPass::upload_wires(const GpuWireChain* chains, std::uint32_t count) {
-    if (!points_.mapped) return;
-    if (chains != nullptr && count > 0)
-        wireStage_.assign(chains, chains + count);
-    else
-        wireStage_.clear();
-    repack();
-}
-
-void VerletPass::upload_cloths(const GpuClothSheet* sheets,
-                               std::uint32_t count) {
-    if (!points_.mapped) return;
-    if (sheets != nullptr && count > 0)
-        clothStage_.assign(sheets, sheets + count);
-    else
-        clothStage_.clear();
-    repack();
 }
 
 void VerletPass::write_wire_pins(const std::uint8_t* masks,
@@ -490,18 +440,6 @@ void VerletPass::write_wire_pins(const std::uint8_t* masks,
                 ((masks[i] >> j) & 1u) ? 0.0f : 1.0f;
 }
 
-void VerletPass::write_cloth_pins(const std::uint32_t* masks,
-                                  std::uint32_t count) {
-    if (!points_.mapped || masks == nullptr || count == 0) return;
-    auto* pts = static_cast<VerletPoint*>(points_.mapped);
-    const std::uint32_t cb = cloth_point_base();
-    const std::uint32_t n = count < clothCount_ ? count : clothCount_;
-    for (std::uint32_t i = 0; i < n; ++i)
-        for (int j = 0; j < kClothGridPoints; ++j)
-            pts[cb + i * kClothGridPoints + j].cur.w =
-                ((masks[i] >> j) & 1u) ? 0.0f : 1.0f;
-}
-
 void VerletPass::write_wire_alive(const std::uint8_t* flags,
                                   std::uint32_t count) {
     if (!elems_.mapped || flags == nullptr || count == 0) return;
@@ -509,16 +447,6 @@ void VerletPass::write_wire_alive(const std::uint8_t* flags,
     const std::uint32_t n = count < wireCount_ ? count : wireCount_;
     for (std::uint32_t i = 0; i < n; ++i)
         els[i].v.z = elem_state(flags[i] != 0, wireStage_[i].meta.w);
-}
-
-void VerletPass::write_cloth_alive(const std::uint8_t* flags,
-                                   std::uint32_t count) {
-    if (!elems_.mapped || flags == nullptr || count == 0) return;
-    auto* els = static_cast<VerletElem*>(elems_.mapped);
-    const std::uint32_t n = count < clothCount_ ? count : clothCount_;
-    for (std::uint32_t i = 0; i < n; ++i)
-        els[wireCount_ + i].v.z =
-            elem_state(flags[i] != 0, clothStage_[i].meta.w);
 }
 
 void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
@@ -531,20 +459,17 @@ void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
 
 void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     if (simPipeline_ == VK_NULL_HANDLE) return;
-    const bool doAntourage = wireCount_ > 0 || clothCount_ > 0;
+    const bool runWires = wireCount_ > 0;
     const bool runParticles = particleMaxLife_ > 0.0f;
     const bool runShards = shardMaxLife_ > 0.0f;
-    if (!doAntourage && !runParticles && !runShards) return;
+    if (!runWires && !runParticles && !runShards) return;
 
-    const std::uint32_t antouragePoints =
-        cloth_point_base() + clothCount_ * kClothGridPoints;
-    const std::uint32_t elemCount = wireCount_ + clothCount_;
+    const std::uint32_t wirePoints = wireCount_ * kWireChainPoints;
 
     VerletPush p{};
-    p.dims = vec4{static_cast<float>(antouragePoints), 0.0f,
-                  static_cast<float>(cloth_point_base()), 0.0f};
+    p.dims = vec4{static_cast<float>(wirePoints), 0.0f, 0.0f, 0.0f};
     p.sim = vec4{dt, 0.0f, static_cast<float>(kWorldExtent),
-                 static_cast<float>(elemCount)};
+                 static_cast<float>(wireCount_)};
     p.grav = vec4{gravity.x, gravity.y, gravity.z,
                   static_cast<float>(bodyCount_)};
 
@@ -566,10 +491,10 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, simLayout_, 0,
                             1, &set_, 0, nullptr);
 
-    if (doAntourage && antouragePoints > 0) {
+    if (runWires) {
         vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                            sizeof(VerletPush), &p);
-        vkCmdDispatch(cmd, (antouragePoints + 63u) / 64u, 1, 1);
+        vkCmdDispatch(cmd, (wirePoints + 63u) / 64u, 1, 1);
     }
     if (runParticles) {
         VerletPush pp = p;
@@ -588,8 +513,7 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
         vkCmdDispatch(cmd, (kRootShards * kShardPoints + 63u) / 64u, 1, 1);
     }
 
-    const bool doAntourageConstraints = doAntourage && elemCount > 0;
-    if (doAntourageConstraints || runShards) {
+    if (runWires || runShards) {
         VkBufferMemoryBarrier mid{};
         mid.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
         mid.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
@@ -604,12 +528,12 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
                              VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0,
                              nullptr, 1, &mid, 0, nullptr);
 
-        if (doAntourageConstraints) {
+        if (runWires) {
             p.dims.w = 1.0f;
             p.dims.y = 0.0f;
             vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                                sizeof(VerletPush), &p);
-            vkCmdDispatch(cmd, (elemCount + 63u) / 64u, 1, 1);
+            vkCmdDispatch(cmd, (wireCount_ + 63u) / 64u, 1, 1);
         }
         if (runShards) {
             VerletPush ps = p;
@@ -760,30 +684,8 @@ void VerletPass::record_draw_wires(VkCommandBuffer cmd, const CubePush& push,
     vkCmdPushConstants(cmd, drawLayout_,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(CubePush), &push);
-    const VerletDrawPush extra{cloth_point_base(), wireCount_, 0, 0};
-    vkCmdPushConstants(cmd, drawLayout_, VK_SHADER_STAGE_VERTEX_BIT,
-                       sizeof(CubePush), sizeof(VerletDrawPush), &extra);
     // One INSTANCE per chain: 7 segs x 2 tris x 3 verts.
     vkCmdDraw(cmd, 42u, wireCount_, 0, 0);
-}
-
-void VerletPass::record_draw_cloths(VkCommandBuffer cmd, const CubePush& push,
-                                    VkDescriptorSet lightSet) {
-    if (clothDrawPipeline_ == VK_NULL_HANDLE || clothCount_ == 0) return;
-
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, clothDrawPipeline_);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drawLayout_,
-                            0, 1, &set_, 0, nullptr);
-    if (lightSet != VK_NULL_HANDLE && lightGridSetLayout_ != VK_NULL_HANDLE)
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                drawLayout_, 1, 1, &lightSet, 0, nullptr);
-    vkCmdPushConstants(cmd, drawLayout_,
-                       VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                       0, sizeof(CubePush), &push);
-    const VerletDrawPush extra{cloth_point_base(), wireCount_, 0, 0};
-    vkCmdPushConstants(cmd, drawLayout_, VK_SHADER_STAGE_VERTEX_BIT,
-                       sizeof(CubePush), sizeof(VerletDrawPush), &extra);
-    vkCmdDraw(cmd, kClothVertsPerSheet, clothCount_, 0, 0);
 }
 
 void VerletPass::record_draw_shards(VkCommandBuffer cmd, const CubePush& push,
@@ -799,9 +701,6 @@ void VerletPass::record_draw_shards(VkCommandBuffer cmd, const CubePush& push,
     vkCmdPushConstants(cmd, drawLayout_,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(CubePush), &push);
-    const VerletDrawPush extra{cloth_point_base(), wireCount_, 0, 0};
-    vkCmdPushConstants(cmd, drawLayout_, VK_SHADER_STAGE_VERTEX_BIT,
-                       sizeof(CubePush), sizeof(VerletDrawPush), &extra);
     vkCmdDraw(cmd, 6u, kRootShards, 0, 0);
 }
 
@@ -821,9 +720,6 @@ void VerletPass::record_draw_particles(VkCommandBuffer cmd,
     vkCmdPushConstants(cmd, drawLayout_,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(CubePush), &push);
-    const VerletDrawPush extra{cloth_point_base(), wireCount_, 0, 0};
-    vkCmdPushConstants(cmd, drawLayout_, VK_SHADER_STAGE_VERTEX_BIT,
-                       sizeof(CubePush), sizeof(VerletDrawPush), &extra);
     vkCmdDraw(cmd, kRootParticles * 6u, 1, 0, 0);
 }
 
@@ -832,7 +728,6 @@ void VerletPass::destroy() {
     VkDevice d = dev_->device;
     if (d != VK_NULL_HANDLE) {
         if (wireDrawPipeline_) vkDestroyPipeline(d, wireDrawPipeline_, nullptr);
-        if (clothDrawPipeline_) vkDestroyPipeline(d, clothDrawPipeline_, nullptr);
         if (particleDrawPipeline_)
             vkDestroyPipeline(d, particleDrawPipeline_, nullptr);
         if (shardDrawPipeline_) vkDestroyPipeline(d, shardDrawPipeline_, nullptr);
@@ -847,7 +742,6 @@ void VerletPass::destroy() {
         destroy_tallied_buffer(*dev_, aux_, "verlet-particle-aux");
     }
     wireDrawPipeline_ = VK_NULL_HANDLE;
-    clothDrawPipeline_ = VK_NULL_HANDLE;
     particleDrawPipeline_ = VK_NULL_HANDLE;
     shardDrawPipeline_ = VK_NULL_HANDLE;
     drawLayout_ = VK_NULL_HANDLE;
@@ -858,14 +752,12 @@ void VerletPass::destroy() {
     setLayout_ = VK_NULL_HANDLE;
     set_ = VK_NULL_HANDLE;
     wireCount_ = 0;
-    clothCount_ = 0;
     bodyCount_ = 0;
     particleCursor_ = 0;
     shardCursor_ = 0;
     particleMaxLife_ = 0.0f;
     shardMaxLife_ = 0.0f;
     wireStage_.clear();
-    clothStage_.clear();
     dev_ = nullptr;
 }
 

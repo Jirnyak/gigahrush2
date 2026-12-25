@@ -334,8 +334,6 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[cull] pass init failed (continuing without GPU culling)\n");
     }
 
-    // GPU-verlet antourage: hanging wires AND cloth sheets, one pass, one
-    // compute shader — a chain is a lattice at H=1 ([render/verlet_pass.h]).
     gpu::VerletPass verletPass;
     if (!verletPass.init(&device, renderer.renderPass, shaderDir.c_str(),
                          voxelMirror.masks_buffer(), voxelMirror.types_buffer(),
@@ -440,7 +438,6 @@ int main(int argc, char** argv) {
     bool newRunEnterPlaying = false;
     bool reincarnateWanted = false;
     bool wireClockReset = false;
-    bool clothClockReset = false;
     bool runStartAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
@@ -534,7 +531,6 @@ int main(int argc, char** argv) {
         .lastCamMat = lastCamMat,
         .kills = kills,
         .wireClockReset = wireClockReset,
-        .clothClockReset = clothClockReset,
         .showConsole = showConsole,
         .tellerEntity = tellerEntity,
         .convState = convState,
@@ -1377,7 +1373,6 @@ int main(int argc, char** argv) {
             .exitCode = exitCode,
             .propPassNeedsRebuild = propPassNeedsRebuild,
             .wireClockReset = wireClockReset,
-            .clothClockReset = clothClockReset,
             .texMipSkipState = texMipSkipState,
             .mediumSubstepsDone = mediumSubstepsDone,
             .shotPath = shotPath,

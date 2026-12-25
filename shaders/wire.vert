@@ -15,10 +15,6 @@ layout(push_constant) uniform Push {
     vec4 camPos;
     vec4 fog;
     vec4 torus;
-    uint clothPointBase;
-    uint wireElemCount;
-    uint pad0;
-    uint pad1;
 } pc;
 
 layout(location = 1) out vec3 vWorldPos;
@@ -38,8 +34,7 @@ void main() {
     uint corner = uint(gl_VertexIndex) % 6u;
     uint base = chain * 8u;
 
-    // Dead chain: clip cleanly (the cloth.vert pattern). Collapsing p0 == p1
-    // instead sent normalize(cross(vec3(0), v)) — NaN clip coords, UB.
+    // Dead chain: clip cleanly. Collapsing p0 == p1 instead sent normalize(cross(vec3(0), v)) — NaN clip coords, UB.
     if (el.e[chain].z < 0.5) {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
         vWorldPos = vec3(0.0);

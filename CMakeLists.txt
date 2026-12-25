@@ -511,7 +511,7 @@ set(_giga_spv_files "")
 # explicit list rather than a GLOB — a stray .glsl should not silently start forcing
 # every shader to recompile.
 set(_giga_glsl_includes ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl ${CMAKE_SOURCE_DIR}/shaders/material_look.glsl ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl ${CMAKE_SOURCE_DIR}/shaders/volumetric_fog.glsl ${CMAKE_SOURCE_DIR}/shaders/flicker.glsl ${CMAKE_SOURCE_DIR}/shaders/shadow_march.glsl ${CMAKE_SOURCE_DIR}/shaders/eye_medium.glsl ${CMAKE_SOURCE_DIR}/shaders/body_look.glsl ${CMAKE_SOURCE_DIR}/shaders/look_palette.glsl)
-foreach(_sh prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag particle.vert particle.frag cloth.vert cloth.frag shard.vert shard.frag post_pass.vert post_pass.frag)
+foreach(_sh prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag particle.vert particle.frag shard.vert shard.frag post_pass.vert post_pass.frag)
     # raymarch.frag — потребитель полурезного света (сэмплит полупасс вместо
     # собственного surface_light); производитель — raymarch_light ниже.
     set(_giga_sh_extra "")
@@ -566,7 +566,7 @@ add_custom_command(
     COMMENT "glslc medium_sim.comp -> medium_sim.comp.spv")
 list(APPEND _giga_spv_files ${_giga_spv_dir}/medium_sim.comp.spv)
 
-# GPU verlet for antourage: wires AND cloth, one shader (chain = lattice, H=1).
+# GPU verlet for antourage: wires, shards, particles, one shader.
 add_custom_command(
     OUTPUT ${_giga_spv_dir}/verlet_sim.comp.spv
     COMMAND ${Vulkan_GLSLC_EXECUTABLE} -O --target-env=vulkan1.0 ${_giga_shader_defs}

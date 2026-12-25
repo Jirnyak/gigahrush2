@@ -44,9 +44,6 @@ public:
     void upload_wires(gpu::VerletPass& verletPass,
                       const game::AntourageBake* ab);
 
-    void upload_cloths(gpu::VerletPass& verletPass,
-                       const game::AntourageBake* ab);
-
 private:
     static void pack_particles(std::vector<gpu::GpuParticle>& out,
                                const vec3& pos, const vec3& dir,
@@ -54,7 +51,6 @@ private:
                                std::uint8_t count, std::uint32_t seed);
 
     std::vector<gpu::GpuWireChain> wiresScratch_;
-    std::vector<gpu::GpuClothSheet> clothsScratch_;
     std::vector<gpu::GpuParticle> particlesScratch_;
     std::vector<gpu::GpuParticle> shardsScratch_;
     std::vector<game::PropMeshInstance> propInstsScratch_;

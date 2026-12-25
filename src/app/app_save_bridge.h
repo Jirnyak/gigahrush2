@@ -119,7 +119,6 @@ struct SaveBridgeCtx {
     std::uint32_t& kills;
 
     bool& wireClockReset;
-    bool& clothClockReset;
     bool& showConsole;
     Entity& tellerEntity;
     game::ConvState& convState;

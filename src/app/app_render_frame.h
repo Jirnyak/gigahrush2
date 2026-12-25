@@ -61,13 +61,8 @@ struct RenderFrameState {
     game::FallClock wireFall{};
     int wireFallFloor = INT_MIN;
     LayerId wireFallLayer = kInvalidLayer;
-    game::FallClock clothFall{};
-    int clothFallFloor = INT_MIN;
-    LayerId clothFallLayer = kInvalidLayer;
     std::vector<std::uint8_t> wireAliveFrame;
     std::vector<std::uint8_t> wirePinsFrame;
-    std::vector<std::uint8_t> clothAliveFrame;
-    std::vector<std::uint32_t> clothPinsFrame;
     std::vector<vec4> pushBodies;
     std::uint32_t mirrorFrame = 0;
 };
@@ -116,7 +111,6 @@ struct RenderFrameCtx {
     int& exitCode;
     bool& propPassNeedsRebuild;
     bool& wireClockReset;
-    bool& clothClockReset;
     int& texMipSkipState;
     std::uint64_t& mediumSubstepsDone;
 
