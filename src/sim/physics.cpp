@@ -216,9 +216,6 @@ CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp
 
 constexpr float kFaceProbe = 2.0f * kContactSkin;
 
-// Край не выше атома над ступнёй тело берёт ходом; запас — шум float у ступни, стоящей на плоскости
-constexpr float kStepGap = kVoxelSize + kFaceProbe;
-
 // Метры подъёма до края, на который тело встанет, сдвинувшись на move вдоль оси comp: встаёт оно
 // на скин выше плоскости атомов, смотрим planes плоскостей над ступнёй; 0 — края нет или потолок
 float edge_gap(const World& w, const vec3& pos, const vec3& half, int upComp, float upSign,

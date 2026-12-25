@@ -27,6 +27,9 @@ bool solid_exit(const class World& world, const vec3& pos, const vec3& half,
 // Скин 1 см: свип после ступени проходит её верх, а тело на грани атома не тонет на волос
 inline constexpr float kContactSkin = 0.01f;
 
+// Край не выше атома над ступнёй тело берёт ходом; запас — шум float у ступни, стоящей на плоскости
+inline constexpr float kStepGap = kVoxelSize + 2.0f * kContactSkin;
+
 // На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
 inline constexpr float kBounceMinV = 0.8f;
 

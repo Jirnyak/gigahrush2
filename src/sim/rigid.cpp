@@ -204,8 +204,18 @@ struct AgentForm {
     float bound;
 };
 
-AgentForm agent_form(vec3 half) {
+// Лежащее не выше атома тело переступает, как край тверди: низ его формы поднят на ступеньку
+AgentForm agent_form(vec3 half, const vec3& up) {
     AgentForm f;
+    int c = 2;
+    for (int i = 0; i < 2; ++i)
+        if (std::fabs(vec_axis(up, i)) > std::fabs(vec_axis(up, c))) c = i;
+    vec3 lift{0.0f, 0.0f, 0.0f};
+    if (vec_axis(up, c) != 0.0f) {
+        const float step = std::min(0.5f * kStepGap, vec_axis(half, c));
+        vec_axis(half, c) -= step;
+        vec_axis(lift, c) = std::copysign(step, vec_axis(up, c));
+    }
     f.r = std::min({half.x, half.y, half.z});
     const float hx = half.x, hy = half.y, hz = half.z;
     vec3 axis{0.0f, 0.0f, 0.0f};
@@ -214,9 +224,9 @@ AgentForm agent_form(vec3 half) {
     else if (hy >= hz) { axis = vec3{0.0f, 1.0f, 0.0f}; longest = hy; }
     else { axis = vec3{0.0f, 0.0f, 1.0f}; longest = hz; }
     const float reach = std::max(0.0f, longest - f.r);
-    f.off[0] = axis * reach;
-    f.off[1] = axis * (-reach);
-    f.bound = reach + f.r;
+    f.off[0] = lift + axis * reach;
+    f.off[1] = lift - axis * reach;
+    f.bound = length(lift) + reach + f.r;
     return f;
 }
 
@@ -556,7 +566,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             halfG.z <= 0.0f)
             return;
         const World* wG = stack.valid(trG.layer) ? &stack.layer(trG.layer) : nullptr;
-        const AgentForm ag = agent_form(halfG);
+        const vec3 gG = wG != nullptr ? wG->gravity().at(trG.pos) : vec3{0.0f, 0.0f, 0.0f};
+        const float gLen = length(gG);
+        const vec3 upG = gLen > 0.0f ? gG * (-1.0f / gLen) : vec3{0.0f, 0.0f, 0.0f};
+        const AgentForm ag = agent_form(halfG, upG);
         vec3 dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
         const float bound = rb.radius + ag.bound;
         if (dot(dPG, dPG) >= bound * bound) return;
@@ -573,8 +586,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             (std::isfinite(agMassRaw) && agMassRaw > 1.0f) ? agMassRaw : 1.0f;
         const float invMassG = 1.0f / agMass;
         const Motor* motorG = reg.try_get<const Motor>(eg);
-        const vec3 gG = wG != nullptr ? wG->gravity().at(trG.pos) : vec3{0.0f, 0.0f, 0.0f};
-        const float gLen = length(gG);
         const ContactForm* form = reg.try_get<ContactForm>(ep);
         const int nSph = (form && form->count)
                              ? std::min<int>(form->count, kMaxContactSpheres)
@@ -594,14 +605,20 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 if (d2 >= rSum * rSum || d2 < 1e-8f) continue;
                 const float dist = std::sqrt(d2);
                 const vec3 n = d * (1.0f / dist);
-                const float depth = rSum - dist;
                 if (rb.asleep) {
                     rb.asleep = false; rb.sleepTicks = 0;
                 }
+                // Снизу вещь держит пол: ту, что ниже середины сферы, тело сдвигает вбок, а не вдавливает
+                const float under = dot(d, upG);
+                const vec3 side = d - upG * under;
+                const float sideLen = length(side);
+                const bool lower = under > 0.0f && sideLen > 1e-4f;
+                const vec3 out = lower ? side * (1.0f / sideLen) : n;
+                const float depth = lower ? std::sqrt(rSum * rSum - under * under) - sideLen : rSum - dist;
                 const float invSum = rb.invMass + invMassG;
                 if (invSum > 1e-9f) {
-                    vec3 pushP = n * (-depth * (rb.invMass / invSum));
-                    const vec3 pushG = n * (depth * (invMassG / invSum));
+                    vec3 pushP = out * (-depth * (rb.invMass / invSum));
+                    const vec3 pushG = out * (depth * (invMassG / invSum));
                     // Агента у стены держит стена: сдвиг позицией в твердь — вход, из которого его выбивает рывком
                     for (int c = 0; c < 3; ++c) {
                         const float dc = vec_axis(pushG, c);
@@ -622,11 +639,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const vec3 vpP = vP.v + cross(rb.w, rcP);
                 const float vn = dot(vG.v - vpP, n);
                 if (vn >= 0.0f) continue;
-                constexpr float kFleshRestitution = 0.05f;
-                const float e_ =
-                    (-vn > kBounceMinV)
-                        ? pair_restitution(rb.restitution, kFleshRestitution)
-                        : 0.0f;
                 const vec3 rxP = cross(rcP, n);
                 const float kP = rb.invMass + rb.invInertia * dot(rxP, rxP);
                 const float denom = kP + invMassG;
@@ -637,7 +649,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     impact_note(reg, ep, hit, 1.0f / denom);
                     impact_note(reg, eg, hit, 1.0f / denom);
                 }
-                const float jn = -(1.0f + e_) * vn / denom;
+                // Свой ход тела вещь двигает, а не разгоняет: импульс несёт только то, что сверх его скорости
+                const vec3 walk = vG.v - upG * dot(vG.v, upG);
+                const float own = motorG != nullptr ? std::clamp(-dot(walk, n), 0.0f, motorG->top) : 0.0f;
+                const float excess = -vn - own;
+                if (excess <= 0.0f) continue;
+                constexpr float kFleshRestitution = 0.05f;
+                const float e_ =
+                    excess > kBounceMinV ? pair_restitution(rb.restitution, kFleshRestitution) : 0.0f;
+                const float jn = (1.0f + e_) * excess / denom;
                 vP.v += n * (-jn * rb.invMass);
                 rb.w += cross(rcP, n * (-jn)) * rb.invInertia;
                 vG.v += n * (jn * invMassG);
