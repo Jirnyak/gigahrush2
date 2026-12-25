@@ -37,11 +37,10 @@ struct StrikeHit {
 void hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
                     std::uint64_t tick);
 
-bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
-                  const vec3& a, const vec3& b, SubRayHit& out, Entity& pin,
-                  StrikeHit& hit, Entity ignore = entt::null);
+StrikeHit strike_owner(const Registry& reg, const MacroGrid& grid, const SubRayHit& h,
+                       const vec3& at);
 
-float shot_birth(const Registry& reg, const MacroGrid& grid, Entity shooter,
+float shot_birth(const Registry& reg, const MacroGrid& grid, LayerId layer, Entity shooter,
                  const vec3& eye, const vec3& dir);
 
 }

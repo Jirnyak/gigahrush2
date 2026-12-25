@@ -17,9 +17,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr int kStaleSkips = 16;
-constexpr float kNudgeM = 1e-3f;
-
 struct StampDebt {
     Entity e;
     LayerId layer;
@@ -60,16 +57,6 @@ vec3 range_centre(const AtomRange& r) {
                 0.5f * static_cast<float>(r.g0[2] + r.g1[2] + 1) * kVoxelSize};
 }
 
-const HitStamp* stamp_of(const Registry& reg, Entity e) {
-    return reg.valid(e) ? reg.try_get<const HitStamp>(e) : nullptr;
-}
-
-template <class F>
-void for_each_struck(const MacroGrid& grid, const SubRayHit& h, F&& f) {
-    grid.owners().for_each_owner(macro_index(h.cx, h.cy, h.cz), sub_bit(h.sx, h.sy, h.sz),
-                                 0u, f);
-}
-
 float box_gap2(const vec3& pos, const quat& q, const vec3& half, const vec3& at) {
     const vec3 r = quat_rotate(quat_conj(q), wrap_delta3(pos, at, kWorldExtent));
     const vec3 out{std::fmax(std::fabs(r.x) - half.x, 0.0f), std::fmax(std::fabs(r.y) - half.y, 0.0f),
@@ -85,30 +72,31 @@ float part_gap2(const Registry& reg, Entity e, std::uint8_t part, const vec3& at
     return tr != nullptr && box != nullptr ? box_gap2(tr->pos, tr->q, box->half, at) : kWorldExtent;
 }
 
+}
+
 // Атом 0,25 м делят соседние части; по номеру части голова доставалась бы торсу — берётся ближняя к лучу
-StrikeHit strike_owner(const Registry& reg, const MacroGrid& grid, LayerId layer,
-                       const SubRayHit& h, const vec3& at) {
+StrikeHit strike_owner(const Registry& reg, const MacroGrid& grid, const SubRayHit& h,
+                       const vec3& at) {
     StrikeHit out;
     float best = 0.0f;
-    for_each_struck(grid, h, [&](const AtomOwner& o) {
-        const Entity e{o.id};
-        const HitStamp* s = stamp_of(reg, e);
-        if (s == nullptr || s->layer != layer) return;
-        const float gap = part_gap2(reg, e, o.part, at);
-        if (out.body != entt::null &&
-            (gap > best || (gap == best && (out.body < e || (out.body == e && out.part <= o.part)))))
-            return;
-        best = gap;
-        out.body = e;
-        out.part = o.part;
-    });
+    grid.owners().for_each_owner(
+        macro_index(h.cx, h.cy, h.cz), sub_bit(h.sx, h.sy, h.sz), 0u, [&](const AtomOwner& o) {
+            const Entity e{o.id};
+            if (!reg.valid(e)) return;
+            const float gap = part_gap2(reg, e, o.part, at);
+            if (out.body != entt::null &&
+                (gap > best ||
+                 (gap == best && (out.body < e || (out.body == e && out.part <= o.part)))))
+                return;
+            best = gap;
+            out.body = e;
+            out.part = o.part;
+        });
     if (out.body == entt::null) return out;
     const RigidBody* rb = reg.try_get<const RigidBody>(out.body);
     const Entity top = rb != nullptr ? chain_top(out.body, *rb) : out.body;
     out.owner = reg.valid(top) ? top : out.body;
     return out;
-}
-
 }
 
 void hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
@@ -169,28 +157,7 @@ void hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
     drain();
 }
 
-bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
-                  const vec3& a, const vec3& b, SubRayHit& out, Entity& pin,
-                  StrikeHit& hit, Entity ignore) {
-    hit = StrikeHit{};
-    const vec3 d = b - a;
-    const float len = length(d);
-    float t0 = 0.0f;
-    for (int pass = 0; pass < kStaleSkips; ++pass) {
-        if (!solid_march(reg, grid, layer, a + d * t0, b, out, pin, ignore, RaySees::Strike))
-            return false;
-        out.t = t0 + out.t * (1.0f - t0);
-        if (!out.struck) return true;
-        hit = strike_owner(reg, grid, layer, out, a + d * out.t);
-        if (hit.owner != entt::null) return true;
-        if (!(len > kNudgeM)) return false;
-        t0 = atom_exit(out, a, d).t + kNudgeM / len;
-        if (!(t0 < 1.0f)) return false;
-    }
-    return false;
-}
-
-float shot_birth(const Registry& reg, const MacroGrid& grid, Entity shooter,
+float shot_birth(const Registry& reg, const MacroGrid& grid, LayerId layer, Entity shooter,
                  const vec3& eye, const vec3& dir) {
     if (!reg.valid(shooter)) return 0.0f;
     const float dl = length(dir);
@@ -207,36 +174,20 @@ float shot_birth(const Registry& reg, const MacroGrid& grid, Entity shooter,
                                         length(span) + kVoxelSize);
         }
     };
-    if (const HitStamp* s = stamp_of(reg, shooter)) extend(*s);
+    if (const HitStamp* s = reg.try_get<const HitStamp>(shooter)) extend(*s);
     for (auto [e, an, s] : reg.view<const Anchor, const HitStamp>().each())
         if (an.to == shooter) extend(s);
     if (!(reach > 0.0f)) return 0.0f;
 
-    const vec3 d = dir * (reach / dl);
-    float t0 = 0.0f;
-    float foreign = 1.0f;
-    while (t0 < 1.0f) {
-        SubRayHit out;
-        if (!sub_march(grid, eye + d * t0, eye + d, out, RaySees::Strike)) break;
-        out.t = t0 + out.t * (1.0f - t0);
-        bool own = false;
-        if (out.struck)
-            for_each_struck(grid, out, [&](const AtomOwner& o) {
-                const Entity e{o.id};
-                if (stamp_of(reg, e) == nullptr) return;
-                const Anchor* an = reg.try_get<const Anchor>(e);
-                own = own || e == shooter || (an != nullptr && an->to == shooter);
-            });
-        if (!own) {
-            foreign = out.t;
-            break;
-        }
-        // Луч вдоль грани выходит из кубика там же, где вошёл: счёт от одной грани стоял бы на месте
-        t0 = std::max(t0, atom_exit(out, eye, d).t) + kNudgeM / reach;
-    }
+    SubRayHit met;
+    Entity pin = entt::null;
+    float left = 0.0f;
+    const bool foreign = solid_march(reg, grid, layer, eye, eye + dir * (reach / dl), met, pin,
+                                     RaySees::Strike, shooter, &left);
+    if (!(left > 0.0f)) return 0.0f;
     // плюс атом: штамп тела прыгает за тик на целый атом и догнал бы медленный снаряд у себя;
     // но не за первый чужой кубик: дальше по лучу снова лежат свои
-    return t0 > 0.0f ? std::min(t0 * reach + kVoxelSize, foreign * reach) : 0.0f;
+    return std::min(left * reach + kVoxelSize, foreign ? met.t * reach : reach);
 }
 
 }

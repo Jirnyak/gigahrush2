@@ -294,18 +294,19 @@ Touch strike_touch(Registry& reg, NpcPool& pool, const HitSinks& s, const MacroG
                    const vec3& dir, float reach, float kg, const vec3& vel, ActionId action,
                    std::uint8_t cond) {
     Touch out;
-    const float birth = shot_birth(reg, grid, self, eye, dir);
+    const float birth = shot_birth(reg, grid, s.layer, self, eye, dir);
     if (!(birth < reach)) return out;
     const vec3 from = eye + dir * birth;
     const vec3 to = eye + dir * reach;
     SubRayHit wall;
     Entity pin = entt::null;
-    StrikeHit hit;
-    if (!strike_march(reg, grid, s.layer, from, to, wall, pin, hit)) return out;
+    if (!solid_march(reg, grid, s.layer, from, to, wall, pin, RaySees::Strike)) return out;
     const std::uint32_t seed =
         static_cast<std::uint32_t>(tick) ^ static_cast<std::uint32_t>(entt::to_integral(self));
     if (wall.struck) {
-        const vec3 at = wrap_pos(from + (to - from) * wall.t, kWorldExtent);
+        const vec3 touch = from + (to - from) * wall.t;
+        const StrikeHit hit = strike_owner(reg, grid, wall, touch);
+        const vec3 at = wrap_pos(touch, kWorldExtent);
         if (living(reg, hit.owner)) {
             const Contact c = contact(reg, kg, vel, hit.owner);
             const float scaled = static_cast<float>(hp_of_energy(c.energy)) *
@@ -459,7 +460,7 @@ static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer
     // For steep shots (|dUp| > flat), derive flight time from 3D range and
     // scale horizontal velocity down so vertical speed cannot spike to >2 km/s.
     const vec3 muzzle = from;
-    const float out = shot_birth(reg, grid, source, muzzle, fwd);
+    const float out = shot_birth(reg, grid, layer, source, muzzle, fwd);
     const bool steep = std::abs(dUp) > flat;
     const float dist3 = std::sqrt(flat * flat + dUp * dUp);
     const float travel = (steep ? dist3 : flat) - out;
@@ -472,7 +473,8 @@ static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer
     Entity e = reg.create();
     Transform tr;
     const vec3 launch = v0 * (1.0f / length(v0));
-    tr.pos = wrap_pos(muzzle + launch * shot_birth(reg, grid, source, muzzle, launch), kWorldExtent);
+    tr.pos = wrap_pos(muzzle + launch * shot_birth(reg, grid, layer, source, muzzle, launch),
+                      kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{v0});
@@ -574,7 +576,7 @@ static void spawn_projectile_dir(Registry& reg, const MacroGrid& grid, LayerId l
     Entity e = reg.create();
     Transform tr;
     const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
-    tr.pos = wrap_pos(from + u * shot_birth(reg, grid, source, from, u), kWorldExtent);
+    tr.pos = wrap_pos(from + u * shot_birth(reg, grid, layer, source, from, u), kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
@@ -801,13 +803,13 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
             const vec3 seg = wrap_delta3(at, mid, kWorldExtent);
             const float len = length(seg);
             const vec3 u = len > 1e-4f ? seg * (1.0f / len) : vec3{0.0f, 0.0f, 1.0f};
+            const vec3 from = len > kVoxelSize * 1.05f ? at + u * (kVoxelSize * 1.05f) : at;
+            const vec3 to = at + u * (len + kVoxelSize);
             SubRayHit ray;
             Entity pin = entt::null;
-            StrikeHit hit;
-            seen = strike_march(reg, grid, layer,
-                                len > kVoxelSize * 1.05f ? at + u * (kVoxelSize * 1.05f) : at,
-                                at + u * (len + kVoxelSize), ray, pin, hit, blastProp) &&
-                   ray.struck && hit.owner == cand;
+            seen = solid_march(reg, grid, layer, from, to, ray, pin, RaySees::Strike, blastProp) &&
+                   ray.struck &&
+                   strike_owner(reg, grid, ray, from + (to - from) * ray.t).owner == cand;
         }
         if (!seen) return;
         touched.clear();
@@ -829,13 +831,16 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                         const vec3 u = seg * (1.0f / len);
                         const vec3 from =
                             len > kVoxelSize * 1.05f ? at + u * (kVoxelSize * 1.05f) : at;
+                        const vec3 to = at + u * (len + 0.5f * kVoxelSize);
                         SubRayHit ray;
                         Entity pin = entt::null;
-                        StrikeHit hit;
-                        if (!strike_march(reg, grid, layer, from, at + u * (len + 0.5f * kVoxelSize),
-                                          ray, pin, hit, blastProp) ||
-                            !ray.struck || hit.owner != cand)
+                        if (!solid_march(reg, grid, layer, from, to, ray, pin, RaySees::Strike,
+                                         blastProp) ||
+                            !ray.struck)
                             continue;
+                        const vec3 hitAt = from + (to - from) * ray.t;
+                        const StrikeHit hit = strike_owner(reg, grid, ray, hitAt);
+                        if (hit.owner != cand) continue;
                         const std::uint32_t key =
                             (static_cast<std::uint32_t>(ray.cx * kSubDim + ray.sx) << 20) |
                             (static_cast<std::uint32_t>(ray.cy * kSubDim + ray.sy) << 10) |
@@ -843,7 +848,6 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                         if (std::find(touched.begin(), touched.end(), key) != touched.end())
                             continue;
                         touched.push_back(key);
-                        const vec3 hitAt = from + (at + u * (len + 0.5f * kVoxelSize) - from) * ray.t;
                         const float d = std::max(length(wrap_delta3(at, hitAt, kWorldExtent)),
                                                  0.5f * kVoxelSize);
                         const float s1 = kAtomArea / (4.0f * std::numbers::pi_v<float> * d * d);
@@ -900,7 +904,7 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
             const vec3 wrappedTarget{at.x + dx, at.y + dy, at.z + dz};
             SubRayHit frag;
             Entity owner = entt::null;
-            if (solid_march(reg, grid, layer, from, wrappedTarget, frag, owner,
+            if (solid_march(reg, grid, layer, from, wrappedTarget, frag, owner, RaySees::Solid,
                             blastProp) &&
                 !(frag.pinned && owner == p))
                 continue;
@@ -992,12 +996,12 @@ void projectile_step(Registry& reg, NpcPool& pool, EventBus& bus, LevelStack& st
 
         SubRayHit sub;
         Entity pinProp = entt::null;
-        StrikeHit body;
         const bool hitWall =
-            strike_march(reg, grid, layer, prevPos, to, sub, pinProp, body);
+            solid_march(reg, grid, layer, prevPos, to, sub, pinProp, RaySees::Strike);
 
         if (hitWall && sub.struck) {
             const vec3 stopP = prevPos + (to - prevPos) * sub.t;
+            const StrikeHit body = strike_owner(reg, grid, sub, stopP);
             tr.pos = wrap_pos(stopP, kWorldExtent);
             Hit h{e, p.source, body.owner, p.proj, p.action};
             h.kg = kg;

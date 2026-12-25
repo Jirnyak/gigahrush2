@@ -98,7 +98,8 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch = kInval
 
 bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                  const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,
-                 Entity seeThrough = entt::null, RaySees sees = RaySees::Solid);
+                 RaySees sees = RaySees::Solid, Entity through = entt::null,
+                 float* leaveAt = nullptr);
 
 Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
                       LayerId layer, const vec3& p);

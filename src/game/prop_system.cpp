@@ -401,18 +401,31 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
     return t;
 }
 
-static Entity pin_owner(const Registry& reg, const MacroGrid& grid, LayerId layer,
-                        const SubRayHit& hit) {
+struct AtomHolder {
     Entity owner = entt::null;
+    bool through = false;
+};
+
+static AtomHolder atom_holder(const Registry& reg, const MacroGrid& grid, LayerId layer,
+                              const SubRayHit& at, bool pinned, Entity through) {
+    AtomHolder out;
     grid.owners().for_each_owner(
-        macro_index(hit.cx, hit.cy, hit.cz), sub_bit(hit.sx, hit.sy, hit.sz), 1u,
+        macro_index(at.cx, at.cy, at.cz), sub_bit(at.sx, at.sy, at.sz), pinned ? 1u : 0u,
         [&](const AtomOwner& o) {
             const Entity e{o.id};
-            // Сорванная вещь теряет PropPin сразу, а твёрдые кубики — на следующем тике
-            const PropPin* p = reg.valid(e) ? reg.try_get<const PropPin>(e) : nullptr;
-            if (p != nullptr && p->layer == layer && e < owner) owner = e;
+            if (!reg.valid(e)) return;
+            if (pinned) {
+                // Сорванная вещь теряет PropPin сразу, а твёрдые кубики — на следующем тике
+                const PropPin* p = reg.try_get<const PropPin>(e);
+                if (p == nullptr || p->layer != layer) return;
+            }
+            if (through != entt::null) {
+                const Anchor* an = reg.try_get<const Anchor>(e);
+                out.through = out.through || e == through || (an != nullptr && an->to == through);
+            }
+            if (e < out.owner) out.owner = e;
         });
-    return owner;
+    return out;
 }
 
 Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
@@ -431,14 +444,12 @@ Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
         grid.pinned(macro_index(at.cx, at.cy, at.cz));
     if (pin == nullptr || !pin->test(sub_bit(at.sx, at.sy, at.sz)))
         return entt::null;
-    return pin_owner(reg, grid, layer, at);
+    return atom_holder(reg, grid, layer, at, true, entt::null).owner;
 }
 
 bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                  const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,
-                 Entity seeThrough, RaySees sees) {
-    // граней на пути сквозь кровать 1.9×0.85×0.5: 3.25 / 0.25 = 13
-    constexpr int kStaleSkips = 16;
+                 RaySees sees, Entity through, float* leaveAt) {
     // ≫ ulp 3e-5 м у 256 м: floor за гранью выхода — уже следующий атом
     constexpr float kNudgeM = 1e-3f;
     prop = entt::null;
@@ -447,25 +458,33 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
     float t0 = 0.0f;
     int enterAxis = -1;
     float enterSign = 0.0f;
-    for (int pass = 0; pass < kStaleSkips; ++pass) {
+    while (t0 < 1.0f) {
         if (!sub_march(grid, a + d * t0, b, out, sees)) return false;
         out.t = t0 + out.t * (1.0f - t0);
-        if (out.axis < 0 && pass > 0) {
+        if (out.axis < 0) {
             out.axis = enterAxis;
             out.sign = enterSign;
         }
-        if (!out.pinned) return true;
-        prop = pin_owner(reg, grid, layer, out);
-        if (prop != entt::null && prop != seeThrough) return true;
-        prop = entt::null;
-        if (!(len > kNudgeM)) return true;
+        if (!out.pinned && !out.struck) return true;
+        AtomHolder h = atom_holder(reg, grid, layer, out, out.pinned, through);
+        if (h.owner == entt::null && out.pinned && sees == RaySees::Strike) {
+            // Кубик сорванной вещи держит и стоящее в нём тело: пропустить его целиком — пройти сквозь тело
+            h = atom_holder(reg, grid, layer, out, false, through);
+            out.pinned = h.owner == entt::null;
+            out.struck = !out.pinned;
+        }
+        if (h.owner != entt::null && !h.through) {
+            if (out.pinned) prop = h.owner;
+            return true;
+        }
         const AtomExit ex = atom_exit(out, a, d);
         enterAxis = ex.axis;
         enterSign = ex.sign;
-        t0 = ex.t + kNudgeM / len;
-        if (!(t0 < 1.0f)) return false;
+        // Луч вдоль грани выходит из кубика там же, где вошёл: счёт от одной грани стоял бы на месте
+        t0 = std::max(t0, ex.t) + kNudgeM / len;
+        if (h.through && leaveAt != nullptr) *leaveAt = t0;
     }
-    return true;
+    return false;
 }
 
 
