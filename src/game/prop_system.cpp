@@ -35,6 +35,9 @@ static bool vec3_finite(vec3 v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
+// ≫ шума float у 256 м (3e-5): вещь ровно на грани кубиков решает правило, а не шум
+constexpr float kAtomTieM = 1e-3f;
+
 static vec3 gravity_up_or_z(const World* world) {
     if (world == nullptr) return vec3{0.0f, 0.0f, 1.0f};
     const GravityFrame gf = steer_frame_of(&world->gravity());
@@ -366,11 +369,16 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
             continue;
         const PropMesh& pm = reg.get<PropMesh>(e);
         const Transform& tr = reg.get<Transform>(e);
-        const AtomBox box{tr.pos, tr.q, pm.scale * 0.5f};
-        if (!stack.valid(tr.layer) || !vec3_finite(box.pos) ||
-            !vec3_finite(box.half) || !(box.half.x > 0.0f) ||
-            !(box.half.y > 0.0f) || !(box.half.z > 0.0f))
+        const vec3 half = pm.scale * 0.5f;
+        if (!stack.valid(tr.layer) || !vec3_finite(tr.pos) || !vec3_finite(half) ||
+            !(half.x > 0.0f) || !(half.y > 0.0f) || !(half.z > 0.0f))
             continue;
+        // Вещь тоньше кубика берёт по этой оси весь его слой: центра кубика внутри неё может не быть
+        constexpr float kAtomHalf = 0.5f * kVoxelSize;
+        const AtomBox box{tr.pos, tr.q,
+                          vec3{std::max(half.x, kAtomHalf) + kAtomTieM,
+                               std::max(half.y, kAtomHalf) + kAtomTieM,
+                               std::max(half.z, kAtomHalf) + kAtomTieM}};
         AtomOwners& owners = stack.layer(tr.layer).grid().owners();
         const bool tell = cells != nullptr && tr.layer == watch;
         PropPin p{tr.layer, AtomOwners::kNone};
@@ -465,6 +473,26 @@ static bool anchor_form_ok(const SubVoxelAnchor& a) {
     return a.face < 6 && a.subX < kSubDim && a.subY < kSubDim && a.subZ < kSubDim;
 }
 
+// Место вещи — кубик: та, что тоньше его, стоит в нём целиком, иначе её видимая часть висит в чужом
+static vec3 seat_in_atom(const SubVoxelAnchor& a, vec3 pos, const quat& q, const vec3& half) {
+    int front[3] = {a.cx * kSubDim + a.subX, a.cy * kSubDim + a.subY, a.cz * kSubDim + a.subZ};
+    front[anchor_face_axis(a.face)] += anchor_face_dir(a.face);
+    const AtomAxes ax = atom_axes(q);
+    for (int i = 0; i < 3; ++i) {
+        const float reach = std::fabs(vec_axis(ax.x, i)) * half.x +
+                            std::fabs(vec_axis(ax.y, i)) * half.y +
+                            std::fabs(vec_axis(ax.z, i)) * half.z;
+        if (2.0f * reach > kVoxelSize) continue;
+        const float at = vec_axis(pos, i);
+        const float gap =
+            wrap_delta_f(at, (static_cast<float>(front[i]) + 0.5f) * kVoxelSize, kWorldExtent);
+        // Середина на грани кубиков — ничья: берётся тот, что ближе к кубику перед опорой
+        const float lo = std::floor((at + std::copysign(kAtomTieM, gap)) / kVoxelSize) * kVoxelSize;
+        vec_axis(pos, i) = std::clamp(at, lo + reach, lo + kVoxelSize - reach);
+    }
+    return pos;
+}
+
 Entity put_prop(Registry& reg, LayerId layer, PropId id,
                 const SubVoxelAnchor& anchor, const vec3& pos, const quat& q)
 {
@@ -474,7 +502,7 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
         return entt::null;
     const PropDef& d = prop_def(id);
     const Entity prop = reg.create();
-    reg.emplace<Transform>(prop, pos, layer, q);
+    reg.emplace<Transform>(prop, seat_in_atom(anchor, pos, q, prop_half(d)), layer, q);
     reg.emplace<SubVoxelAnchor>(prop, SubVoxelAnchor{wrap_macro(anchor.cx),
                                                      wrap_macro(anchor.cy),
                                                      wrap_macro(anchor.cz),
