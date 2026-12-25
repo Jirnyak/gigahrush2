@@ -37,7 +37,7 @@ bandits,own,-25
 own,own,100
 citizens,beast,-80
 liquidators,beast,-80
-cultists,beast,50
+cultists,beast,0
 scientists,beast,-80
 wild,beast,-60
 party,beast,-80

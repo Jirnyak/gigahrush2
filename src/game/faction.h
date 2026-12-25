@@ -94,13 +94,13 @@ inline constexpr std::uint16_t kFactionSellMultE3[kFactionCount] = {
 inline constexpr std::int8_t kBaseFactionRel[kRelFactionCount * kRelFactionCount] = {
      100,   50,    0,   50,  -50,   25,  -20,   50,  -80,  // citizens
       50,  100,  -50,   50,  -50,   50,  -50,   25,  -80,  // liquidators
-       0,  -50,  100,  -20,  -50,  -50,    0,    0,   50,  // cultists
+       0,  -50,  100,  -20,  -50,  -50,    0,    0,    0,  // cultists
       50,   50,  -20,  100,  -50,   50,  -20,   25,  -80,  // scientists
      -50,  -50,  -50,  -50,  100,  -50,  -50,  -50,  -60,  // wild
       25,   50,  -50,   50,  -50,  100,  -50,   25,  -80,  // party
      -20,  -50,    0,  -20,  -50,  -50,  100,  -25,  -80,  // bandits
       50,   25,    0,   25,  -50,   25,  -25,  100, -100,  // own
-     -80,  -80,   50,  -80,  -60,  -80,  -80, -100,  100,  // beast
+     -80,  -80,    0,  -80,  -60,  -80,  -80, -100,  100,  // beast
 };
 
 } // namespace giga::game
