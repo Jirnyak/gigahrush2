@@ -19,7 +19,7 @@ inline constexpr std::uint8_t kFactKnown = 1u << 3;
 inline constexpr std::uint8_t kFactDefence = 1u << 4;
 
 // Исход деяния: исполнено или отказ с причиной; у отказа Fact::value — ноль
-enum class DeedRefusal : std::uint8_t {
+enum class [[nodiscard]] DeedRefusal : std::uint8_t {
     // исполнено
     None = 0,
     // слот тела занят: окно идёт или ещё должно свой эффект
