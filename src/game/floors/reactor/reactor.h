@@ -21,7 +21,7 @@ inline constexpr GravityRegime kReactorGravity = GravityRegime::NegZ;
 inline constexpr int kReactorGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kReactorGenVersion = 17;
+inline constexpr std::uint32_t kReactorGenVersion = 18;
 
 void reactor_declare_rules(World& world, int number, std::uint32_t seed);
 

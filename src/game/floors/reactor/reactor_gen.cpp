@@ -479,11 +479,15 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
             put_bits(g, sm, x, y, 13, 7, kReaAllBits,
                      r2 <= 210 ? tread : rub);
 
-            const bool innerRim = (r2 >= 170 && r2 <= 200);
-            const bool cardinalPortal = (rea_abs(dx) <= 1 || rea_abs(dy) <= 1);
+            const bool innerMouth =
+                (rea_abs(dx) == 13 && rea_abs(dy) <= 1) ||
+                (rea_abs(dy) == 13 && rea_abs(dx) <= 1);
+            const bool innerRim = (r2 >= 170 && r2 <= 200) && !innerMouth;
+            const bool cardinalPortal = (dx == 0 || dy == 0);
             if (innerRim && !cardinalPortal) {
                 for (int t = 0; t < 2; ++t) {
                     const int wz0 = kReaTierWalkZ[t];
+                    const int topZ = t == 0 ? 12 : 32;
                     const int axis = rea_abs(dx) > rea_abs(dy) ? 0 : 1;
                     const std::uint64_t pat =
                         axis == 0 ? kReaWallX34 : kReaWallY34;
@@ -495,12 +499,22 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
                     rea_stamp_thin_wall(g, sm, x, y, wz0 + 1, axis, glass);
                     rea_stamp_thin_wall(g, sm, x, y, wz0 + 2, axis, tin);
                     rea_stamp_lead_bulkhead(g, sm, x, y, wz0 + 3, axis);
+                    for (int z = wz0 + 4; z <= topZ; ++z) {
+                        rea_stamp_thin_wall(g, sm, x, y, z, axis,
+                                            (z & 3) == 0 ? tin : pconc);
+                    }
                 }
             }
             if (innerRim && cardinalPortal) {
                 const int axis = rea_abs(dx) > rea_abs(dy) ? 0 : 1;
                 rea_stamp_thin_wall(g, sm, x, y, 5, axis, herm);
+                for (int z = 6; z <= 12; ++z)
+                    rea_stamp_thin_wall(g, sm, x, y, z, axis,
+                                        (z & 3) == 0 ? tin : pconc);
                 rea_stamp_thin_wall(g, sm, x, y, 16, axis, herm);
+                for (int z = 17; z <= 32; ++z)
+                    rea_stamp_thin_wall(g, sm, x, y, z, axis,
+                                        (z & 3) == 0 ? tin : pconc);
             }
         }
     }
@@ -512,10 +526,10 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
                 const int by = kReaCoreY + w;
                 put_bits(g, sm, bx, by, 13, 6, kReaAllBits, rea_mats().rust);
                 put_bits(g, sm, bx, by, 13, 7, kReaAllBits, tread);
-                if (w == -1) {
+                if (d <= 12 && w == -1) {
                     rea_stamp_rail(g, sm, bx, by, 3, kReaEdgeY0, kReaRailPostsY0);
                     rea_stamp_rail(g, sm, bx, by, 14, kReaEdgeY0, kReaRailPostsY0);
-                } else if (w == 1) {
+                } else if (d <= 12 && w == 1) {
                     rea_stamp_rail(g, sm, bx, by, 3, kReaEdgeY7, kReaRailPostsY7);
                     rea_stamp_rail(g, sm, bx, by, 14, kReaEdgeY7, kReaRailPostsY7);
                 }
@@ -525,10 +539,10 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
                 const int by = kReaCoreY + s * d;
                 put_bits(g, sm, bx, by, 13, 6, kReaAllBits, rea_mats().rust);
                 put_bits(g, sm, bx, by, 13, 7, kReaAllBits, tread);
-                if (w == -1) {
+                if (d <= 12 && w == -1) {
                     rea_stamp_rail(g, sm, bx, by, 3, kReaEdgeX0, kReaRailPostsX0);
                     rea_stamp_rail(g, sm, bx, by, 14, kReaEdgeX0, kReaRailPostsX0);
-                } else if (w == 1) {
+                } else if (d <= 12 && w == 1) {
                     rea_stamp_rail(g, sm, bx, by, 3, kReaEdgeX7, kReaRailPostsX7);
                     rea_stamp_rail(g, sm, bx, by, 14, kReaEdgeX7, kReaRailPostsX7);
                 }
@@ -540,7 +554,7 @@ void rea_stamp_bshu_ring_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
         rea_mats().ceramic_tile,
         rea_mats().lino,
         rea_mats().door_steel,
-        rea_mats().brick,
+        rea_mats().painted_concrete,
     };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
@@ -1108,7 +1122,7 @@ void rea_room_plan(Emit&& emit) {
 
     for (int t = 0; t < 2; ++t) {
         const std::uint8_t z0 = static_cast<std::uint8_t>(kReaTierWalkZ[t]);
-        const std::uint16_t tag = t == 1 ? kRoomTagHermetic : 0u;
+        const std::uint16_t tag = 0u;
         const RoomBox sectors[4] = {
             RoomBox{34u, 27u, z0, 29u, 7u, 3u},
             RoomBox{34u, 63u, z0, 29u, 7u, 3u},
@@ -1133,7 +1147,7 @@ void rea_room_plan(Emit&& emit) {
     };
     for (int ai = 0; ai < 4; ++ai) {
         rea_clear_decl(decl);
-        const std::uint16_t tag = ai == 3 ? kRoomTagHermetic : 0u;
+        const std::uint16_t tag = 0u;
         if (ai == 2) {
             decl[kVerbDrink] = 20;
             decl[kVerbToilet] = 20;
