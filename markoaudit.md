@@ -12,7 +12,7 @@
 документации в корне.
 
 Работали 15 параллельных агентов по подсистемам плюс шесть механических сканов
-кросс-репо. Подробные отчёты — в каталоге `markoaudit/` (11 566 строк). Этот файл —
+кросс-репо. Подробные отчёты (11 566 строк) сняты из дерева, они в git (раздел 13). Этот файл —
 сводка и план.
 
 **Код не менялся.** `git status` на выходе совпадает с состоянием на входе, если не
@@ -660,26 +660,5 @@ world, events, fields, elevators, netcode, items, fluid, worldgen, loadout, powe
 
 ## 13. Детальные отчёты
 
-| Файл | Тема |
-|---|---|
-| `markoaudit/00-mechanical-scan.md` | Мёртвые символы: 636 кандидатов → 232 без потребителя |
-| `markoaudit/00b-consts-enums.md` | 504/695 голых констант; мёртвые значения перечислений |
-| `markoaudit/00c-dead-fields.md` | Мёртвые поля структур; перекрёстная проверка |
-| `markoaudit/00d-prose-ratio.md` | Проза против подключённости: 13/25 против 0/25 |
-| `markoaudit/00e-authorship.md` | Авторство, независимый счёт, две опровергнутые гипотезы |
-| `markoaudit/00f-tree-state.md` | Грязное дерево, `GLOB_RECURSE`, красный чистый HEAD |
-| `markoaudit/01-commit-forensics.md` | 579 коммитов, кривая выживания, сокпаппет |
-| `markoaudit/02-build-gates.md` | 11 мутаций против гейтов, 9 каналов ложноотрицательных |
-| `markoaudit/03-ai-npc.md` | AI, потребности, толпа, пять писателей `Velocity` |
-| `markoaudit/04-items-economy.md` | Предметы, крафт, экономика, 13 мёртвых колонок |
-| `markoaudit/05-app-mainloop.md` | `main.cpp` 7 266 строк, прибытие ×4, флаги |
-| `markoaudit/06-render.md` | Пассы, шейдеры, мёртвые униформы, фонарик-призрак |
-| `markoaudit/07-sim-world-core.md` | Поля, изотропия, примитивы, `nav_cache` |
-| `markoaudit/08-tests.md` | 44 сьюта, 0.16 % непадающих, дыры покрытия |
-| `markoaudit/09-combat-samosbor.md` | 9 расчётов урона, недостижимое оружие, самосбор |
-| `markoaudit/10-floors-worldgen.md` | Этажи, padic ↔ blame, навигация, пин |
-| `markoaudit/11-social-quest.md` | Квест ↔ контракт, шина событий, репутация |
-| `markoaudit/12-save-console.md` | Формат v1→v16, что не сохраняется, консоль |
-| `markoaudit/13-duplication.md` | Кросс-репо дублирование, топ-20 выигрышей |
-| `markoaudit/14-docs.md` | Ссылочная гниль 11/22 %, закрытия `problems.md`, AGENTS.md |
-| `markoaudit/15-audio-ui-props.md` | Звук, UI, пропы, антураж; два живых бага |
+Отчёты по подсистемам (`00`–`15`, 21 файл) сняты из дерева как устаревшие; они в git:
+`git show ab178197b:markoaudit/`.

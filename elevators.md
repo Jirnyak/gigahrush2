@@ -4,7 +4,7 @@
 > BUILT (HEAD `799597b5`)** (game layer, `src/game` / `giga_game`), on top of
 > [floors.md](floors.md) / [world.md](world.md). Fast travel ships as **4
 > planar lift cabins** (`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centers
-> `{16, 80}²`, [markoaudit/plans/elevators-2x2.md](markoaudit/plans/elevators-2x2.md):
+> `{16, 80}²`, [history/markoaudit/plans/elevators-2x2.md](history/markoaudit/plans/elevators-2x2.md):
 > 4×4 was too dense; the other 12 columns stay plain shafts without cabins)
 > — stamped with `stamp_lift_pillars` + `stamp_protection`, with
 > `LiftButton` / `LiftPanel` portals (`dress_lift_portals`), discovery-unlock,
@@ -48,7 +48,7 @@ stack.
   in `floor_gen.h`, `kArrivalCoord = 3` in `save.h`). `FloorStreamer::travel` /
   `teleport` load the destination on demand first.
 - **Fast travel — the planar cabins (built 2026-08-04; grid cut to `2×2` = 4
-  lifts 2026-08-27, elevators-2x2.md).** A **teleport** to
+  lifts 2026-08-27, same plan).** A **teleport** to
   any *already-unlocked* floor number, skipping intermediate floors — usable
   **only while standing on a hub cabin** (`on_fast_hub`, an exact lattice centre
   in the two coordinates tangent to the module's gravity axis). A floor joins the
