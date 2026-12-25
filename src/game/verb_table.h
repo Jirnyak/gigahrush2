@@ -62,7 +62,7 @@ inline constexpr VerbId kVerbStrike = 16;  // деяние S19; patience не ч
 inline constexpr VerbId kVerbKill = 17;  // деяние S19; стоимость убийства — kill_price: строка вида жертвы (mobs.csv value) и её опыт
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
-inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания, цена опыта — строка quests.csv; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания; отданное записи несёт стоимость, и она идёт в опыт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
 inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28
 inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
@@ -231,41 +231,42 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // arrive
 };
 
-// Колонка rel_delta: меньше нуля — деяние вредит, и отнятое им становится долгом.
-inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
-    0,  // sleep
-    0,  // eat
-    0,  // drink
-    -5,  // toilet
-    0,  // work
-    10,  // heal
-    0,  // trade
-    0,  // store
-    0,  // social
-    0,  // shelter
-    0,  // patrol
-    0,  // wander
-    0,  // nest
-    0,  // hunt
-    0,  // haul
-    0,  // profit
-    -2,  // strike
-    -10,  // kill
-    -5,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-    0,  // arrive
+// Колонка harm: стоимость деяния (Fact.value) отнята у другого и ложится долгом деятеля;
+// ноль — она сделана и идёт ему в опыт. У «убить» ноль: отнятое уже оплатили удары.
+inline constexpr bool kVerbHarm[kVerbCount] = {
+    false,  // sleep
+    false,  // eat
+    false,  // drink
+    false,  // toilet
+    false,  // work
+    false,  // heal
+    false,  // trade
+    false,  // store
+    false,  // social
+    false,  // shelter
+    false,  // patrol
+    false,  // wander
+    false,  // nest
+    false,  // hunt
+    false,  // haul
+    false,  // profit
+    true,  // strike
+    false,  // kill
+    true,  // rob
+    false,  // craft
+    false,  // give
+    false,  // safety
+    false,  // combat
+    false,  // flee
+    false,  // anomaly
+    false,  // play
+    false,  // grant_perk
+    false,  // say
+    false,  // wear
+    false,  // fill
+    false,  // switch
+    false,  // take
+    false,  // arrive
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -303,44 +304,6 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // switch
     SoundRow::Count,  // take
     SoundRow::Count,  // arrive
-};
-
-// Колонка xp: идёт ли стоимость факта этого глагола (Fact.value) в опыт деятеля и в
-// летопись мира. Саму стоимость кладёт тот, кто публикует факт; читает deed_merit (deed.h).
-inline constexpr bool kVerbXp[kVerbCount] = {
-    false,  // sleep
-    false,  // eat
-    false,  // drink
-    false,  // toilet
-    false,  // work
-    false,  // heal
-    false,  // trade
-    false,  // store
-    false,  // social
-    false,  // shelter
-    false,  // patrol
-    false,  // wander
-    false,  // nest
-    false,  // hunt
-    false,  // haul
-    false,  // profit
-    false,  // strike
-    true,  // kill
-    false,  // rob
-    false,  // craft
-    true,  // give
-    false,  // safety
-    false,  // combat
-    false,  // flee
-    false,  // anomaly
-    false,  // play
-    false,  // grant_perk
-    false,  // say
-    false,  // wear
-    false,  // fill
-    false,  // switch
-    false,  // take
-    false,  // arrive
 };
 
 // Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как

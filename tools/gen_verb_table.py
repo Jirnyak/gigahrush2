@@ -36,7 +36,7 @@ SOUNDS_CSV = os.path.join(REPO, "data", "sounds.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
-                 "demand_floor_e3", "rel_delta", "sound", "xp", "note",
+                 "demand_floor_e3", "harm", "sound", "note",
                  # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
                  # исполнения + веса режима.
                  "target", "steer", "base_w_e3", "urgent_w_e3",
@@ -140,10 +140,7 @@ def main():
         # ноль веток. Диапазоны — узкие рамки от здравого смысла.
         for col, lo, hi in (("demand_weight_e3", 0, 4000),
                             ("demand_floor_e3", 0, 1000),
-                            ("rel_delta", -100, 100),
-                            # Признак: стоимость факта этого глагола идёт в опыт
-                            # деятеля и в летопись мира. Сама стоимость — в факте.
-                            ("xp", 0, 1)):
+                            ("harm", 0, 1)):
             try:
                 val = int(row[col])
             except ValueError:
@@ -239,23 +236,17 @@ def main():
         w("    %s,  // %s" % (row["demand_floor_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
-    w("// Колонка rel_delta: меньше нуля — деяние вредит, и отнятое им становится долгом.")
-    w("inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {")
+    w("// Колонка harm: стоимость деяния (Fact.value) отнята у другого и ложится долгом деятеля;")
+    w("// ноль — она сделана и идёт ему в опыт. У «убить» ноль: отнятое уже оплатили удары.")
+    w("inline constexpr bool kVerbHarm[kVerbCount] = {")
     for row in rows:
-        w("    %s,  // %s" % (row["rel_delta"].strip(), row["id"].strip()))
+        w("    %s,  // %s" % ("true" if int(row["harm"]) else "false", row["id"].strip()))
     w("};")
     w("")
     w("// ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.")
     w("inline constexpr SoundRow kVerbSound[kVerbCount] = {")
     for row in rows:
         w("    %s,  // %s" % (row["_sound"], row["id"].strip()))
-    w("};")
-    w("")
-    w("// Колонка xp: идёт ли стоимость факта этого глагола (Fact.value) в опыт деятеля и в")
-    w("// летопись мира. Саму стоимость кладёт тот, кто публикует факт; читает deed_merit (deed.h).")
-    w("inline constexpr bool kVerbXp[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % ("true" if int(row["xp"]) else "false", row["id"].strip()))
     w("};")
     w("")
     w("// Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как")

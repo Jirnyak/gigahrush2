@@ -1,7 +1,6 @@
 #include "game/witness.h"
 
 #include "core/calendar.h"
-#include "game/deed.h"
 #include "game/npc_ref.h"
 #include "game/perceive.h"
 
@@ -54,7 +53,7 @@ void facts_collect(const Registry& reg, const NpcPool& pool, const EventBus& bus
         // гибель записи летопись помнит всегда, а деятеля в ней называет только свидетель
         const bool death = f.what.verb == kVerbKill && f.what.object.kind == ObjectKind::Record;
         // летопись переживает этаж, а номер тела — нет: деяние над телом без записи в неё не идёт
-        if (!death && (!seen || deed_merit(f) == 0u || f.what.object.kind == ObjectKind::Body))
+        if (!death && (!seen || f.value == 0u || f.what.object.kind == ObjectKind::Body))
             continue;
         Fact kept = f;
         kept.subject = seen && pool.handle_owns_row(doer) ? doer : kInvalidHandle;

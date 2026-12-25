@@ -121,11 +121,6 @@ bool answers(const Registry& reg, const NpcPool& pool, Entity doer, NpcId victim
     return false;
 }
 
-// смерть уже оплачена ударами: стоимость «убить» — заслуга, и долг за неё взял бы цену тела дважды
-bool deed_indebts(const Fact& f) {
-    return f.value != 0u && kVerbRelDelta[f.what.verb] < 0 && deed_merit(f) == 0u;
-}
-
 bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const EventBus& bus, LayerId layer,
                            std::uint64_t tick, std::vector<WitnessDeed>& out) {
     out.clear();
@@ -137,7 +132,7 @@ bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
         if (f.tick + 2u * kPerceivePeriod < tick) break;
         if (f.tick >= tick || f.tick + kPerceivePeriod < tick) continue;
         const VerbId verb = f.what.verb;
-        if (verb >= kVerbCount || (!deed_indebts(f) && deed_merit(f) == 0u)) continue;
+        if (verb >= kVerbCount || f.value == 0u) continue;
         const Entity who = bus.deed_actor(seq);
         if (who == entt::null || !reg.valid(who)) continue;
         const BodySheetView doer = body_sheet(reg, pool, who);
@@ -149,10 +144,9 @@ bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
                       (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
         const NpcHandle victim = record_of(f.what.object);
-        const bool indebts = deed_indebts(f) && doer.rpg != nullptr && doer.side.id != kInvalidNpc &&
+        const bool indebts = kVerbHarm[verb] && doer.rpg != nullptr && doer.side.id != kInvalidNpc &&
                              pool.handle_owns_row(victim) && npc_handle_id(victim) != doer.side.id &&
                              (verb != kVerbStrike || !answers(reg, pool, who, npc_handle_id(victim)));
-        if (!indebts && deed_merit(f) == 0u) continue;
         harm = harm || indebts;
         const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
                                              body_quantity(reg, who, Quantity::Visibility, tick));
@@ -409,7 +403,6 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
 
         // метит только запись: иначе культист, убивший своего на глазах у твари, нажил бы её вражду
         if (self.side.id != kInvalidNpc) {
-            const std::uint16_t row = static_cast<std::uint16_t>(1u << self.side.row);
             // веса сняты до первой записи: новый долг вытесняет место, а с ним и вес следующего деяния
             Dear dear[kRelSlots + 1];
             const std::size_t dears = harm ? dear_to(pool, self.side.id, dear) : 0u;
@@ -417,7 +410,7 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
                 if (d.actor == e) continue;
                 std::uint16_t& mark = witnessed[d.seq & (EventBus::kDeedWindowCap - 1u)];
                 const std::uint64_t share = debt_share(d, dear, dears);
-                if ((mark & row) != 0u && share == 0u) continue;
+                if (mark != 0u && share == 0u) continue;
                 bool perceived = d.touched && d.victim == self.side.id;
                 for (std::uint8_t i = 0; i < w.ears && !perceived; ++i)
                     perceived =
@@ -427,7 +420,7 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
                                     return body_light(lightVis, lamps, grid, d.at, d.at);
                                 }) == SightCut::Seen;
                 if (!perceived) continue;
-                mark = static_cast<std::uint16_t>(mark | row);
+                mark = 1u;
                 if (share != 0u)
                     owe_harm(pool, body_sheet(std::as_const(reg), pool, e), d.doer, share);
             }
