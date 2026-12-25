@@ -277,7 +277,7 @@ static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Enti
     const BodySheetView hurt = body_sheet(std::as_const(reg), pool, target);
     const std::uint32_t price = wound_price(reg, hurt, target, out.applied, c.tick);
     harm_land(reg, target, source, out, price, c.tick);
-    deed_publish(*c.bus, Deed{body_ref(pool, hurt.side, target), 0, kVerbStrike}, source, c.at,
+    deed_publish(*c.bus, Deed{body_ref(pool, hurt), 0, kVerbStrike}, source, c.at,
                  c.tick, price);
     return out;
 }
@@ -362,8 +362,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
 
         // до гибели записи: после неё лист тела уже не спросить
         const BodySheetView dying = body_sheet(std::as_const(reg), pool, e);
-        const ObjectRef victimRef =
-            body_ref(pool, dying.rpg != nullptr ? dying.side : BodySide{}, e);
+        const ObjectRef victimRef = body_ref(pool, dying);
         const std::uint32_t price = d.killer != e ? kill_price(dying) : 0u;
         Inventory spilledInv{};
         if (const NpcRef* n = reg.try_get<NpcRef>(e)) {

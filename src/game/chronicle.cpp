@@ -6,6 +6,7 @@
 
 #include "core/tick.h"
 #include "game/faction.h"
+#include "game/mob_table.h"
 
 namespace giga::game {
 
@@ -139,8 +140,12 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     char who[80];
     char whom[80];
     write_who(pool, f.subject, who, sizeof(who));
-    const NpcHandle object = record_of(f.what.object);
-    write_who(pool, object, whom, sizeof(whom));
+    const ObjectRef& object = f.what.object;
+    const bool mob = is_row(object, RowTable::Mobs);
+    if (mob)
+        std::snprintf(whom, sizeof whom, "%s", mob_name(static_cast<MobKind>(object.id)));
+    else
+        write_who(pool, record_of(object), whom, sizeof(whom));
     const std::uint64_t age = now >= f.tick ? (now - f.tick) : 0ull;
     const double ago =
         static_cast<double>(age) / static_cast<double>(kSimHz);
@@ -148,7 +153,7 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     char date[32];
     (void)calendar_date_text(f.tick, date, sizeof(date));
     int w = 0;
-    if (object != kInvalidHandle)
+    if (mob || object.kind == ObjectKind::Record)
         w = std::snprintf(out, cap, "%s: %s → %s | этаж %d | %s %.0f с", verb, who, whom,
                           static_cast<int>(f.floor), date, ago);
     else

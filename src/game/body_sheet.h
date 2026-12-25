@@ -6,11 +6,11 @@
 
 namespace giga::game {
 
-inline ObjectRef body_ref(const NpcPool& pool, const BodySide& side, Entity e) {
-    return side.id != kInvalidNpc
-               ? record_ref(pool.handle(side.id))
-               : ObjectRef{ObjectKind::Body, {}, 0,
-                           static_cast<std::uint32_t>(entt::to_integral(e))};
+// факт переживает и тело, и этаж: тело без записи называет строка его вида, а не номер сущности
+inline ObjectRef body_ref(const NpcPool& pool, const BodySheetView& s) {
+    if (s.rpg != nullptr && s.side.id != kInvalidNpc) return record_ref(pool.handle(s.side.id));
+    if (s.row == nullptr) return ObjectRef{};
+    return row_ref(RowTable::Mobs, static_cast<std::uint32_t>(s.row - kMobTable.data()));
 }
 
 BodySheet body_sheet(Registry& reg, NpcPool& pool, Entity e);

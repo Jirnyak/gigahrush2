@@ -21,7 +21,7 @@ NpcHandle doer_of(const Registry& reg, Entity actor, const Fact& f) {
 
 // тварь — тело без записи: жителей считает пул
 void count_mobs(FloorColumn& floors, std::int16_t here, const Fact& f, NpcHandle doer) {
-    const bool died = f.what.verb == kVerbKill && f.what.object.kind == ObjectKind::Body;
+    const bool died = f.what.verb == kVerbKill && is_row(f.what.object, RowTable::Mobs);
     const bool came = f.what.verb == kVerbArrive && doer == kInvalidHandle;
     const std::int16_t to = f.what.object.floor;
     if (died || (came && to != here))
@@ -52,9 +52,7 @@ void facts_collect(const Registry& reg, const NpcPool& pool, const EventBus& bus
         count_mobs(floors, floor, f, doer);
         // гибель записи летопись помнит всегда, а деятеля в ней называет только свидетель
         const bool death = f.what.verb == kVerbKill && f.what.object.kind == ObjectKind::Record;
-        // летопись переживает этаж, а номер тела — нет: деяние над телом без записи в неё не идёт
-        if (!death && (!seen || f.value == 0u || f.what.object.kind == ObjectKind::Body))
-            continue;
+        if (!death && (!seen || f.value == 0u)) continue;
         Fact kept = f;
         kept.subject = seen && pool.handle_owns_row(doer) ? doer : kInvalidHandle;
         kept.floor = floor;

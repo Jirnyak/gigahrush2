@@ -20,7 +20,7 @@ enum class ObjectKind : std::uint8_t {
     Count
 };
 
-enum class RowTable : std::uint8_t { Items, Anomalies, Programs, Perks, Count };
+enum class RowTable : std::uint8_t { Items, Anomalies, Programs, Perks, Mobs, Count };
 
 using NpcHandle = std::uint32_t;
 inline constexpr NpcHandle kInvalidHandle = 0xFFFFFFFFu;
