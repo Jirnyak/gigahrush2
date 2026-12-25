@@ -455,7 +455,6 @@ static std::uint32_t row_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kEffectCount; ++i) h = fnv1a_cstr(h, kEffectIds[i]);
     for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
-    for (std::size_t i = 0; i < kQuestCount; ++i) h = fnv1a_cstr(h, kQuestIds[i]);
     for (std::size_t i = 0; i < kActionCount; ++i) h = fnv1a_cstr(h, kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
     for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
@@ -555,7 +554,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         visit_ref(bw, d.what.object);
         bw.u32(d.what.amount);
         bw.u8(d.what.verb);
-        bw.u8(d.quest);
     }
     // Журнал повторов триггеров — последняя секция payload: читается с конца,
     // ничто в середине layout не съезжает (В1: вторая правда в сейве).
@@ -725,19 +723,17 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         visit_ref(r, d.what.object);
         r.u32(d.what.amount);
         r.u8(d.what.verb);
-        r.u8(d.quest);
         if (d.customer.kind != ObjectKind::Record || !ref_valid(d.customer) ||
             d.what.verb >= kVerbCount || !ref_valid(d.what.object) ||
-            !item_valid(item_of(d.what.object)) || d.quest >= kQuestCount) {
+            !item_valid(item_of(d.what.object))) {
             std::fprintf(stderr,
                          "[save] invalid desire (customer kind=%u; object kind=%u table=%u "
-                         "row=%u; verb=%u quest=%u)\n",
+                         "row=%u; verb=%u)\n",
                          static_cast<unsigned>(d.customer.kind),
                          static_cast<unsigned>(d.what.object.kind),
                          static_cast<unsigned>(d.what.object.table),
                          static_cast<unsigned>(d.what.object.id),
-                         static_cast<unsigned>(d.what.verb),
-                         static_cast<unsigned>(d.quest));
+                         static_cast<unsigned>(d.what.verb));
             return fail(SaveError::SizeMismatch);
         }
         tmp.desires.push_back(d);

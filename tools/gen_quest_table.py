@@ -6,8 +6,8 @@
 `give` — сдача за столом сделки). `object` — `items:<id>` (адрес строки словаря, разбор —
 cond_rows.object_ref), `amount` — сколько; у строки `need` оба пусты: их заполняет
 острая нужда заказчика (src/game/desire.cpp). `customer` — пусто (просит любой
-собеседник) или `personas:<id>` (просит только эта анкета). `bonus` — надбавка к стоимости
-принесённого (value × сколько): долг исполнитель выбирает товаром заказчика в торге.
+собеседник) или `personas:<id>` (просит только эта анкета). Своего числа награды у строки нет:
+отданное гасит долг отдавшего, остаток — долг заказчика (src/game/deal.cpp).
 
 Читатель называет строку не по имени, а по источнику: строка с `source=need` одна,
 её номер — `kQuestFromNeed`. Вторая строка того же источника потребует селектора
@@ -27,7 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "quests.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "quest_table.h")
 
-EXPECTED_COLS = ["id", "source", "verb", "object", "amount", "customer", "bonus", "note"]
+EXPECTED_COLS = ["id", "source", "verb", "object", "amount", "customer", "note"]
 SOURCES = {
     "need": "QuestSource::Need",
     "stock": "QuestSource::Stock",
@@ -35,7 +35,6 @@ SOURCES = {
 SINGLETON_SOURCES = {"need": "kQuestFromNeed"}
 EXECUTED_VERBS = ("give",)
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
-NO_QUEST = 0xFF
 
 
 def die(msg):
@@ -57,10 +56,8 @@ def main():
         rows = list(reader)
     if not rows:
         die("no rows")
-    if len(rows) >= NO_QUEST:
-        die("%d rows: QuestId is u8 and 0x%X is kNoQuest" % (len(rows), NO_QUEST))
 
-    seen, defs, ids, by_source = set(), [], [], {}
+    seen, defs, by_source = set(), [], {}
     for i, r in enumerate(rows):
         qid = (r["id"] or "").strip()
         if not re.fullmatch(r"[a-z][a-z0-9_]*", qid):
@@ -108,23 +105,16 @@ def main():
                 die("%s: %s" % (qid, e))
             if table != cond_rows.RECORDS:
                 die("%s: customer %r is not personas:<id>" % (qid, cust_text))
-        try:
-            bonus = int((r["bonus"] or "").strip())
-        except ValueError:
-            die("%s: bonus %r is not an integer" % (qid, r["bonus"]))
-        if not (0 <= bonus <= 0xFFFF):
-            die("%s: bonus %d out of u16" % (qid, bonus))
         note = (r["note"] or "").strip()
-        defs.append("    QuestDef{Deed{%s, %du, %d}, %s, %du, %s},  // %s%s"
-                    % (what_object, amount, verb_id[verb], customer, bonus,
+        defs.append("    QuestDef{Deed{%s, %du, %d}, %s, %s},  // %s%s"
+                    % (what_object, amount, verb_id[verb], customer,
                        SOURCES[src], qid, (": " + note) if note else ""))
-        ids.append('    "%s",' % qid)
     for src, sym in SINGLETON_SOURCES.items():
         if src not in by_source:
             die("no row with source %r — %s has nothing to name" % (src, sym))
 
-    # Deed (16) + ObjectRef (8) + u16 + QuestSource (u8), padded to the u32 alignment.
-    quest_def_size = (16 + 8 + 2 + 1 + 3) // 4 * 4
+    # Deed (16) + ObjectRef (8) + QuestSource (u8), padded to the u32 alignment.
+    quest_def_size = (16 + 8 + 1 + 3) // 4 * 4
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(
@@ -140,8 +130,6 @@ def main():
             "\n"
             "namespace giga::game {\n"
             "\n"
-            "using QuestId = std::uint8_t;\n"
-            "inline constexpr QuestId kNoQuest = 0x%X;\n"
             "inline constexpr std::size_t kQuestCount = %d;\n"
             "\n"
             "enum class QuestSource : std::uint8_t {\n"
@@ -152,20 +140,16 @@ def main():
             "struct QuestDef {\n"
             "    Deed what;\n"
             "    ObjectRef customer;\n"
-            "    std::uint16_t bonusValue;\n"
             "    QuestSource source;\n"
             "};\n"
             "static_assert(sizeof(QuestDef) == %d);\n"
             "\n"
             "inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{\n"
-            % (NO_QUEST, len(rows), quest_def_size))
+            % (len(rows), quest_def_size))
         fh.write("\n".join(defs))
         fh.write("\n}};\n\n")
-        fh.write("inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{\n")
-        fh.write("\n".join(ids))
-        fh.write("\n}};\n\n")
         for src, sym in SINGLETON_SOURCES.items():
-            fh.write("inline constexpr QuestId %s = %d;\n" % (sym, by_source[src]))
+            fh.write("inline constexpr std::size_t %s = %d;\n" % (sym, by_source[src]))
         fh.write("\n} // namespace giga::game\n")
 
     sys.stderr.write("gen_quest_table: wrote %d quest rows to %s\n"

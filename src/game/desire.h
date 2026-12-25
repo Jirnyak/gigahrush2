@@ -9,7 +9,6 @@
 #include "game/needs.h"
 #include "game/npc_pool.h"
 #include "game/object_ref.h"
-#include "game/quest_table.h"
 
 namespace giga::game {
 
@@ -21,8 +20,7 @@ struct Desire {
     ObjectRef customer{};
     Deed what{};
     NpcHandle executor = kInvalidHandle;
-    QuestId quest = kNoQuest;
-    std::uint8_t pad_[3]{};
+    std::uint8_t pad_[4]{};
 };
 static_assert(sizeof(Desire) == 40);
 
