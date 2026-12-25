@@ -1,4 +1,5 @@
 import collections
+import csv
 import os
 import re
 import shutil
@@ -344,7 +345,7 @@ def overview(files, graph, rung_of, doors):
         print("\nЦиклы между заголовками:")
         for comp in header_cycles:
             print("  " + " ⇄ ".join(comp))
-    print("\nДальше: tools/code_map.py <модуль src/game | каталог | файл> | --doors")
+    print("\nДальше: tools/code_map.py <модуль src/game | каталог | файл> | --doors | --words")
 
 
 def cone(target, files, graph, rung_of, doors):
@@ -655,6 +656,132 @@ def board_numbers(files, rung_of, build):
     print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
 
 
+FUNCTION = re.compile(r"^(?:[A-Za-z_][^\n;{}()]*?[ *&])([A-Za-z_][\w:]*)\(", re.M)
+CASE = re.compile(r"\bcase\s+VerbDoor::(\w+)\s*:")
+DOOR_TEST = re.compile(r"==\s*VerbDoor::(\w+)")
+VERB_NAME = re.compile(r"\bkVerb([A-Z]\w*)\b")
+CALL = re.compile(r"\b([a-z_]\w*)\s*\(")
+
+
+def camel(ident):
+    return "".join(p.capitalize() for p in ident.split("_"))
+
+
+def closing(text, i):
+    depth = 0
+    for j in range(i, len(text)):
+        depth += (text[j] == "{") - (text[j] == "}")
+        if not depth:
+            return j
+    return len(text)
+
+
+def functions(text):
+    """Функции файла: (имя, тело). Определение стоит с нулевой колонки, как во всём дереве."""
+    out = []
+    for m in FUNCTION.finditer(text):
+        depth, j = 0, m.end() - 1
+        while j < len(text):
+            depth += (text[j] == "(") - (text[j] == ")")
+            j += 1
+            if not depth:
+                break
+        brace = re.match(r"[\s\w]*\{", text[j:])
+        if brace:
+            start = j + brace.end() - 1
+            out.append((m.group(1).split("::")[-1], text[start:closing(text, start) + 1]))
+    return out
+
+
+def case_bodies(body):
+    """Ветки switch по дверям: (двери одной ветки, её тело)."""
+    marks = list(CASE.finditer(body))
+    out, group = [], []
+    for i, m in enumerate(marks):
+        group.append(m.group(1))
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+        depth = 0
+        for j in range(m.end(), end):
+            depth += (body[j] == "{") - (body[j] == "}")
+            if depth < 0:
+                end = j
+                break
+        text = body[m.end():end]
+        if text.strip():
+            out.append((group, text))
+            group = []
+    return out
+
+
+def word_doors(files, verbs):
+    """Слово -> места кода, которые его исполняют.
+
+    Дверь тела и мира исполняет ветка switch или сравнение по VerbDoor. Глаголы, которые ветка либо
+    названная ею функция перечисляет поимённо, — все её слова; не перечислила — все слова двери.
+    Слово без двери в таблице исполняет функция, которая кладёт его фактом (deed_publish).
+    """
+    ids = {camel(v): v for v, _ in verbs}
+    door_of = dict(verbs)
+    known = {camel(d) for _, d in verbs}
+    out = {v: set() for v, _ in verbs}
+    core = {rel: functions(bare(text)) for rel, text in files.items()
+            if rel.startswith("game/") and rel.endswith(".cpp") and not text.startswith("// GENERATED")}
+    bodies = collections.defaultdict(list)
+    for fs in core.values():
+        for name, body in fs:
+            bodies[name].append(body)
+
+    def named(text, door):
+        return {ids[n] for n in VERB_NAME.findall(text) if n in ids and camel(door_of[ids[n]]) == door}
+
+    def put(door, words, where):
+        for v, d in verbs:
+            if camel(d) == door and (not words or v in words):
+                out[v].add(where)
+
+    sites = 0
+    for rel, fs in core.items():
+        for fn, body in fs:
+            at = "%s:%s" % (os.path.basename(rel), fn)
+            for doors, text in case_bodies(body):
+                if re.fullmatch(r"\s*(break|return [\w:]+)\s*;\s*", text):
+                    continue
+                sites += 1
+                for door in doors:
+                    words = named(text, door)
+                    if not words:
+                        for call in CALL.findall(text):
+                            for inner in bodies.get(call, []):
+                                words |= named(inner, door)
+                    put(door, words, at)
+            for door in DOOR_TEST.findall(body):
+                if door in known and door != "None":
+                    sites += 1
+                    put(door, named(body, door), at)
+            if re.search(r"\bdeed_publish\s*\(", body):
+                for v in named(body, "None"):
+                    out[v].add(at)
+    return out, sites
+
+
+def word_board(files):
+    with open(os.path.join(ROOT, "data", "verbs.csv"), encoding="utf-8", newline="") as f:
+        verbs = [(r["id"].strip(), r["door"].strip()) for r in csv.DictReader(f)]
+    out, sites = word_doors(files, verbs)
+    count = collections.Counter(min(len(at), 2) for at in out.values())
+    print("СЛОВО -> ДВЕРЬ: глагол verbs.csv, его столбец door, места ядра, которые его исполняют")
+    for v, door in verbs:
+        n = len(out[v])
+        print("  %s %-11s %-8s %d  %s" % (" " if n == 1 else "✗", v, door, n, ", ".join(sorted(out[v])) or "—"))
+    blind = not verbs or not sites
+    red = blind or count[0] or count[2]
+    if blind:
+        print("разбор ничего не нашёл: сменилась форма verbs.csv или switch по VerbDoor — чини прибор")
+    print("GIGA_WORDS=%s verbs=%d one=%d zero=%d many=%d sites=%d"
+          % ("FAIL" if red else "PASS", len(verbs), count[1], count[0], count[2], sites))
+    return 1 if red else 0
+
+
 def main():
     files = load_files()
     graph = file_graph(files)
@@ -665,6 +792,8 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--numbers":
         board_numbers(files, rung_of, sys.argv[2] if len(sys.argv) > 2 else None)
         return 0
+    if len(sys.argv) > 1 and sys.argv[1] == "--words":
+        return word_board(files)
     doors = law_doors(files)
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg.startswith("src/"):
