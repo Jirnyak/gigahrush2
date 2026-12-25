@@ -33,8 +33,6 @@ inline constexpr Entity kWorldActor{entt::null};
 struct Dead {
     Entity killer = kWorldActor;
     std::uint8_t channel = 0;
-    // судится в миг удара: к суду свидетеля ряд убитого уже снят вместе с телом
-    bool defence = false;
 };
 
 struct Corpse {};

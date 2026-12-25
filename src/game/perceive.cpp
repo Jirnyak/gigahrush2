@@ -94,42 +94,36 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
     }
 }
 
-std::uint64_t feud_key(const BodySide& side, Entity e) {
-    return side.id != kInvalidNpc
-               ? std::uint64_t{side.id}
-               : (std::uint64_t{1} << 32) | static_cast<std::uint32_t>(entt::to_integral(e));
+// с запасом: судит relation_number, а здесь — в чьих блоках искать
+std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
+                        const Body& self) {
+    std::uint32_t sides = foes.of[self.side.row];
+    if (const auto* rels = pool.relations_if_present(self.side.id))
+        for (const Relationship& r : *rels)
+            if ((r.fallen != 0 || r.affinity < 0) && pool.valid(r.target))
+                sides |= 1u << pool.faction(r.target);
+    if (const BodyRelations* own = reg.try_get<const BodyRelations>(self.e))
+        for (const Relationship& r : own->rel)
+            if (const BodySheetView other = body_sheet(reg, pool, static_cast<Entity>(r.target));
+                other.row != nullptr)
+                sides |= 1u << other.side.row;
+    return static_cast<std::uint16_t>(sides);
 }
 
-// с обоих концов: обиду держит один, а число у пары одно, и вторая сторона ищет врага так же
-void collect_feuds(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
-                   const std::vector<Body>& bodies, std::vector<PerceiveFeud>& out) {
-    out.clear();
-    const auto feud = [&](std::uint64_t a, std::uint8_t aSide, std::uint64_t b, std::uint8_t bSide) {
-        if (((foes.of[aSide] >> bSide) & 1u) != 0u) return;
-        out.push_back(PerceiveFeud{a, bSide});
-        out.push_back(PerceiveFeud{b, aSide});
-    };
-    for (const Body& b : bodies)
-        if (const auto* rels = pool.relations_if_present(b.side.id))
-            for (const Relationship& r : *rels)
-                if ((r.fallen != 0 || r.affinity < 0) && pool.embodied(r.target))
-                    feud(b.side.id, b.side.row, r.target,
-                         static_cast<std::uint8_t>(pool.faction(r.target)));
-    for (auto [e, own, kind] : reg.view<const BodyRelations, const BodyKind>().each()) {
-        const BodySide side = body_sheet(reg, pool, e).side;
-        for (const Relationship& r : own.rel) {
-            const Entity t = static_cast<Entity>(r.target);
-            if (r.fallen == 0 || !reg.valid(t) || !reg.all_of<BodyKind>(t)) continue;
-            const BodySide other = body_sheet(reg, pool, t).side;
-            feud(feud_key(side, e), side.row, feud_key(other, t), other.row);
-        }
-    }
+// ответ начавшему долга не рождает: кто начал, должен бьющему
+bool answers(const Registry& reg, const NpcPool& pool, Entity doer, NpcId victim) {
+    const BodyRelations* own = reg.try_get<const BodyRelations>(doer);
+    if (own == nullptr) return false;
+    for (const Relationship& r : own->rel)
+        if (r.debt != 0u &&
+            body_sheet(reg, pool, static_cast<Entity>(r.target)).side.id == victim)
+            return true;
+    return false;
 }
 
 // смерть уже оплачена ударами: стоимость «убить» — заслуга, и долг за неё взял бы цену тела дважды
 bool deed_indebts(const Fact& f) {
-    return f.value != 0u && kVerbRelDelta[f.what.verb] < 0 && deed_merit(f) == 0u &&
-           (f.flags & kFactDefence) == 0u;
+    return f.value != 0u && kVerbRelDelta[f.what.verb] < 0 && deed_merit(f) == 0u;
 }
 
 bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const EventBus& bus, LayerId layer,
@@ -156,7 +150,8 @@ bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
                       (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
         const NpcHandle victim = record_of(f.what.object);
         const bool indebts = deed_indebts(f) && doer.rpg != nullptr && doer.side.id != kInvalidNpc &&
-                             pool.handle_owns_row(victim) && npc_handle_id(victim) != doer.side.id;
+                             pool.handle_owns_row(victim) && npc_handle_id(victim) != doer.side.id &&
+                             (verb != kVerbStrike || !answers(reg, pool, who, npc_handle_id(victim)));
         if (!indebts && deed_merit(f) == 0u) continue;
         harm = harm || indebts;
         const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
@@ -351,7 +346,6 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
     std::vector<Body>& bodies = scratch.bodies;
     float sideVis[kFactionCount];
     census_bodies(reg, pool, layer, tick, bodies, place, sideVis);
-    collect_feuds(reg, pool, foes, bodies, scratch.feuds);
     collect_said(reg, bus, layer, tick, scratch);
     collect_noises(noise, layer, scratch.noises);
     std::vector<WitnessDeed>& deeds = scratch.deeds;
@@ -382,8 +376,8 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
             auto check_candidate = [&](Body& other) {
                 const Entity t = other.e;
                 if (t == e) return;
-                if (pair_number(reg, pool, foes.rel[self.side.row][other.side.row],
-                                {e, self.side.id}, {t, other.side.id}) > kHostileRelation)
+                if (relation_number(reg, pool, foes.rel[self.side.row][other.side.row],
+                                    {e, self.side.id}, {t, other.side.id}) > kHostileRelation)
                     return;
                 const SightCut cut =
                     sight_law(grid, subMat, w, other.pos, other.eye, other.vis, [&] {
@@ -405,10 +399,7 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
                 }
             };
 
-            const std::uint64_t key = feud_key(self.side, e);
-            std::uint16_t sides = foes.of[self.side.row];
-            for (const PerceiveFeud& f : scratch.feuds)
-                if (f.who == key) sides = static_cast<std::uint16_t>(sides | (1u << f.side));
+            const std::uint16_t sides = foe_sides(reg, pool, foes, self);
             float sideMaxVis = 0.0f;
             for (std::size_t sd = 0; sd < kFactionCount; ++sd)
                 if (((sides >> sd) & 1u) != 0u) sideMaxVis = std::max(sideMaxVis, sideVis[sd]);

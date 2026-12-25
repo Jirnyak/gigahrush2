@@ -246,23 +246,14 @@ static std::uint32_t wound_price(const Registry& reg, const BodySheetView& s, En
     return static_cast<std::uint32_t>(part(*s.hp + applied) - part(*s.hp));
 }
 
-struct Harm {
-    std::uint32_t price = 0;
-    bool defence = false;
-};
-
-static Harm harm_land(Registry& reg, const NpcPool& pool, Entity target, Entity source,
-                      const DamageResult& dmg, std::uint64_t tick) {
-    Harm harm;
-    if (dmg.applied <= 0) return harm;
-    harm.price = wound_price(reg, body_sheet(std::as_const(reg), pool, target), target,
-                             dmg.applied, tick);
-    if (source == target || !reg.valid(source) || !reg.all_of<BodyKind>(source)) return harm;
-    const Transform* st = reg.try_get<const Transform>(source);
-    if (st == nullptr || !vec3_finite(st->pos)) return harm;
-    harm.defence = pair_harm(reg, target, source, st->pos, harm.price, tick);
-    if (dmg.lethal) reg.get<Dead>(target).defence = harm.defence;
-    return harm;
+static void harm_land(Registry& reg, Entity target, Entity source, const DamageResult& dmg,
+                      std::uint32_t price, std::uint64_t tick) {
+    if (dmg.applied <= 0 || source == target || !reg.valid(source) ||
+        !reg.all_of<BodyKind>(source))
+        return;
+    if (const Transform* st = reg.try_get<const Transform>(source);
+        st != nullptr && vec3_finite(st->pos))
+        pair_harm(reg, target, source, st->pos, price, tick);
 }
 
 static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
@@ -283,10 +274,11 @@ static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Enti
     if (source == entt::null || !reg.valid(source)) return out;
     if (out.lethal)
         if (PlayerMelee* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
-    const Harm harm = harm_land(reg, pool, target, source, out, c.tick);
-    const BodySide hurt = body_sheet(std::as_const(reg), pool, target).side;
-    deed_publish(*c.bus, Deed{body_ref(pool, hurt, target), 0, kVerbStrike}, source, c.at, c.tick,
-                 harm.price, harm.defence ? kFactDefence : std::uint8_t{0});
+    const BodySheetView hurt = body_sheet(std::as_const(reg), pool, target);
+    const std::uint32_t price = wound_price(reg, hurt, target, out.applied, c.tick);
+    harm_land(reg, target, source, out, price, c.tick);
+    deed_publish(*c.bus, Deed{body_ref(pool, hurt.side, target), 0, kVerbStrike}, source, c.at,
+                 c.tick, price);
     return out;
 }
 
@@ -384,8 +376,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
         }
 
         if (const Transform* vt = reg.try_get<Transform>(e))
-            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price,
-                         d.defence ? kFactDefence : std::uint8_t{0});
+            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price);
 
         reg.remove<GodMode>(e);
         reg.remove<NoClip>(e);
@@ -929,7 +920,9 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         const DamageResult r =
             apply_damage(reg, pool, c.e, c.hp, channel, source, particles,
                          &stack.layer(layer).gravity(), 0u, nullptr, &c.pos, c.part);
-        (void)harm_land(reg, pool, c.e, source, r, tick);
+        harm_land(reg, c.e, source, r,
+                  wound_price(reg, body_sheet(std::as_const(reg), pool, c.e), c.e, r.applied, tick),
+                  tick);
         if (r.lethal && reg.valid(source))
             if (auto* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
     }

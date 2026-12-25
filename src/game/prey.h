@@ -29,10 +29,10 @@ struct PairEnd {
     NpcId rec = kInvalidNpc;
 };
 
-int pair_number(const Registry& reg, const NpcPool& pool, int faction, const PairEnd& a,
-                const PairEnd& b);
+int relation_number(const Registry& reg, const NpcPool& pool, int faction, const PairEnd& self,
+                    const PairEnd& other);
 
-bool pair_harm(Registry& reg, Entity victim, Entity doer, const vec3& from, std::uint32_t price,
+void pair_harm(Registry& reg, Entity victim, Entity doer, const vec3& from, std::uint32_t price,
                std::uint64_t tick);
 
 }

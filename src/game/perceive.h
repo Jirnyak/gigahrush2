@@ -106,12 +106,6 @@ struct PerceiveDeed {
     bool touched;
 };
 
-// who — номер записи или номер тела над границей пула записей, side — фракция второй стороны
-struct PerceiveFeud {
-    std::uint64_t who;
-    std::uint8_t side;
-};
-
 struct PerceiveScratch {
     std::vector<PerceiveBody> bodies;
     std::vector<PerceiveSaid> said;
@@ -119,7 +113,6 @@ struct PerceiveScratch {
     std::vector<SoundSource> voices;
     std::vector<SoundSource> noises;
     std::vector<PerceiveDeed> deeds;
-    std::vector<PerceiveFeud> feuds;
 };
 
 void perceive_step(Registry& reg, const MacroGrid& grid,

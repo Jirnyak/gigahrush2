@@ -101,8 +101,9 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
                            : ObjectRef{ObjectKind::Body, {}, 0,
                                        static_cast<std::uint32_t>(entt::to_integral(sen->speaker))};
             const BodySide by = body_sheet(reg, c.pool, sen->speaker).side;
-            n.saidFoe = pair_number(reg, c.pool, c.foes.rel[sheet.side.row][by.row],
-                                    {e, sheet.side.id}, {sen->speaker, by.id}) <= kHostileRelation;
+            n.saidFoe =
+                relation_number(reg, c.pool, c.foes.rel[sheet.side.row][by.row],
+                                {e, sheet.side.id}, {sen->speaker, by.id}) <= kHostileRelation;
         }
     }
     if (const BodyRelations* own = reg.try_get<const BodyRelations>(e);
@@ -258,8 +259,8 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
             }
         }
         if (!blocked) return;
-        if (pair_number(reg, c.pool, c.foes.rel[self.row][other.side.row], {s.e, self.id},
-                        {other.e, other.side.id}) <= kHostileRelation)
+        if (relation_number(reg, c.pool, c.foes.rel[self.row][other.side.row], {s.e, self.id},
+                            {other.e, other.side.id}) <= kHostileRelation)
             return;
         const vec3 fwd = steer_tangent(c.gf, dir.x, dir.y, dir.z);
         const float fwdLen = length(fwd);

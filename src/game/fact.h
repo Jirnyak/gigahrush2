@@ -15,8 +15,6 @@ inline constexpr std::uint32_t kFactNoCell = 0xFFFFFFFFu;
 inline constexpr std::uint8_t kFactPlanned = 1u << 1;
 inline constexpr std::uint8_t kFactBegun = 1u << 2;
 inline constexpr std::uint8_t kFactKnown = 1u << 3;
-// деятель отвечал напавшему первым: цену отношений такое деяние не несёт
-inline constexpr std::uint8_t kFactDefence = 1u << 4;
 
 // Исход деяния: исполнено или отказ с причиной; у отказа Fact::value — ноль
 enum class [[nodiscard]] DeedRefusal : std::uint8_t {
