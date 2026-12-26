@@ -1352,7 +1352,7 @@ float form_from_box(vec3 half, ContactForm& out) {
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction) {
-    if (!(std::isfinite(massKg) && massKg > 0.001f && std::isfinite(radius) &&
+    if (!(std::isfinite(massKg) && massKg >= 0.0f && std::isfinite(radius) &&
           radius > 1e-4f)) {
         std::fprintf(stderr,
                      "[rigid] rigid_attach_sphere: invalid radius=%.4f mass=%.4f — clamped\n",
@@ -1383,7 +1383,7 @@ void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
 
 void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
                       float restitution, float friction) {
-    if (!(std::isfinite(massKg) && massKg > 0.001f && std::isfinite(half.x) &&
+    if (!(std::isfinite(massKg) && massKg >= 0.0f && std::isfinite(half.x) &&
           half.x > 1e-4f && std::isfinite(half.y) && half.y > 1e-4f &&
           std::isfinite(half.z) && half.z > 1e-4f)) {
         std::fprintf(stderr,
