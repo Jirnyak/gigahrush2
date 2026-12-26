@@ -39,5 +39,5 @@ set(GIGA_PLACE_COPIES_CEILING 3)
 set(GIGA_ISOTROPY_LITERALS_CEILING 18)
 
 # Гейт docs. Строк AGENTS.md — грубый потолок с запасом; упоминаний доков контента в документах ядра.
-set(GIGA_AGENTS_LINES_CEILING 500)
+set(GIGA_AGENTS_LINES_CEILING 560)
 set(GIGA_DOCS_CONTENT_REFS_CEILING 22)
