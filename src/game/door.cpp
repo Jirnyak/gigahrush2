@@ -357,6 +357,9 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId lay
     if (blocked != 0)
         std::fprintf(stderr, "[door] при рождении этажа %u групп не встали: в объёме тело\n",
                      blocked);
+    bool dressed = false;
+    for (auto e : reg.view<const CabinFixture, const Transform>())
+        dressed = dressed || reg.get<const Transform>(e).layer == layer;
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         if (doors.lift[hub] == kNoPortal ||
             doors.lift[hub] >= doors.list.size())
@@ -386,28 +389,30 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId lay
                              hub);
             }
         }
-        std::uint8_t hcx = 0, hcy = 0;
-        fast_hub_cell(hub, hcx, hcy);
-        const Entity pnl = lift_put_on_wall(
-            reg, w, layer, wrap_macro(hcx - ox), wrap_macro(hcy - oy), pcz,
-            outFace, PropId::LiftPanel);
-        if (pnl != entt::null) {
-            attach_prop_interact(reg, pnl, interact_row("lift_panel"));
-            reg.emplace<CabinFixture>(pnl);
-        } else
-            std::fprintf(stderr,
-                         "[lift] hub %d: у стены кабины нет открытой "
-                         "грани — панель не рождена\n",
-                         hub);
-        const Entity lamp = lift_put_under_ceiling(reg, w, layer, hub, PropId::BareBulb);
-        if (lamp != entt::null) {
-            attach_prop_light(reg, lamp, light_row("bare_bulb"));
-            reg.emplace<CabinFixture>(lamp);
-        } else
-            std::fprintf(stderr,
-                         "[lift] hub %d: у потолка кабины нет открытой "
-                         "грани — лампа не рождена\n",
-                         hub);
+        if (!dressed) {
+            std::uint8_t hcx = 0, hcy = 0;
+            fast_hub_cell(hub, hcx, hcy);
+            const Entity pnl = lift_put_on_wall(
+                reg, w, layer, wrap_macro(hcx - ox), wrap_macro(hcy - oy), pcz,
+                outFace, PropId::LiftPanel);
+            if (pnl != entt::null) {
+                attach_prop_interact(reg, pnl, interact_row("lift_panel"));
+                reg.emplace<CabinFixture>(pnl);
+            } else
+                std::fprintf(stderr,
+                             "[lift] hub %d: у стены кабины нет открытой "
+                             "грани — панель не рождена\n",
+                             hub);
+            const Entity lamp = lift_put_under_ceiling(reg, w, layer, hub, PropId::BareBulb);
+            if (lamp != entt::null) {
+                attach_prop_light(reg, lamp, light_row("bare_bulb"));
+                reg.emplace<CabinFixture>(lamp);
+            } else
+                std::fprintf(stderr,
+                             "[lift] hub %d: у потолка кабины нет открытой "
+                             "грани — лампа не рождена\n",
+                             hub);
+        }
         if (corridor &&
             group_switch(w, doors, doors.lift[hub], false, reg, layer, dirty) != DeedRefusal::None)
             std::fprintf(stderr,

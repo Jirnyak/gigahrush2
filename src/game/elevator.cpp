@@ -10,6 +10,7 @@
 #include "game/embody.h"
 #include "game/fast_travel.h"
 #include "game/damage.h"
+#include "game/door.h"
 #include "game/floor_kind.h"
 #include "game/noise.h"
 #include "game/prop_system.h"
@@ -233,6 +234,11 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
         }
         ++r.movedTotal;
     }
+
+    // слой вещи на якоре меняют через patch: прямая запись оставит её кубики и ведро якоря на прежнем слое
+    for (auto e : reg.view<const CabinFixture, const Transform>())
+        if (reg.get<const Transform>(e).layer != dstLayer)
+            reg.patch<Transform>(e, [dstLayer](Transform& t) { t.layer = dstLayer; });
 
     if (outMovedWritten) *outMovedWritten = written;
     if (noise != nullptr)

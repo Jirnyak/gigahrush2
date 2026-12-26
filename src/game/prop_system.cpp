@@ -310,6 +310,14 @@ void pin_queue_unstamp(Registry& reg, Entity e) {
     reg.ctx().get<PinQueue>().unstamp.push_back({e, reg.get<const PropPin>(e)});
 }
 
+void pin_queue_follow(Registry& reg, Entity e) {
+    const PropPin* p = reg.try_get<const PropPin>(e);
+    if (p == nullptr || p->layer == reg.get<const Transform>(e).layer) return;
+    reg.remove<PropPin>(e);
+    reg.ctx().get<PinQueue>().stamp.push_back(e);
+    mark_anchor_bins_dirty(reg, e);
+}
+
 }
 
 PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
@@ -319,6 +327,7 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
         q = &reg.ctx().emplace<PinQueue>();
         reg.on_construct<StaticPropTag>().connect<&pin_queue_stamp>();
         reg.on_destroy<PropPin>().connect<&pin_queue_unstamp>();
+        reg.on_update<Transform>().connect<&pin_queue_follow>();
         for (const Entity e : reg.view<StaticPropTag>()) q->stamp.push_back(e);
     }
     PinTally t;
