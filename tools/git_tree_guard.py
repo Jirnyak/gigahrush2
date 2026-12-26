@@ -290,12 +290,9 @@ def stamped_trees(folder):
         return []
 
 
-def only_docs(names):
-    return names is not None and all(n.endswith(".md") for n in names.split("\n") if n)
-
-
-NO_STAMP = ("нет отметки зелёной полной проверки. Запусти `python3 tools/green_stamp.py` "
-            "(на Windows — `tools\\win\\green.bat`), затем пуш; пачка из одних `.md` отметки не требует")
+NO_STAMP = ("нет отметки зелёной проверки. Запусти `python3 tools/green_stamp.py` "
+            "(на Windows — `tools\\win\\green.bat`), затем пуш; пачку из одних `.md` прибор проверяет "
+            "без сборки, за секунды: гейты `docs`, `ladder` и `stands`")
 HEAD_MOVERS = {"commit", "merge", "pull", "rebase", "cherry-pick", "revert", "am", "reset"}
 SAME_LINE = ("стоит в одной строке с `git %s`: сторож судит голову до запуска строки и новой головы "
              "не видит. Пуш — отдельной командой")
@@ -310,14 +307,11 @@ def push_blocked(folder, commit="HEAD", base=None):
         base = git_out(folder, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") or "origin/main"
     if git_out(folder, "rev-parse", "--verify", "--quiet", base + "^{commit}") is None:
         return None
-    if only_docs(git_out(folder, "diff", "--name-only", base, commit)):
+    # То же дерево, что уже лежит на той стороне: пушить нечего, судить нечего.
+    if tree == git_out(folder, "rev-parse", base + "^{tree}"):
         return None
-    trees = stamped_trees(folder)
-    if tree in trees:
+    if tree in stamped_trees(folder):
         return None
-    for old in reversed(trees[-8:]):
-        if only_docs(git_out(folder, "diff", "--name-only", old, commit)):
-            return None
     return "у дерева " + (commit if commit == "HEAD" else commit[:9]) + " " + NO_STAMP
 
 

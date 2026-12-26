@@ -4,7 +4,13 @@
 Полная сборка и полный ctest идут на чистой копии дерева в отдельном каталоге вне папки проекта:
 чужие незакоммиченные правки и чужие каталоги сборки в проверку не попадают. При успехе в файл
 отметок в каталоге git дописывается хеш проверенного дерева; сторож tools/git_tree_guard.py
-пускает `git push` только для отмеченного дерева (пачка из одних `.md` отметки не требует).
+пускает `git push` только для отмеченного дерева.
+
+Дерево, которое отличается от уже отмеченного только файлами `.md`, проверяется без сборки, за
+секунды: гонятся гейты, которые читают документы, — `docs`, `ladder` (чертёж BASIS.md называет
+системы; половина гейта без линкера) и `stands`, если изменён STANDS.md (прибор без окна берётся из
+запаса: его кладёт каждая зелёная полная проверка). Остальные гейты документов не читают и уже
+доказаны отметкой того же кода. Ключи --force, --keep и --probe ведут полной дорогой.
 
   python3 tools/green_stamp.py              проверить HEAD и поставить отметку
   python3 tools/green_stamp.py -- <пути>    проверить срез до коммита: HEAD плюс названные файлы
@@ -56,6 +62,9 @@ REPO = guard.GUARD_ROOT
 QUEUE_WAIT_SEC = 20 * 60
 KEEP_STAMPS = 50
 KEEP_PRINTS = 200
+KEEP_HEADLESS = 6
+# сколько последних отметок смотреть в поисках дерева с тем же кодом
+DOCS_LOOKBACK = 16
 # что меняет игру без окна: остальное (приборы, документы, оболочка — нет, но src/ берётся целиком) отпечатков не трогает
 GAME_PATHS = ("src/", "data/", "tools/gen_", "tools/giga_headless.cpp", "CMakeLists.txt")
 # прежний хозяин очереди коммитит сразу после отметки: закрепить голову раньше него — проверить старое дерево
@@ -206,12 +215,60 @@ def run(step, cmd, log, env=None):
     return code
 
 
+def code_key(tree):
+    """Отпечаток дерева без документов: у деревьев, которые различаются только файлами `.md`, он один."""
+    rows = sorted("%s %s %s" % (path, mode, sha) for path, (mode, sha) in tree_listing(tree).items()
+                  if not path.endswith(".md"))
+    return hashlib.sha1("\n".join(rows).encode("utf-8")).hexdigest()
+
+
+def stamp_lines(stamps):
+    try:
+        return [l.split() for l in open(stamps, encoding="utf-8") if l.strip()]
+    except OSError:
+        return []
+
+
 def write_stamp(stamps, tree, commit, how):
-    lines = []
-    if os.path.exists(stamps):
-        lines = [l.rstrip("\n") for l in open(stamps, encoding="utf-8") if l.strip()]
-    lines.append("%s %s %s %s" % (tree, commit, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), how))
+    lines = [" ".join(parts) for parts in stamp_lines(stamps)]
+    lines.append("%s %s %s %s %s" % (tree, commit, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), how,
+                                     code_key(tree)))
     open(stamps, "w", encoding="utf-8").write("\n".join(lines[-KEEP_STAMPS:]) + "\n")
+
+
+def docs_base(stamps, tree):
+    """Отмеченное дерево с тем же кодом, что у tree, — или None: тогда разница не из одних документов."""
+    key = code_key(tree)
+    for parts in reversed(stamp_lines(stamps)[-DOCS_LOOKBACK:]):
+        old = parts[0]
+        if old == tree:
+            continue
+        if len(parts) > 4:
+            old_key = parts[4]
+        else:
+            # отметка прежнего вида без отпечатка кода; дерево могло уйти из базы объектов
+            alive = subprocess.run(["git", "-C", REPO, "cat-file", "-e", old + "^{tree}"],
+                                   capture_output=True).returncode == 0
+            old_key = code_key(old) if alive else None
+        if old_key == key:
+            return old, key
+    return None, key
+
+
+def headless_store(cache, key):
+    return os.path.join(cache, "headless", key + (".exe" if os.name == "nt" else ""))
+
+
+def store_headless(cache, build, tree):
+    """Прибор без окна зелёного дерева — в запас: им судят STANDS.md пачки из одних документов."""
+    name = "giga_headless" + (".exe" if os.name == "nt" else "")
+    target = headless_store(cache, code_key(tree))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    shutil.copy2(os.path.join(build, name), target)
+    kept = sorted((os.path.join(os.path.dirname(target), f) for f in os.listdir(os.path.dirname(target))),
+                  key=os.path.getmtime)
+    for path in kept[:-KEEP_HEADLESS]:
+        drop(path)
 
 
 def failed(step, log, lines=40):
@@ -376,6 +433,52 @@ def check(cache, head, tree, what, sliced=False, prints=True):
     return 0
 
 
+def docs_check(cache, tree, base, key, what):
+    """Гейты, которые читают документы, на копии дерева без сборки; 0 — зелёное. None — нужна полная дорога."""
+    stands_same = tree_listing(tree).get("STANDS.md") == tree_listing(base).get("STANDS.md")
+    binary = headless_store(cache, key)
+    # гейта stands на Windows нет: там цепочки стендов не судятся и полной проверкой
+    need_stands = not stands_same and os.name != "nt"
+    if need_stands and not os.path.isfile(binary):
+        print("green_stamp: STANDS.md изменён, а прибора без окна для этого кода в запасе нет — иду полной дорогой",
+              flush=True)
+        return None
+    docs = os.path.join(cache, "docs")
+    os.makedirs(docs, exist_ok=True)
+    queue = acquire(os.path.join(docs, "queue.lock"), QUEUE_WAIT_SEC)
+    if queue is None:
+        print("green_stamp: очередь к копии документов не освободилась за %d мин — запусти снова" % (QUEUE_WAIT_SEC // 60))
+        return 4
+    try:
+        log = os.path.join(docs, "last.log")
+        open(log, "w").close()
+        src, changed, removed = sync(docs, tree)
+        print("green_stamp: %s отличается от отмеченного дерева %s только документами — без сборки; "
+              "копия документов: обновлено файлов %d, убрано %d" % (what, base[:12], changed, removed), flush=True)
+        gates = [("гейт docs", ["cmake", "-DGIGA_ROOT=" + src, "-P", os.path.join(src, "tools", "check_docs.cmake")],
+                  "GIGA_DOCS=PASS"),
+                 ("гейт ladder без линкера (системы чертежа)",
+                  ["cmake", "-DGIGA_ROOT=" + src, "-DGIGA_PYTHON=" + sys.executable, "-P",
+                   os.path.join(src, "tools", "check_ladder.cmake")], "GIGA_LADDER=PASS")]
+        if need_stands:
+            gates.append(("гейт stands (STANDS.md изменён)",
+                          [sys.executable, "-B", os.path.join(src, "tools", "check_stands.py"), binary,
+                           os.path.join(src, "STANDS.md")], "GIGA_STANDS=PASS"))
+        for step, cmd, verdict in gates:
+            if run(step, cmd, log) != 0:
+                return failed(step, log)
+            # зелёный код без строки вердикта — прибор ничего не судил
+            if verdict not in open(log, encoding="utf-8", errors="replace").read():
+                print("green_stamp: ПРОВАЛ — шаг «%s» не напечатал %s; журнал: %s" % (step, verdict, log))
+                return 1
+        if not need_stands:
+            print("green_stamp: гейт stands наследуется: STANDS.md тот же" if stands_same
+                  else "green_stamp: гейт stands на этой системе не стоит")
+        return 0
+    finally:
+        queue.close()
+
+
 def main():
     args = sys.argv[1:]
     cut = args.index("--") if "--" in args else len(args)
@@ -425,6 +528,16 @@ def main():
         print("green_stamp: отметка поставлена для %s (собрано и проверено вызывающим)" % what)
         return 0
 
+    if "--force" not in flags:
+        base, key = docs_base(stamps, tree)
+        code = docs_check(cache, tree, base, key, what) if base else None
+        if code is not None:
+            if code == 0:
+                write_stamp(stamps, tree, head[:9], "docs")
+                print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
+                head_moved(head, paths)
+            return code
+
     queue = acquire(os.path.join(cache, "queue.lock"), QUEUE_WAIT_SEC)
     if queue is None:
         print("green_stamp: очередь к копии не освободилась за %d мин — запусти снова" % (QUEUE_WAIT_SEC // 60))
@@ -437,6 +550,7 @@ def main():
             return 0
         if check(cache, head, tree, what, bool(paths), "--no-prints" not in flags) != 0:
             return 1
+        store_headless(cache, os.path.join(cache, "build"), tree)
         if keep:
             keep_binary(os.path.join(cache, "build"), keep)
         if probe and probe_binary(cache, probe) != 0:
