@@ -7,7 +7,7 @@
 
 # Доска ядра — гейт ladder, tools/code_map.py --numbers. Дверь и писатель столбца считаются по системам
 # чертежа, а не по файлам; SPLIT — пары систем в одном модуле; TEST и ORPHAN — стены на нуле.
-set(GIGA_BOARD_DOORS_CEILING 394)
+set(GIGA_BOARD_DOORS_CEILING 393)
 set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
 set(GIGA_BOARD_WRITERS_CEILING 67)
