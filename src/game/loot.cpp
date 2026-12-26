@@ -5,7 +5,6 @@
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -46,12 +45,6 @@ struct LootQuery {
     std::uint16_t wearPct = 0;
     std::uint8_t cashPct = 0;
     ItemId cashItem = kInvalidItem;
-    std::uint8_t bankPct = 0;
-};
-
-struct LootOut {
-    std::int32_t spent = 0;
-    std::int32_t bank = 0;
 };
 
 std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
@@ -82,14 +75,11 @@ std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
     return w * (tier_weight(d.tier, q.placeTier) + tier_weight(d.tier, q.holderTier));
 }
 
-LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
-    LootOut out;
-    if (q.budget < 0) return out;
+std::int32_t loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
+    std::int32_t spent = 0;
+    if (q.budget < 0) return spent;
     std::int32_t left = q.budget;
     const std::uint8_t cashPct = q.cashPct > 100u ? 100u : q.cashPct;
-    const std::uint8_t bankPct = q.bankPct > 100u ? 100u : q.bankPct;
-    out.bank = static_cast<std::int32_t>(static_cast<std::int64_t>(q.budget) * bankPct / 100);
-    left -= out.bank;
     if (left > 0 && cashPct != 0 && item_valid(q.cashItem) &&
         item_def(q.cashItem).value > 0) {
         const std::int32_t unit = item_def(q.cashItem).value;
@@ -103,7 +93,7 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
             if (got == 0) break;
             const std::int64_t add = static_cast<std::int64_t>(unit) * got;
             left -= static_cast<std::int32_t>(add);
-            out.spent += static_cast<std::int32_t>(add);
+            spent += static_cast<std::int32_t>(add);
             want -= got;
         }
     }
@@ -124,7 +114,7 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
                                  item_valid(fill) && q.magsPerGun > 0;
         if (inventory_give(into, it, 1) != 0) break;
         left -= d.value;
-        out.spent += d.value;
+        spent += d.value;
 
         if (gunWithAmmo) {
             std::uint32_t want = static_cast<std::uint32_t>(rd->magazine) * q.magsPerGun;
@@ -142,22 +132,21 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
                 const std::int64_t ammoCost =
                     av > 0 ? static_cast<std::int64_t>(av) * ag : 0;
                 left -= static_cast<std::int32_t>(ammoCost);
-                out.spent += static_cast<std::int32_t>(ammoCost);
+                spent += static_cast<std::int32_t>(ammoCost);
             }
         }
     }
-    return out;
+    return spent;
 }
 
 const LootProfile* loot_profile_pick(const LootProfile* table, std::size_t n,
-                                     std::uint16_t faction, const char* module,
+                                     std::uint16_t faction, FloorKind floor,
                                      std::uint32_t r) {
     if (table == nullptr) return nullptr;
     const std::size_t row = row_lot(n, r, [&](std::size_t i) {
         const LootProfile& d = table[i];
         if (static_cast<std::uint16_t>(d.faction) != faction) return 0u;
-        if (d.module == nullptr || d.module[0] == '\0') return 1u;
-        return module != nullptr && std::strcmp(d.module, module) == 0 ? 1u : 0u;
+        return d.floor == FloorKind::Count || d.floor == floor ? 1u : 0u;
     });
     return row < n ? &table[row] : nullptr;
 }
@@ -183,7 +172,6 @@ LootQuery loot_query_of(const LootProfile& def, std::int32_t budget,
     q.wearPct = def.wearPct;
     q.cashPct = def.cashPct;
     q.cashItem = def.cashItem;
-    q.bankPct = def.bankPct;
     return q;
 }
 
@@ -346,13 +334,12 @@ void loot_direct(Registry& reg, NpcPool& pool, LayerId layer, const FloorRow& ro
         if (t.layer == layer) pending.push_back(e);
     if (pending.empty()) return;
 
-    const char* module = kFloorKindNames[static_cast<std::size_t>(row.kind)];
     const auto of_row = [](std::uint8_t r) {
         return r < kLootProfileCount ? &kLootProfiles[r] : nullptr;
     };
     const auto of_record = [&](NpcId id) {
         return loot_profile_pick(kLootProfiles, kLootProfileCount, pool.faction(id),
-                                 module, hash2(row.seed, id));
+                                 row.kind, hash2(row.seed, id));
     };
     // сумку записи наполняет профиль её фракции и этажа, сумку остальных — строка вида
     const auto of_body = [&](Entity e) {
@@ -411,18 +398,13 @@ void loot_direct(Registry& reg, NpcPool& pool, LayerId layer, const FloorRow& ro
             *profile,
             record_wealth(static_cast<std::int32_t>(mean > cap ? cap : mean), seed),
             row.tier, holderTier);
-        const LootOut out = loot_roll(q, seed, *into);
-        if (record != kInvalidNpc) {
-            const std::int64_t sum = static_cast<std::int64_t>(pool.account(record)) + out.bank;
-            pool.account(record) = static_cast<std::int32_t>(
-                sum > static_cast<std::int64_t>(cap) ? static_cast<std::int64_t>(cap) : sum);
-        } else if (box != nullptr && container_lock(reg, e) == kNoCond) {
+        spent += loot_roll(q, seed, *into);
+        if (box != nullptr && container_lock(reg, e) == kNoCond) {
             for (const ItemSlot& s : box->inv.slots)
                 if (item_valid(s.item) && s.count > 0)
                     publish_item_supply(reg, e, s.item, static_cast<std::int32_t>(s.count));
         }
         ++filled;
-        spent += out.spent;
     }
     std::fprintf(stderr,
                  "[лут] стоимость этажа %u, тир %u: инвентарей %u, сумма долей %llu, "

@@ -1,36 +1,24 @@
 #!/usr/bin/env python3
 """Generate src/game/loot_profile_table.h from data/loot_profiles.csv.
 
-ЗАКОН СНАРЯЖЕНИЯ (владелец 2026-11-30, план шутера раздел 5в): инвентарь тела
-не хардкодится — он выдаётся ОДНОЙ функцией по стоимости (`loot_roll`,
-[game/loot_roll.h]) из единой таблицы предметов, а контекст выдачи — строка
-профиля этой таблицы. Ключ профиля — ФРАКЦИЯ × МОДУЛЬ ЭТАЖА: строка с пустым
-`module` — умолчание фракции, строка с именем модуля (`module` строки data/floors.csv)
-переопределяет её на своём этаже. Модуль назван ДАННЫМИ, не кодом: стена
-модулей ([floors.md]) не пробита.
-
-ОБЩАЯ ТАБЛИЦА ПРОФИЛЕЙ ВЫДАЧИ (CANON S34 п.7, core-closure.md Б18): карман
-жителя, тело моба и ящик различаются только запросом к одной `loot_roll`, и
-профиль — строка ЭТОЙ таблицы. Житель выбирает строку по фракции × модулю, моб и
-ящик называют её по `id` (ссылка между таблицами — только по имени строки).
+Профиль — контекст одной выдачи по стоимости (`loot_roll`, game/loot.cpp) для сумки жителя, тела
+моба и ящика. Жителю строку тянет жребий по всем строкам его фракции, у которых этаж пуст или равен
+этажу выдачи, — та же форма, что data/brain_shares.csv; моб и ящик называют строку по `id`.
 
 Столбцы:
     id           — имя строки, ASCII snake_case, уникально (по нему ссылаются);
-    faction      — имя фракции или ПУСТО: строку не выбирают по фракции, а
-                   называют по `id` (моб, ящик); тогда и `module` пуст; имя — `id` строки
-                   data/factions.csv в CamelCase (citizens → Citizens); в таблицу
-                   идёт номер этой строки, пустому — NO_FACTION;
-    module       — пусто или имя модуля этажа: значение `module` строки data/floors.csv;
+    faction      — имя фракции или пусто: строку называют по `id` (моб, ящик), тогда и `floor`
+                   пуст; имя — `id` строки data/factions.csv в CamelCase (citizens → Citizens);
+                   в таблицу идёт номер этой строки, пустому — NO_FACTION;
+    floor        — пусто (любой этаж) или `number` строки data/floors.csv;
     share        — доля инвентаря в стоимости этажа: вес среди всех инвентарей этажа;
     w_<категория>— множитель веса предмета этой `ItemCategory`, проценты;
                    0 — «никогда» (горожанин без оружия — ноль, не ветка);
     w_wear       — множитель для носимого НЕ-оружия (слот брони/инструмента);
     mags_per_gun — магазинов патронов к выпавшему стволу, из того же бюджета;
-    cash_pct     — доля бюджета после счёта, выданная наличными (0..100), до вещей;
+    cash_pct     — доля бюджета, выданная наличными (0..100), до вещей;
     cash_item    — `id` строки items.csv, которой лежат наличные; пусто при
                    cash_pct = 0 (валюту называют данные, не код);
-    bank_pct     — доля бюджета, рождённая на банковском счёте записи, до наличных и
-                   вещей (0..100; у моба и ящика счёта нет);
     note         — довод строки (не читается).
 
     python tools/gen_loot_profile_table.py
@@ -69,10 +57,10 @@ def num(r, col, lo, hi):
         v = int(raw)
     except ValueError:
         die("row %s/%s: %s=%r is not an integer"
-            % (r["faction"], r["module"], col, raw))
+            % (r["faction"], r["floor"], col, raw))
     if v < lo or v > hi:
         die("row %s/%s: %s=%d outside %d..%d"
-            % (r["faction"], r["module"], col, v, lo, hi))
+            % (r["faction"], r["floor"], col, v, lo, hi))
     return v
 
 
@@ -90,14 +78,14 @@ def main():
             % len(FACTION_ROW))
     seen = set()
     for f in SOCIETIES:
-        if not any(r["faction"].strip() == f and not r["module"].strip()
+        if not any(r["faction"].strip() == f and not r["floor"].strip()
                    for r in rows):
-            die("faction %s has no default row (empty module)" % f)
+            die("faction %s has no default row (empty floor)" % f)
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         item_row = {(r["id"] or "").strip(): i + 1
                     for i, r in enumerate(csv.DictReader(fh))}
     with open(FLOORS_CSV, encoding="utf-8", newline="") as fh:
-        floor_modules = {(r["module"] or "").strip() for r in csv.DictReader(fh)}
+        floor_row = {(r["number"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
     out = []
     ids = set()
     for r in rows:
@@ -109,11 +97,11 @@ def main():
             die("duplicate id %r" % rid)
         ids.add(rid)
         f = r["faction"].strip()
-        m = r["module"].strip()
+        m = r["floor"].strip()
         if f == "":
             # Строка по имени (моб, ящик): по фракции её не выбирают.
             if m:
-                die("row %s: module %r without faction" % (rid, m))
+                die("row %s: floor %r without faction" % (rid, m))
             f = None
         else:
             if f not in FACTION_ROW:
@@ -122,10 +110,8 @@ def main():
             if key in seen:
                 die("duplicate row %s/%s" % key)
             seen.add(key)
-        if m and m not in floor_modules:
-            die("row %s: module %r — нет строки data/floors.csv с таким module" % (rid, m))
-        if len(m) > 15:
-            die("module name %r longer than 15 bytes" % m)
+        if m and m not in floor_row:
+            die("row %s: floor %r — нет строки data/floors.csv с таким number" % (rid, m))
         w = [num(r, "w_" + c, 0, 10000) for c in CATS]
         note = r["note"].strip().replace("*/", "* /")
         cash = num(r, "cash_pct", 0, 100)
@@ -135,30 +121,26 @@ def main():
                 % (rid, cash, cash_tok))
         if cash_tok and cash_tok not in item_row:
             die("row %s: cash_item %r is not an id in data/items.csv" % (rid, cash_tok))
-        bank = num(r, "bank_pct", 0, 100)
-        if bank and f is None:
-            die("row %s: bank_pct %d on a row without faction — only a record has an account"
-                % (rid, bank))
-        out.append((rid, NO_FACTION if f is None else FACTION_ROW[f], m,
+        out.append((rid, NO_FACTION if f is None else FACTION_ROW[f],
+                    "FloorKind(%d)" % floor_row[m] if m else "FloorKind::Count",
                     num(r, "share", 0, 10000),
                     w, num(r, "w_wear", 0, 10000),
                     num(r, "mags_per_gun", 0, 16), cash,
-                    item_row[cash_tok] if cash_tok else 0, bank, note))
+                    item_row[cash_tok] if cash_tok else 0, note))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("""// GENERATED by tools/gen_loot_profile_table.py from data/loot_profiles.csv — do not
 // hand-edit. Edit the CSV and re-run the generator; `tables_fresh`
 // fails on drift.
 //
-// ПРОФИЛИ ВЫДАЧИ — контекст ОДНОЙ выдачи по стоимости (`loot_roll`,
-// [game/loot_roll.h]) для кармана жителя, тела моба и ящика (CANON S34 п.7).
-// Житель выбирает строку по фракции × модулю этажа (пустой модуль — умолчание
-// фракции), моб и ящик называют её по `id`. Довод строки — столбец `note` CSV.
+// Жителю строку тянет жребий по строкам его фракции и этажа, моб и ящик называют её по `id`.
+// Довод строки — столбец `note` CSV.
 #pragma once
 
 #include <cstdint>
 
 #include "game/faction.h"
+#include "game/floor_kind.h"
 #include "game/item_table.h"
 
 namespace giga::game {
@@ -168,25 +150,24 @@ inline constexpr std::uint8_t kLootProfileCount = %du;
 struct LootProfile {
     const char* id;
     std::uint8_t faction;        // номер строки фракции; %d — строка по имени (моб, ящик)
-    const char* module;          // "" — умолчание фракции
+    FloorKind floor;             // строка floors.csv; FloorKind::Count — любой этаж
     std::uint16_t share;         // вес инвентаря в стоимости этажа
     std::uint8_t magsPerGun;     // магазинов к выпавшему стволу
     std::uint16_t catPct[static_cast<std::size_t>(ItemCategory::Count)];
     std::uint16_t wearPct;       // носимое не-оружие
     std::uint8_t cashPct;
     ItemId cashItem;
-    std::uint8_t bankPct;
 };
 static_assert(static_cast<std::size_t>(ItemCategory::Count) == %d,
               "столбцы w_<категория> обязаны покрывать ItemCategory");
 
 inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
 """ % (len(out), NO_FACTION, len(CATS)))
-        for (rid, f, m, b, w, wear, mags, cash, cash_item, bank, note) in out:
+        for (rid, f, m, b, w, wear, mags, cash, cash_item, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {\"%s\", %du, \"%s\", %d, %d, {%s}, %d, %d, ItemId{%d}, %d},\n"
+            fh.write("    {\"%s\", %du, %s, %d, %d, {%s}, %d, %d, ItemId{%d}},\n"
                      % (rid, f, m, b, mags, ", ".join(str(x) for x in w), wear,
-                        cash, cash_item, bank))
+                        cash, cash_item))
         fh.write("""};
 
 } // namespace giga::game

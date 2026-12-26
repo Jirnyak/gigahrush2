@@ -204,10 +204,10 @@ set(GIGA_CSV_UNCOVERED
 # как отдельный столбец. В `check_wired.cmake` эта ловушка найдена мутацией, а
 # не чтением, поэтому валидатор формы стоит здесь с первого дня.
 set(GIGA_CSV_COLUMNS
-    # --- data/loot_profiles.csv: 18 столбцов (закон выдачи 2026-11-30, S34) ---
+    # --- data/loot_profiles.csv ---
     "loot_profiles.csv:id:GEN:имя строки профиля — по нему её называют моб и ящик (S34 п.7)"
     "loot_profiles.csv:faction:LIVE:.faction"
-    "loot_profiles.csv:module:LIVE:.module"
+    "loot_profiles.csv:floor:LIVE:.floor"
     "loot_profiles.csv:share:LIVE:->share"
     "loot_profiles.csv:w_misc:LIVE:.catPct"
     "loot_profiles.csv:w_weapon:LIVE:.catPct"
@@ -222,7 +222,6 @@ set(GIGA_CSV_COLUMNS
     "loot_profiles.csv:mags_per_gun:LIVE:.magsPerGun"
     "loot_profiles.csv:cash_pct:LIVE:.cashPct"
     "loot_profiles.csv:cash_item:LIVE:.cashItem"
-    "loot_profiles.csv:bank_pct:LIVE:.bankPct"
     "loot_profiles.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "containers.csv:id:GEN:имя вида — перечень ContainerKind (номер вида в файле этажа)"
     "containers.csv:interact:LIVE:.interact"
