@@ -8,8 +8,6 @@
 #include <cstring>
 #include <utility>
 
-#include "app/app_floor_setup.h"
-#include "app/app_fmt.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
 #include "ecs/components.h"

@@ -9,9 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include <imgui.h>
@@ -328,39 +326,6 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
             };
             for (const char* rel : relBundled) {
                 if (load_font_trio_utf8(rel)) {
-                    fontLoaded = true;
-                    break;
-                }
-            }
-        }
-        const char* candidates[] = {
-            "C:/Windows/Fonts/consola.ttf",
-            "C:/Windows/Fonts/tahoma.ttf",
-            "C:/Windows/Fonts/segoeui.ttf",
-            "/System/Library/Fonts/Menlo.ttc",
-            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-            "/Library/Fonts/Arial Unicode.ttf",
-            "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
-            "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
-            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
-            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-            "/usr/share/fonts/TTF/NotoSans-Regular.ttf",
-            "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
-            "/usr/share/fonts/TTF/LiberationMono-Regular.ttf",
-            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/TTF/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-            "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
-            "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
-            "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
-        };
-        if (!fontLoaded) {
-            for (const char* path : candidates) {
-                std::error_code ec;
-                if (std::filesystem::exists(path, ec) &&
-                    load_font_trio_utf8(path)) {
                     fontLoaded = true;
                     break;
                 }

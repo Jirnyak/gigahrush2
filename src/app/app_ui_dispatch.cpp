@@ -14,7 +14,6 @@
 #include <system_error>
 
 #include "app/app_floor_io.h"
-#include "app/app_floor_setup.h"
 #include "app/app_paths.h"
 #include "app/console_ui.h"
 #include "app/hud_ui.h"

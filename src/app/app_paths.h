@@ -9,9 +9,7 @@ namespace giga::app {
 
 enum class PathOrigin : std::uint8_t {
     CliOverride = 0,
-    EnvPrefDir,
     SdlPrefPath,
-    EnvSaveDir,
     CwdFallback,
 };
 

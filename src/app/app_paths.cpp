@@ -178,8 +178,7 @@ bool resource_dir_ok(const std::string& dir, const char* probeFile) {
     return std::filesystem::is_directory(fs_path_from_utf8(dir), ec);
 }
 
-bool try_configure(AppPaths& out, const std::string& prefCandidate,
-                   const std::string& saveOverride, PathOrigin origin,
+bool try_configure(AppPaths& out, const std::string& prefCandidate, PathOrigin origin,
                    const char* label) {
     if (prefCandidate.empty()) return false;
     if (!probe_dir_writable(prefCandidate)) {
@@ -191,28 +190,16 @@ bool try_configure(AppPaths& out, const std::string& prefCandidate,
         return false;
     }
 
-    std::string chosenSave;
-    if (!saveOverride.empty()) {
-        if (probe_dir_writable(saveOverride)) {
-            chosenSave = saveOverride;
-        } else {
+    const std::string chosenSave = (origin == PathOrigin::CwdFallback)
+                                       ? std::string("gigahrush2_save")
+                                       : join_path(prefCandidate, "save");
+    if (!probe_dir_writable(chosenSave)) {
+        if (label) {
             std::fprintf(stderr,
-                         "[paths] GIGA_SAVE_DIR not writable (%s), using prefDir/save\n",
-                         saveOverride.c_str());
+                         "[paths] save dir not writable (%s), falling back\n",
+                         chosenSave.c_str());
         }
-    }
-    if (chosenSave.empty()) {
-        chosenSave = (origin == PathOrigin::CwdFallback)
-                         ? std::string("gigahrush2_save")
-                         : join_path(prefCandidate, "save");
-        if (!probe_dir_writable(chosenSave)) {
-            if (label) {
-                std::fprintf(stderr,
-                             "[paths] save dir not writable (%s), falling back\n",
-                             chosenSave.c_str());
-            }
-            return false;
-        }
+        return false;
     }
 
     out.prefDir = prefCandidate;
@@ -226,36 +213,17 @@ bool try_configure(AppPaths& out, const std::string& prefCandidate,
 AppPaths resolve_paths(const char* cliOverride, const char* sdlPrefPath) {
     AppPaths out;
     const std::string cliPref = normalize_dir(to_utf8_from_input(cliOverride));
-    const std::string envPref = normalize_dir(get_env_utf8(L"GIGA_PREF_DIR", "GIGA_PREF_DIR"));
-    const std::string envSave = normalize_dir(get_env_utf8(L"GIGA_SAVE_DIR", "GIGA_SAVE_DIR"));
     const std::string sdlPref = normalize_dir(to_utf8_from_input(sdlPrefPath));
 
     if (!cliPref.empty() &&
-        try_configure(out, cliPref, {}, PathOrigin::CliOverride, "CLI pref dir")) {
-        return out;
-    }
-    if (cliPref.empty() && !envPref.empty() &&
-        try_configure(out, envPref, {}, PathOrigin::EnvPrefDir, "GIGA_PREF_DIR")) {
+        try_configure(out, cliPref, PathOrigin::CliOverride, "CLI pref dir")) {
         return out;
     }
     if (!sdlPref.empty() &&
-        try_configure(out, sdlPref, envSave, PathOrigin::SdlPrefPath, "SDL pref path")) {
+        try_configure(out, sdlPref, PathOrigin::SdlPrefPath, "SDL pref path")) {
         return out;
     }
-    if (!envSave.empty()) {
-        if (probe_dir_writable(envSave)) {
-            out.prefDir = envSave;
-            out.saveDir = envSave;
-            out.origin = PathOrigin::EnvSaveDir;
-            out.prefDirWritable = true;
-            ensure_aux_dirs(out);
-            return out;
-        }
-        std::fprintf(stderr,
-                     "[paths] GIGA_SAVE_DIR not writable (%s), falling back\n",
-                     envSave.c_str());
-    }
-    if (try_configure(out, ".", {}, PathOrigin::CwdFallback, "CWD")) {
+    if (try_configure(out, ".", PathOrigin::CwdFallback, "CWD")) {
         return out;
     }
 
@@ -384,9 +352,7 @@ std::FILE* fopen_utf8(const std::string& utf8Path, const char* mode) {
 const char* path_origin_name(PathOrigin origin) {
     switch (origin) {
     case PathOrigin::CliOverride: return "cli(--save-dir)";
-    case PathOrigin::EnvPrefDir:  return "env(GIGA_PREF_DIR)";
     case PathOrigin::SdlPrefPath: return "SDL_GetPrefPath";
-    case PathOrigin::EnvSaveDir:  return "env(GIGA_SAVE_DIR)";
     case PathOrigin::CwdFallback: return "cwd(.)";
     }
     return "unknown";

@@ -286,12 +286,6 @@ bool slot_recover(int slot) {
     }
     for (std::size_t i = 0; ok && i < floors.size(); ++i) {
         const fs::path target = slotDir / floors[i].filename();
-        const fs::path bak = fs::path(target.native() + fs::path(".bak").native());
-        if (!backup_existing_file(target, bak)) {
-            std::fprintf(stderr,
-                         "[save] ПРЕДУПРЕЖДЕНИЕ: не удалось обновить резерв этажа слота %d\n",
-                         slot);
-        }
         if (!replace_file_atomic(floors[i], target)) ok = false;
     }
     if (ok) {
