@@ -58,8 +58,7 @@ void input_think(BrainCtx& c, BrainSelf& s) {
         brain_aim(c, s, s.body.eye + cmd.look * kLookReachM, false);
     const std::uint8_t hands = static_cast<std::uint8_t>(
         (has_button(cmd.buttons, Button::HandL) ? 1u : 0u) |
-        (has_button(cmd.buttons, Button::HandR) ? 2u : 0u) |
-        (has_button(cmd.buttons, Button::ThrowBag) ? 4u : 0u));
+        (has_button(cmd.buttons, Button::HandR) ? 2u : 0u));
     if (hands != 0) brain_hands(c, s, hands);
     if (cmd.act.verb < kVerbCount) {
         claim_act(s.claim, cmd.act);

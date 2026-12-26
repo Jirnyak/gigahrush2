@@ -138,8 +138,8 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     return bag;
 }
 
-static_assert(kBrainSockets == static_cast<int>(kMobActsMax) && kBagSocket < kBrainSockets,
-              "гнёзда окна мозга — действия строки твари и руки с сумкой");
+static_assert(kBrainSockets == static_cast<int>(kMobActsMax),
+              "гнёзда окна мозга — действия строки твари; рук у тела с сумкой две");
 
 BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
     BrainHand h;

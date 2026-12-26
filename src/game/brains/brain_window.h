@@ -124,7 +124,7 @@ struct BrainBag {
     bool hurts = false;
 };
 
-// у строки твари гнёзд действий столько же, сколько гнёзд рук у тела с сумкой
+// гнёзда действий: три у строки твари, из них первые два — руки тела с сумкой
 inline constexpr int kBrainSockets = 3;
 
 struct BrainHand {

@@ -84,8 +84,6 @@ void equip_forget_step(Registry& reg, const NpcPool& pool);
 void mob_attack_step(Registry& reg, const MacroGrid& grid, LayerId layer, std::uint64_t tick,
                      const GravityField* gravity);
 
-inline constexpr int kBagSocket = 2;
-
 void throw_step(Registry& reg, NpcPool& pool, LayerId layer, std::uint64_t tick,
                 const GravityField* gravity);
 

@@ -570,12 +570,6 @@ bool cmd_go(ConsoleContext& ctx, int argc, const char* const* argv, char* out, s
     return true;
 }
 
-bool cmd_grenade(ConsoleContext& ctx, int, const char* const*, char* out, std::size_t cap) {
-    ctx.buttons |= bit(Button::ThrowBag);
-    put(out, cap, "grenade: requested");
-    return true;
-}
-
 bool cmd_wait(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
               std::size_t cap) {
     char* end = nullptr;
@@ -876,8 +870,6 @@ bool console_register_defaults(Console& con) {
                    cmd_relief, nullptr});
     ok &= con.add({"go", "go zone <n> | go stop",
                    "walk to a zone of the floor map; your own step breaks it (a deed)", cmd_go,
-                   nullptr});
-    ok &= con.add({"grenade", "grenade", "pull the pin on the best grenade carried", cmd_grenade,
                    nullptr});
     ok &= con.add({"wait", "wait <ticks>", "pause an --exec script for sim ticks",
                    cmd_wait, nullptr});

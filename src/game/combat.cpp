@@ -22,7 +22,6 @@
 #include "sim/rigid.h"
 
 #include "game/mob_table.h"
-#include "game/ranged_pick.h"
 #include "game/ranged_table.h"
 #include "game/rpg.h"
 #include "game/effect.h"
@@ -351,8 +350,7 @@ static void throw_one(Registry& reg, NpcPool& pool, LayerId layer, Entity throwe
     };
     const bool wantL = hand_triggered(reg, thrower, tick, 0) && hand_throws(false);
     const bool wantR = hand_triggered(reg, thrower, tick, 1) && hand_throws(true);
-    const bool wantBag = hand_triggered(reg, thrower, tick, kBagSocket);
-    if (!wantL && !wantR && !wantBag) return;
+    if (!wantL && !wantR) return;
     const vec3 fwd = frame_fwd(body_sight(reg, thrower));
 
     Acting& act = reg.get_or_emplace<Acting>(thrower);
@@ -362,21 +360,12 @@ static void throw_one(Registry& reg, NpcPool& pool, LayerId layer, Entity throwe
         const ItemId hi = equipped_hand(inv, *eqp, right);
         return (ranged_for_item(hi) && ranged_is_thrown(hi)) ? hi : kInvalidItem;
     };
-    const ItemId eqThrownL = equipped_thrown(false);
-    const ItemId eqThrownR = equipped_thrown(true);
-
-    std::uint32_t thrown = 0;
     for (int hIdx = 0; hIdx < 2; ++hIdx) {
         const bool isR = hIdx == 1;
-        const bool want =
-            isR ? (wantR || (wantBag && thrown == 0 && eqThrownR != kInvalidItem))
-                : (wantL || wantBag);
-        if (!want) continue;
+        if (!(isR ? wantR : wantL)) continue;
         const ActSlot hs = hand_act(isR);
         if (acting_busy(act, hs, tick)) continue;
-        ItemId item = isR ? eqThrownR : eqThrownL;
-        if (item == kInvalidItem && !isR && wantBag && eqThrownR == kInvalidItem)
-            item = equipped_throwable(inv);
+        const ItemId item = equipped_thrown(isR);
         const RangedDef* def = ranged_for_item(item);
         if (!def || !ranged_is_thrown_prop(*def)) continue;
         Frame grip;
@@ -401,7 +390,6 @@ static void throw_one(Registry& reg, NpcPool& pool, LayerId layer, Entity throwe
             static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
             static_cast<std::uint8_t>(kActionChannel[def->action]));
         if (g != entt::null) drop_carried(reg, thrower, fwd, speed, hIdx);
-        ++thrown;
     }
 }
 
