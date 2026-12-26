@@ -770,10 +770,10 @@ if(GIGA_BUILD_TESTS)
     # у MSVC объектов .o и nm нет — там судятся только писатели, и пин это допускает.
     if(MSVC OR GIGA_CORE_ONLY)
         set(_giga_board_build "")
-        set(_giga_board_pin "board=off writers=[0-9]+/[0-9]+")
+        set(_giga_board_pin "board=off writers=[0-9]+/[0-9]+ nosys=0")
     else()
         set(_giga_board_build "-DGIGA_BUILD=${CMAKE_CURRENT_BINARY_DIR}")
-        set(_giga_board_pin "board=on link_up=0 link_cycles=0 doors=[0-9]+/[0-9]+ test_doors=[0-9]+/[0-9]+ orphan_doors=[0-9]+/[0-9]+ writers=[0-9]+/[0-9]+")
+        set(_giga_board_pin "board=on link_up=0 link_cycles=0 doors=[0-9]+/[0-9]+ test_doors=[0-9]+/[0-9]+ orphan_doors=[0-9]+/[0-9]+ writers=[0-9]+/[0-9]+ nosys=0")
     endif()
     add_test(NAME ladder
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}

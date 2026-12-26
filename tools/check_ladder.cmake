@@ -28,6 +28,7 @@
 #      tools/check_source_rules.cmake (их рост тем же шагом краснит ceilings). Линкер
 #      мерится по объектным файлам сборки GIGA_BUILD через nm; без GIGA_BUILD (копия
 #      дерева, MSVC) — только писатели, строка PASS печатает board=off.
+#      nosys — модуль ядра без номера системы чертежа и слоя в манифесте: стена на нуле.
 #
 # «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
 # поле верхней ступени нельзя, не включив её заголовок прямо или через цепочку.
@@ -417,7 +418,7 @@ else()
     else()
         string(REGEX MATCH "link=([a-z-]+)" _m "${_board_line}")
         set(_board "${CMAKE_MATCH_1}")
-        foreach(_k up cycles doors test_doors orphan_doors writers)
+        foreach(_k up cycles doors test_doors orphan_doors writers nosys)
             set(_b_${_k} "")
             if(_board_line MATCHES " ${_k}=([0-9]+)")
                 set(_b_${_k} "${CMAKE_MATCH_1}")
@@ -443,6 +444,9 @@ else()
         elseif(NOT _board_build STREQUAL "-")
             list(APPEND LADDER_FAILURES "доска ядра ослепла: link=${_board} при GIGA_BUILD=${_board_build} — нет объектных файлов сборки или nm")
         endif()
+        if(NOT _b_nosys STREQUAL "0")
+            list(APPEND LADDER_FAILURES "МОДУЛЬ БЕЗ СИСТЕМЫ ЧЕРТЕЖА: строк с дырой «${_b_nosys}» — стена на нуле: у строки tools/ladder_rungs.txt после ступени стоят номер системы BASIS.md (или «-») и слой; какие строки, печатает python3 tools/code_map.py --systems")
+        endif()
         foreach(_k IN LISTS _board_keys)
             if(NOT DEFINED _cap_${_k} OR _b_${_k} STREQUAL "")
                 list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/check_source_rules.cmake)")
@@ -454,9 +458,9 @@ else()
     endif()
 endif()
 if(_board STREQUAL "on")
-    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} writers=${_b_writers}/${_cap_writers}")
+    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys}")
 else()
-    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers}")
+    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys}")
 endif()
 
 # ---- вердикт -----------------------------------------------------------------------

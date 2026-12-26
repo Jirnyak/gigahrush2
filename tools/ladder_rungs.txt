@@ -17,6 +17,12 @@
 #   L7 ТЕЛА      житель, моб, тело с камерой: разум, ход, бой, нужды, анкета тела
 #   L8 ФРАКЦИИ   матрица отношений, свидетель-толкователь, летопись, слухи
 #
+# СТРОКА: модуль, ступень, система чертежа, слой, комментарий. Без системы и слоя — красный гейт.
+#   система  номер строки таблиц BASIS.md; «A/B» — модуль служит двум системам и режется по шву,
+#            на доске он стоит за первой; «-» — системы нет: сборщик, оболочка, общее средство.
+#   слой     этаж | башня | контент (тело модуля) | клиент | прибор.
+# Доску по системам печатает `python3 tools/code_map.py --systems <каталог сборки>`.
+#
 # ВНЕ ЛЕСТНИЦЫ:
 #   T  ТАБЛИЦА   неизменяемые строки данных (CSV-кодоген, словари). Читает любой,
 #                сама не знает ни одной ступени.
@@ -31,203 +37,253 @@
 #   S  ОБОЛОЧКА  сейв, консоль, клавиши, приборы — над всем, как src/app.
 
 # --- L0 КАРКАС -------------------------------------------------------------------
-floor_registry      L0   # стек этажей (W): слот ≠ номер
-fast_travel         L0   # решётка лифтов 2×2 и открытые этажи
-world_passport      L0   # паспорт мира: сид мира и тик (система 20)
+floor_registry      L0   1      башня   # стек этажей (W): слот ≠ номер
+fast_travel         L0   1      башня   # решётка лифтов 2×2 и открытые этажи
+world_passport      L0   20     башня   # паспорт мира: сид мира и тик (система 20)
 
 # --- L1 МАТЕРИЯ ------------------------------------------------------------------
-geom_writer         L1   # долг писателя геометрии (S20.4)
+geom_writer         L1   2      этаж    # долг писателя геометрии (S20.4)
 
 # --- L2 ПОЛЯ ---------------------------------------------------------------------
-room                L2   # ОБЪЯВЛЕНИЕ зон: клетки, теги, глаголы, номер хозяина
-light_bake          L2
-light_vis_bake      L2
-flicker             L2   # функция мерцания — свет
+room                L2   11     этаж    # ОБЪЯВЛЕНИЕ зон: клетки, теги, глаголы, номер хозяина
+light_bake          L2   4      этаж
+light_vis_bake      L2   4      этаж
+flicker             L2   4      этаж    # функция мерцания — свет
 
 # --- L3 ЯКОРЬ И ФИЗИКА -----------------------------------------------------------
-particles           L3   # пул частиц верле
+particles           L3   2      этаж    # пул частиц верле
 
 # --- L4 ПРОПЫ --------------------------------------------------------------------
-prop_system         L4   # СМЕШАННЫЙ: навесы, зоны, тела внутри — ведомость
-antourage/antourage L4   # провода и полотна
+prop_system         L4   8/6    этаж    # СМЕШАННЫЙ: навесы, зоны, тела внутри — ведомость
+antourage/antourage L4   9      этаж    # провода и полотна
 
 # --- L5 НАВЕСЫ -------------------------------------------------------------------
-container           L5
-charge              L5   # фитиль ChargeArmed (отложенная гибель пропа), урон и радиус из тротилового эквивалента
-door                L5   # маска полотна, тоггл
-focus               L5
-craft               L5   # станция крафта
-craft_table         L5   # кодоген, реализует объявление craft.h
-prop_light          L5   # навес света: PropLight (CANON S32 П4а)
-item_need           L5   # навес требует предмет: номер экземпляра на сущности навеса (S34 Б20)
+container           L5   10/11  этаж
+charge              L5   10     этаж    # фитиль ChargeArmed (отложенная гибель пропа), урон и радиус из тротилового эквивалента
+door                L5   2      этаж    # маска полотна, тоггл
+focus               L5   26     этаж
+craft               L5   26     этаж    # станция крафта
+craft_table         L5   26     этаж    # кодоген, реализует объявление craft.h
+prop_light          L5   10     этаж    # навес света: PropLight (CANON S32 П4а)
+item_need           L5   10     этаж    # навес требует предмет: номер экземпляра на сущности навеса (S34 Б20)
 
 # --- L6 ЗОНЫ ---------------------------------------------------------------------
-room_supply         L6   # запас комнаты
-sound_field         L6   # граф слышимости по комнатам, дверям и массе стен
-zone_nav            L6   # граф зон навигации
+room_supply         L6   11     этаж    # запас комнаты
+sound_field         L6   4      этаж    # граф слышимости по комнатам, дверям и массе стен
+zone_nav            L6   11     этаж    # граф зон навигации
 
 # --- L7 ТЕЛА ---------------------------------------------------------------------
-action              L7   # дверь занятости (S22)
-condition_body      L7   # ответы ступени тел на вопросы атома: сумка, лист (S34 Б10, У1)
-brain               L7   # форма мозга: заявка тела, слова тела, вход модуля (BASIS 18)
-brain_face          L7   # лицо мозга: заявка, тело, воспринятое — что дано модулю при вызове
-brain_door          L7   # двери слов окна мозга: лицо, нужда, сумка и руки, ход, прицел, линия огня
-brain_zone          L7   # двери слов окна мозга о карте зон: прогулка, путь, комната под нужду
-brains/brain_window L7   # окно модуля мозга: что ему видно и его слова
-brain_modules       L7   # кодоген gen_brain_table: манифест модулей мозга по строкам brains.csv и mobs.csv
-brains/resident/resident L7 # модуль мозга жителя: глагол, снаряжение, бой, патруль, нужда, прогулка (М1)
-brains/beast/beast  L7   # модуль мозга твари: прогулка и погоня (М1)
-brains/input/input  L7   # модуль мозга «ввод»: команда места ввода — пульт, руки, заявка хода (BASIS 18)
-appearance          L7   # вид тела — функция записи (S28.8, И5б-2)
-barter              L7
-body_kind           L7   # номер вида у живого тела; лист тела, которого нет среди записей
-body_const          L7   # листовые постоянные походки, удара и проекции гравитации
-body_pose           L7
-body_sheet          L7   # вход к анкете тела: у жителя она в записи, у твари на теле
-body_pose_step      L7   # проходы gait_step и body_parts_step (S33 п.4)
-combat              L7
-hit_layer           L7   # слой попадания S31: части тел и твёрдые тела атомами в сетке мира
-damage              L7   # дверь HP: урон и броня
-prey                L7   # суд «свой — чужой»: матрица фракций, поверх неё личное отношение записей
-session             L7   # сеанс: партия программы, места — любые тела (S34 Б13 «Сеанс и плеер»)
-session_types       L7   # строка сеанса — компонент партии
-program_window      L7   # окно модуля программы: что ему видно
-program_modules     L7   # кодоген gen_program_table: модули программ по строкам programs.csv
-programs/dice       L7   # модуль программы: кости до 21
-programs/tape_decrypt L7   # модуль программы: расшифровка перфолент
-programs/signal_tuner L7   # модуль программы: настройка сигнала
-programs/valve_balance L7  # модуль программы: балансировка давления
-anomalies/anomaly_window L7 # окно модуля аномалии: вход вызова и слова
-anomaly_modules     L7   # кодоген gen_anomaly_table: манифест модулей аномалий по строкам anomalies.csv
-anomalies/samosbor/samosbor L7 # модуль аномалии: самосбор — волна из клетки рождения
-anomalies/lock/lock L7 # модуль аномалии: замок — ящики шара заперты, ключ в том же шаре
-economy             L7   # кошелёк рана
-demand              L7
-effect              L7   # слоты эффектов на теле, чтение величины и потолка, лечение (S29, S34 Б4–Б6)
-elevator            L7   # переезд тела
-embody              L7   # мост запись ↔ тело
-embody_player       L7   # take_camera / embody_as_player / embody_settled (S33 п.4)
-encumbrance         L7
-equip_light         L7   # лампы снаряжения: строка света вещи слота → лампа на якоре слота (Р17 п. 8)
-guide               L7
-guide_step          L7   # писатель guide_step (S33 п.4)
-impact              L7   # потребитель факта Impact
-look                L7
-look_step           L7   # проход look_step (S33 п.4)
-loot                L7
-mob_spawn           L7
-needs               L7
-needs_step          L7   # проход needs_step и effect_land (S33 п.4)
-floor_place         L7   # место этажа: тела по блокам 16 м и сторонам вражды (BASIS, теорема, условие 1)
-perceive            L7
-player_command      L7   # команда телу от корня ввода
-ranged_pick         L7
-deal                L7   # дверь глаголов «взять» и «отдать»: перенос вещи между сумкой, ящиком, трупом и полом
-serve               L7   # дверь утоления
-wear                L7   # дверь глагола «надеть»: вещь сумки в гнездо тела, пустой объект освобождает гнездо
-serve_step          L7   # проход serve_step и serve_busy (S33 п.4)
-settle              L7   # доселение (S26)
-sound_cue           L7   # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума
-xp                  L7
+action              L7   16     этаж    # дверь занятости (S22)
+condition_body      L7   22     этаж    # ответы ступени тел на вопросы атома: сумка, лист (S34 Б10, У1)
+brain               L7   18     этаж    # форма мозга: заявка тела, слова тела, вход модуля (BASIS 18)
+brain_face          L7   18     этаж    # лицо мозга: заявка, тело, воспринятое — что дано модулю при вызове
+brain_door          L7   18     этаж    # двери слов окна мозга: лицо, нужда, сумка и руки, ход, прицел, линия огня
+brain_zone          L7   18     этаж    # двери слов окна мозга о карте зон: прогулка, путь, комната под нужду
+brains/brain_window L7   18     этаж    # окно модуля мозга: что ему видно и его слова
+brain_modules       L7   18     этаж    # кодоген gen_brain_table: манифест модулей мозга по строкам brains.csv и mobs.csv
+brains/resident/resident L7   18     контент # модуль мозга жителя: глагол, снаряжение, бой, патруль, нужда, прогулка (М1)
+brains/beast/beast  L7   18     контент # модуль мозга твари: прогулка и погоня (М1)
+brains/input/input  L7   18     контент # модуль мозга «ввод»: команда места ввода — пульт, руки, заявка хода (BASIS 18)
+appearance          L7   7/12   этаж    # вид тела — функция записи (S28.8, И5б-2)
+barter              L7   27     этаж
+body_kind           L7   12     этаж    # номер вида у живого тела; лист тела, которого нет среди записей
+body_const          L7   6/2    этаж    # листовые постоянные походки, удара и проекции гравитации
+body_pose           L7   7      этаж
+body_sheet          L7   12     этаж    # вход к анкете тела: у жителя она в записи, у твари на теле
+body_pose_step      L7   7      этаж    # проходы gait_step и body_parts_step (S33 п.4)
+combat              L7   16/2   этаж
+hit_layer           L7   38     этаж    # слой попадания S31: части тел и твёрдые тела атомами в сетке мира
+damage              L7   14/16  этаж    # дверь HP: урон и броня
+prey                L7   19     этаж    # суд «свой — чужой»: матрица фракций, поверх неё личное отношение записей
+session             L7   26     этаж    # сеанс: партия программы, места — любые тела (S34 Б13 «Сеанс и плеер»)
+session_types       L7   26     этаж    # строка сеанса — компонент партии
+program_window      L7   26     этаж    # окно модуля программы: что ему видно
+program_modules     L7   26     этаж    # кодоген gen_program_table: модули программ по строкам programs.csv
+programs/dice       L7   26     контент # модуль программы: кости до 21
+programs/tape_decrypt L7   26     контент # модуль программы: расшифровка перфолент
+programs/signal_tuner L7   26     контент # модуль программы: настройка сигнала
+programs/valve_balance L7   26     контент # модуль программы: балансировка давления
+anomalies/anomaly_window L7   25     этаж    # окно модуля аномалии: вход вызова и слова
+anomaly_modules     L7   25     этаж    # кодоген gen_anomaly_table: манифест модулей аномалий по строкам anomalies.csv
+anomalies/samosbor/samosbor L7   25     контент # модуль аномалии: самосбор — волна из клетки рождения
+anomalies/lock/lock L7   25     контент # модуль аномалии: замок — ящики шара заперты, ключ в том же шаре
+economy             L7   20/26  башня   # кошелёк рана
+demand              L7   12/18  этаж
+effect              L7   14/13  этаж    # слоты эффектов на теле, чтение величины и потолка, лечение (S29, S34 Б4–Б6)
+elevator            L7   1      этаж    # переезд тела
+embody              L7   31     этаж    # мост запись ↔ тело
+embody_player       L7   31     этаж    # take_camera / embody_as_player / embody_settled (S33 п.4)
+encumbrance         L7   6      этаж
+equip_light         L7   10     этаж    # лампы снаряжения: строка света вещи слота → лампа на якоре слота (Р17 п. 8)
+guide               L7   6      этаж
+guide_step          L7   6      этаж    # писатель guide_step (S33 п.4)
+impact              L7   2      этаж    # потребитель факта Impact
+look                L7   18/6   этаж
+look_step           L7   6      этаж    # проход look_step (S33 п.4)
+loot                L7   32/8   этаж
+mob_spawn           L7   31     этаж
+needs               L7   12     этаж
+needs_step          L7   12     этаж    # проход needs_step и effect_land (S33 п.4)
+floor_place         L7   4/33   этаж    # место этажа: тела по блокам 16 м и сторонам вражды (BASIS, теорема, условие 1)
+perceive            L7   33     этаж
+player_command      L7   18     этаж    # команда телу от корня ввода
+ranged_pick         L7   17/18  этаж
+deal                L7   27     этаж    # дверь глаголов «взять» и «отдать»: перенос вещи между сумкой, ящиком, трупом и полом
+serve               L7   16     этаж    # дверь утоления
+wear                L7   12     этаж    # дверь глагола «надеть»: вещь сумки в гнездо тела, пустой объект освобождает гнездо
+serve_step          L7   16     этаж    # проход serve_step и serve_busy (S33 п.4)
+settle              L7   11     этаж    # доселение (S26)
+sound_cue           L7   16/4   этаж    # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума
+xp                  L7   12     этаж
 
 # --- L8 ФРАКЦИИ ------------------------------------------------------------------
-faction_relations   L8   # матрица отношений и её двери
-witness             L8   # СМЕШАННЫЙ: дверь факта deed_publish зовут снизу
-chronicle           L8
-condition           L8   # оценщик условия: строка conditions.csv в момент вопроса (S34 Б10)
-trigger             L8   # каркас триггеров активного этажа: строки triggers.csv, журнал повторов (Б27)
-desire              L8   # таблица желаний мира: заказчик, цель, исполнитель; сдача судит условие (S34 Б11)
-conversation        L8   # вход разговора: желание заказчика — его ступень (S34 Б11, Б13)
+faction_relations   L8   19     башня   # матрица отношений и её двери
+witness             L8   23     башня   # СМЕШАННЫЙ: дверь факта deed_publish зовут снизу
+chronicle           L8   23/34  башня
+condition           L8   22     этаж    # оценщик условия: строка conditions.csv в момент вопроса (S34 Б10)
+trigger             L8   24     этаж    # каркас триггеров активного этажа: строки triggers.csv, журнал повторов (Б27)
+desire              L8   24     башня   # таблица желаний мира: заказчик, цель, исполнитель; сдача судит условие (S34 Б11)
+conversation        L8   26     этаж    # вход разговора: желание заказчика — его ступень (S34 Б11, Б13)
 
 # --- T ТАБЛИЦЫ -------------------------------------------------------------------
-action_table        T
-action_words        T    # словарь строки действия: доставка (actions.csv называет перечислитель)
-pose_table          T    # кодоген gen_pose_table: позы poses.csv — числа процедурного водителя, поза глагола
-body_look           T    # меш и слой части по виду: функции над таблицей силуэтов (И5в)
-body_mesh_table     T    # кодоген gen_mesh_pack: силуэт × сегмент -> номер меша (И5)
-container_kind      T
-proj_speed          T    # единица скорости снаряда стволов и мобов
-condition_atom      T    # словарь атомов и ролей условия (S34 Б10)
-condition_table     T    # кодоген gen_condition_table: строки conditions.csv
-name_table          T    # кодоген gen_name_table: имена и фамилии names.csv
-dialogue_door       T    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)
-dialogue_table      T    # кодоген gen_dialogue_table: узлы, ответы, входы (S34 Б13)
-program_table       T    # кодоген gen_program_table: программы, числа модулей, имена ходов и итогов
-object_ref          T    # адрес объекта: род, таблица, номер (S34 Б3)
-look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
-damage_channel      T    # словарь каналов урона: номер, не закон
-effect_table        T    # кодоген gen_effect_table: строки effects.csv (S34 Б5)
-attr_table          T    # кодоген gen_attr_table: имена атрибутов и матрица «величина × атрибут» (BASIS 13)
-faction             T    # кодоген gen_faction_table: строки factions.csv и пары faction_relations.csv — не состояние
-floor_kind          T    # кодоген gen_floor_table: виды модулей и заявки этажей по строкам floors.csv
-interact_table      T
-item_charge         T    # заряд экземпляра: предел и род числа строки (износ, магазин)
-item_table          T
-light_table         T    # таблица источников света (lights.csv, П4а)
-loot_profile_table  T
-mob_table           T
-mob_kind            T    # кодоген: перечисление видов = строки mobs.csv (S34, З1)
-tier                T    # закон весов тира: вес совпадения тира строки с тиром этажа (система 30)
-equip_slot          T    # слот снаряжения = сегмент формы людей (prop_forms.csv), роль и гнездо (Р17 п. 8в)
-item_count          T    # кодоген: число строк items.csv (S34, З1)
-craft_count         T    # кодоген: число строк craft_recipes.csv (S34, З1)
-ranged_count        T    # кодоген: число строк weapons_ranged.csv (S34, З1)
-melee_count         T    # кодоген: число строк weapons_melee.csv (S34, З1)
-speech_count        T    # кодоген: число строк speech_lines.csv (S34, З1)
-speech              T    # дорога текста «фраза + голос → строка» над таблицей реплик (BASIS 24)
-speech_table        T    # кодоген gen_speech_table: реплики speech_lines.csv и строки глаголов
-particle_table      T
-prop_form_table     T
-prop_table          T
-perk_table          T    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
-quest_table         T    # кодоген gen_quest_table: строки quests.csv (S34 Б11)
-brain_table         T    # кодоген gen_brain_table: строки мозгов и доли попгена из brains.csv и brain_shares.csv
-trigger_row         T    # словарь и строка TriggerRow (Б27, лист для trigger_table и trigger)
-trigger_table       T    # кодоген gen_trigger_table: строки triggers.csv (Б27)
-prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
-quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
-ranged_table        T
-design_plan_table   T    # кодоген gen_design_plan_table: строки плана мира design_plan.csv — когда, шанс, этажи, глагол, объект, длительность
-persona_table       T    # кодоген gen_persona_table: анкеты personas.csv — авторские записи первыми номерами пула
-anomaly_table       T    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, тексты
-sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, громкость, жизнь шума, тембр
-sound_cue_table     T    # кодоген gen_sound_cue_table: строки sound_cues.csv — звук, действие, предмет, момент
-verb_table          T
-steer_rank          T    # словарь хода: ранг заявки и отказ шага
-weapon_table        T
+action_table        T    16     этаж
+action_words        T    16     этаж    # словарь строки действия: доставка (actions.csv называет перечислитель)
+pose_table          T    7      этаж    # кодоген gen_pose_table: позы poses.csv — числа процедурного водителя, поза глагола
+body_look           T    7      этаж    # меш и слой части по виду: функции над таблицей силуэтов (И5в)
+body_mesh_table     T    7      этаж    # кодоген gen_mesh_pack: силуэт × сегмент -> номер меша (И5)
+container_kind      T    10     этаж
+proj_speed          T    17     этаж    # единица скорости снаряда стволов и мобов
+condition_atom      T    22     этаж    # словарь атомов и ролей условия (S34 Б10)
+condition_table     T    22     этаж    # кодоген gen_condition_table: строки conditions.csv
+name_table          T    28     башня   # кодоген gen_name_table: имена и фамилии names.csv
+dialogue_door       T    26     этаж    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)
+dialogue_table      T    26     этаж    # кодоген gen_dialogue_table: узлы, ответы, входы (S34 Б13)
+program_table       T    26     этаж    # кодоген gen_program_table: программы, числа модулей, имена ходов и итогов
+object_ref          T    21     этаж    # адрес объекта: род, таблица, номер (S34 Б3)
+look_table          T    7/12   этаж    # кодоген gen_look_table: «кто что носит» (И5в+г)
+damage_channel      T    14/16  этаж    # словарь каналов урона: номер, не закон
+effect_table        T    14     этаж    # кодоген gen_effect_table: строки effects.csv (S34 Б5)
+attr_table          T    13     этаж    # кодоген gen_attr_table: имена атрибутов и матрица «величина × атрибут» (BASIS 13)
+faction             T    19     этаж    # кодоген gen_faction_table: строки factions.csv и пары faction_relations.csv — не состояние
+floor_kind          T    28     башня   # кодоген gen_floor_table: виды модулей и заявки этажей по строкам floors.csv
+interact_table      T    10     этаж
+item_charge         T    17     этаж    # заряд экземпляра: предел и род числа строки (износ, магазин)
+item_table          T    17     этаж
+light_table         T    10     этаж    # таблица источников света (lights.csv, П4а)
+loot_profile_table  T    32     этаж
+mob_table           T    12     этаж
+mob_kind            T    12     этаж    # кодоген: перечисление видов = строки mobs.csv (S34, З1)
+tier                T    30     башня   # закон весов тира: вес совпадения тира строки с тиром этажа (система 30)
+equip_slot          T    12     этаж    # слот снаряжения = сегмент формы людей (prop_forms.csv), роль и гнездо (Р17 п. 8в)
+item_count          T    17     этаж    # кодоген: число строк items.csv (S34, З1)
+craft_count         T    26     этаж    # кодоген: число строк craft_recipes.csv (S34, З1)
+ranged_count        T    17     этаж    # кодоген: число строк weapons_ranged.csv (S34, З1)
+melee_count         T    17     этаж    # кодоген: число строк weapons_melee.csv (S34, З1)
+speech_count        T    24     этаж    # кодоген: число строк speech_lines.csv (S34, З1)
+speech              T    24     этаж    # дорога текста «фраза + голос → строка» над таблицей реплик (BASIS 24)
+speech_table        T    24     этаж    # кодоген gen_speech_table: реплики speech_lines.csv и строки глаголов
+particle_table      T    2      этаж
+prop_form_table     T    7      этаж
+prop_table          T    8      этаж
+perk_table          T    15     этаж    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
+quest_table         T    24     башня   # кодоген gen_quest_table: строки quests.csv (S34 Б11)
+brain_table         T    18     этаж    # кодоген gen_brain_table: строки мозгов и доли попгена из brains.csv и brain_shares.csv
+trigger_row         T    24     этаж    # словарь и строка TriggerRow (Б27, лист для trigger_table и trigger)
+trigger_table       T    24     этаж    # кодоген gen_trigger_table: строки triggers.csv (Б27)
+prop_verb           T    10     этаж    # глагол вещи: аргмакс строки пропа по глаголам деяния
+quantity            T    13     этаж    # словарь величин тела и операций эффекта (S34 Б4)
+ranged_table        T    17     этаж
+design_plan_table   T    34     башня   # кодоген gen_design_plan_table: строки плана мира design_plan.csv — когда, шанс, этажи, глагол, объект, длительность
+persona_table       T    12     башня   # кодоген gen_persona_table: анкеты personas.csv — авторские записи первыми номерами пула
+anomaly_table       T    25     этаж    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, тексты
+sound_table         T    4      этаж    # кодоген gen_sound_table: строки sounds.csv — род, громкость, жизнь шума, тембр
+sound_cue_table     T    16/4   этаж    # кодоген gen_sound_cue_table: строки sound_cues.csv — звук, действие, предмет, момент
+verb_table          T    23     этаж
+steer_rank          T    6      этаж    # словарь хода: ранг заявки и отказ шага
+weapon_table        T    17     этаж
 
 # --- B ШИНА ----------------------------------------------------------------------
-event_bus           B
-noise               B    # кольцо событий шума
-deed                B    # дверь факта деяния: пакует поступок в шину (S19.1.1)
-fact                B    # запись факта: одна на окно деяний этажа, летопись и план
+event_bus           B    23     этаж
+noise               B    4      этаж    # кольцо событий шума
+deed                B    23     этаж    # дверь факта деяния: пакует поступок в шину (S19.1.1)
+fact                B    23     этаж    # запись факта: одна на окно деяний этажа, летопись и план
 
 # --- K АНКЕТА --------------------------------------------------------------------
-brain_words         K    # слова мозга — часть анкеты: столбец записи у жителя, компонент тела у моба
-effect_slots        K    # сроки эффектов — часть анкеты: столбец записи и его копия на теле
-equip               K    # надетое — часть анкеты: столбец записи и его копия на теле; двери над сумкой и надетым
-inventory           K
-inventory_give      K    # дверь «дать вещь в сумку»: пишет только слоты анкеты, зовут навесы и макропоп
-item_instance       K    # таблица экземпляров предмета: родитель + привязка, дверь рождения (S34 Б20)
-rpg                 K
+brain_words         K    12     этаж    # слова мозга — часть анкеты: столбец записи у жителя, компонент тела у моба
+effect_slots        K    12     этаж    # сроки эффектов — часть анкеты: столбец записи и его копия на теле
+equip               K    12     этаж    # надетое — часть анкеты: столбец записи и его копия на теле; двери над сумкой и надетым
+inventory           K    17/12  этаж
+inventory_give      K    27/12  этаж    # дверь «дать вещь в сумку»: пишет только слоты анкеты, зовут навесы и макропоп
+item_instance       K    17     башня   # таблица экземпляров предмета: родитель + привязка, дверь рождения (S34 Б20)
+rpg                 K    12     этаж
 
 # --- P МАКРОПОП ------------------------------------------------------------------
-npc_pool            P
-npc_ref             P    # мост запись ↔ тело: номер записи и поколение слота у тела
-macro_sim           P
-population          P
-floor_column        P    # столб этажей: строка макропопа на каждый этаж (система 28)
+npc_pool            P    28     башня
+npc_ref             P    31     этаж    # мост запись ↔ тело: номер записи и поколение слота у тела
+macro_sim           P    28     башня
+population          P    28     башня
+floor_column        P    28     башня   # столб этажей: строка макропопа на каждый этаж (система 28)
 
 # --- M СБОРЩИК -------------------------------------------------------------------
-floor_gen           M
-floor_modules       M    # кодоген gen_floor_table: строка диспетча на модуль этажа (шов)
-floor_seam          M    # контракт шва модуля: FloorPlaceCtx, floor_room_owner
-floor_crates        M    # ящик: проп становится контейнером вида, наполнение профилем вида, ключ
-floor_window        M
-floor_stream        M
-rebake              M
-core                M    # состояние ядра одной записью: всё, что читают и пишут шаги тика
+floor_gen           M    -      этаж
+floor_modules       M    -      этаж    # кодоген gen_floor_table: строка диспетча на модуль этажа (шов)
+floor_seam          M    -      этаж    # контракт шва модуля: FloorPlaceCtx, floor_room_owner
+floor_crates        M    10     этаж    # ящик: проп становится контейнером вида, наполнение профилем вида, ключ
+floor_window        M    -      этаж
+floor_stream        M    1      этаж
+rebake              M    37     этаж
+core                M    -      этаж    # состояние ядра одной записью: всё, что читают и пишут шаги тика
 # floors/<имя>/... — модули этажей, M по пути (без строки)
 
 # --- S ОБОЛОЧКА ------------------------------------------------------------------
-save                S
+save                S    -      башня
+
+# --- НИЖЕ src/game: core, world, ecs, sim ---------------------------------------
+# Ступень этих модулей — их каталог, её держит стена включений; в столбце ступени «-».
+# Строки нужны доске по системам: гейт ladder их не судит, полноту судит tools/code_map.py.
+core/calendar       -    20     башня
+core/tick           -    20     башня
+core/colour         -    -      этаж
+core/jobs           -    -      этаж
+core/lot            -    -      этаж
+core/math           -    -      этаж
+core/po2            -    -      прибор
+core/rng            -    -      этаж
+core/row_law        -    -      прибор
+core/table_guard    -    -      прибор
+core/text           -    -      этаж
+core/wrap           -    1      этаж
+world/anchor        -    6      этаж
+world/atom_box      -    38     этаж
+world/clearance     -    11     этаж
+world/destruct      -    2/35   этаж
+world/field         -    4      этаж
+world/field_names   -    4      этаж
+world/floor_awaken  -    2      этаж
+world/gravity       -    4      этаж
+world/grid_ray      -    38     этаж
+world/lattice       -    1      этаж
+world/level_stack   -    1      этаж
+world/los           -    33/38  этаж
+world/macro_grid    -    2      этаж
+world/mask          -    3      этаж
+world/material_props -    2      этаж
+world/materials     -    2      этаж
+world/matter_stamp  -    2      этаж
+world/medium        -    2      этаж
+world/nav           -    11     этаж
+world/stand         -    11     этаж
+world/subfield      -    4      этаж
+world/surface       -    11     этаж
+world/types         -    1      этаж
+world/world         -    1      этаж
+ecs/components      -    -      этаж
+ecs/mesh_catalog    -    7      этаж
+ecs/registry        -    -      этаж
+sim/anchor          -    6      этаж
+sim/camera          -    -      клиент
+sim/cell_bins       -    -      этаж
+sim/joint           -    36     этаж
+sim/physics         -    6      этаж
+sim/presence        -    36     этаж
+sim/rigid           -    36     этаж
