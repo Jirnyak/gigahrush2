@@ -17,7 +17,7 @@ set(DOCS_FILES "AGENTS.md" "NEXT_SESSION.md")
 set(DOCS_FAILURES "")
 # Документы ядра доки контента не называют (решение 326): над долгом — храповик, число только вниз.
 # Док контента узнают по адресу; голый каталог `Docs/` ссылкой не считается: его называет сам закон.
-set(GIGA_DOCS_CONTENT_REFS_CEILING 45)
+set(GIGA_DOCS_CONTENT_REFS_CEILING 24)
 set(DOCS_CONTENT_RE "^(Docs/.|src/game/.*[.]md$|assets/.*[.]md$|tools/tts_voiceover/.|(markoaudit/plans/)?(marko-|khrushnet-|stealth[.]md))")
 set(DOCS_OUTSIDE "GEMINI.md" "LICENSE.md")
 

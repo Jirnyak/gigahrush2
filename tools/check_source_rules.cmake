@@ -1690,5 +1690,5 @@ endif()
 # the count proves the glob still saw the tree. CTest's PASS_REGULAR_EXPRESSION is a
 # single regex over the whole output and a list of them ORs rather than ANDs, so the
 # only way to demand BOTH is to emit them adjacent. Keep them on one line, in this
-# order, and keep the `=` spellings — Docs/specs/05 §2.1 quotes them.
+# order, and keep the `=` spellings — history/specs/05 §2.1 quotes them.
 message("GIGA_SOURCE_RULES=PASS files_scanned=${GIGA_FILES_SCANNED}")
