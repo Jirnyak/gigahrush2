@@ -2,7 +2,7 @@
 
 Читать по порядку: [AGENTS.md](AGENTS.md), [BASIS.md](BASIS.md), этот файл, затем вход своей сессии и
 решения владельца, которые он называет, в плане линий
-[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) — решения 1–391. Прежние
+[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) — решения 1–392. Прежние
 входы — [history/NEXT_SESSION-2026-12-26.md](history/NEXT_SESSION-2026-12-26.md),
 [history/NEXT_SESSION-2026-12-25.md](history/NEXT_SESSION-2026-12-25.md) и более ранние в `history/`.
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | Брейншторм с владельцем | раздел «Брейнштормы» ниже | семь операций над телом |
 | «Объекты» | [markoaudit/plans/entry-objects.md](markoaudit/plans/entry-objects.md) | обвес кабины переживает подмену этажа; затем одна таблица вещей |
-| «Отношения и фраза» | [markoaudit/plans/entry-relations.md](markoaudit/plans/entry-relations.md) | реестр пар |
+| «Отношения и фраза» | [markoaudit/plans/entry-relations.md](markoaudit/plans/entry-relations.md) | разрез `combat.cpp` по швам; затем реестр пар |
 | «Приборы» | [markoaudit/plans/entry-instruments.md](markoaudit/plans/entry-instruments.md) | приборы, которые меряют не то |
 | «Вещество» — позже | [markoaudit/plans/entry-matter.md](markoaudit/plans/entry-matter.md) | замер; писать — после слияния таблиц вещей |
 
@@ -117,7 +117,6 @@
 ## Что ждёт владельца
 
 - Очередь `STANDS.md`: что смотреть в игре и открытые вопросы.
-- Чтение решения 387 («долг за убитого — без особых путей») названо владельцу, отдельного «да» нет.
 - Запрет чтения доков контента — семь правил `Read(…)` в `.claude/settings.local.json` (решение 335):
   владелец ставит сам, когда сессии стоят.
 - Письмо marko о слиянии таблиц вещей и о вещах padic пишет сессия «объекты» до среза. Письмо
