@@ -395,16 +395,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Cull);
     if (!noGpuCull && ctx.cullPass.ready() && ctx.propPass.ready()) {
         ctx.propPass.set_use_gpu_culling(true);
-        mat4 cullView = ctx.camMat.view;
-        if (ctx.stereoFrame) {
-            const float back = gpu::stereo_cull_pullback(
-                ctx.vrIpd, ctx.stereoCam.left.proj.m[0]);
-            cullView = mat4_lookAt(ctx.camMat.eye - ctx.camMat.forward * back,
-                                   ctx.camMat.eye - ctx.camMat.forward * back +
-                                       ctx.camMat.forward,
-                                   ctx.worldUp);
-        }
-        const mat4 vp = mat4_mul(ctx.camMat.proj, cullView);
+        const mat4 vp = mat4_mul(ctx.camMat.proj, ctx.camMat.view);
         const std::uint32_t fIdx = ctx.renderer.currentFrame;
         const float torusPeriod = kWorldExtent;
         ctx.propPass.upload_instances(fIdx);
@@ -554,48 +545,12 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                     march_measure_mode(), static_cast<float>(fogFlags)};
     push.torus = vec4{kWorldExtent, ctx.aoDirect, 0.0f, currentTimeSec};
 
-    const std::uint32_t eyeCount =
-        ctx.stereoFrame ? static_cast<std::uint32_t>(gpu::kStereoEyes) : 1u;
     const VkExtent2D frameExtent = ctx.renderer.scene_extent();
-    gpu::ScreenRect eyeRect[gpu::kStereoEyes];
-    gpu::CubePush eyePush[gpu::kStereoEyes];
-    for (std::uint32_t e = 0; e < eyeCount; ++e) {
-        eyeRect[e] = gpu::stereo_eye_rect(static_cast<int>(frameExtent.width),
-                                          static_cast<int>(frameExtent.height),
-                                          static_cast<int>(e),
-                                          static_cast<int>(eyeCount));
-        eyePush[e] = push;
-        if (eyeCount > 1) {
-            const CameraMatrices& ec =
-                e == 0 ? ctx.stereoCam.left : ctx.stereoCam.right;
-            eyePush[e].viewProj = mat4_mul(ec.proj, ec.view);
-            eyePush[e].camPos = vec4{ec.eye.x, ec.eye.y, ec.eye.z, 0.0f};
-        }
-    }
-    auto set_eye_viewport = [&](std::uint32_t e) {
-        if (eyeCount == 1) return;
-        const gpu::ScreenRect& r = eyeRect[e];
-        VkViewport vp{};
-        vp.x = static_cast<float>(r.x);
-        vp.y = static_cast<float>(r.y);
-        vp.width = static_cast<float>(r.w);
-        vp.height = static_cast<float>(r.h);
-        vp.minDepth = 0.0f;
-        vp.maxDepth = 1.0f;
-        vkCmdSetViewport(cmd, 0, 1, &vp);
-        VkRect2D sc{};
-        sc.offset = {r.x, r.y};
-        sc.extent = {static_cast<std::uint32_t>(r.w),
-                     static_cast<std::uint32_t>(r.h)};
-        vkCmdSetScissor(cmd, 0, 1, &sc);
-    };
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Light);
     if (!skip_pass("world")) {
-        ctx.raymarchPass.record_light(cmd, ctx.renderer.currentFrame, eyePush,
-                                      eyeRect, eyeCount,
-                                      ctx.lightGrid.descriptor_set(),
-                                      frameExtent);
+        ctx.raymarchPass.record_light(cmd, ctx.renderer.currentFrame, push,
+                                      ctx.lightGrid.descriptor_set(), frameExtent);
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Light);
 
@@ -603,11 +558,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.begin_pass(0.0f, 0.0f, 0.0f);
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::World);
     if (!skip_pass("world")) {
-        for (std::uint32_t e = 0; e < eyeCount; ++e) {
-            set_eye_viewport(e);
-            ctx.raymarchPass.record(cmd, ctx.renderer.currentFrame, eyePush[e],
-                                    ctx.lightGrid.descriptor_set(), e);
-        }
+        ctx.raymarchPass.record(cmd, ctx.renderer.currentFrame, push,
+                                ctx.lightGrid.descriptor_set());
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::World);
 
@@ -616,41 +568,25 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                                    : VK_NULL_HANDLE;
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Bodies);
     if (!skip_pass("bodies")) {
-        for (std::uint32_t e = 0; e < eyeCount; ++e) {
-            set_eye_viewport(e);
-            ctx.propPass.record(cmd, ctx.renderer.currentFrame, eyePush[e],
-                                gpu::MeshSet::Dynamic,
-                                ctx.lightGrid.descriptor_set(),
-                                ctx.voxelMirror.shadow_set(),
-                                ctx.materialTex.body_atlas_set(), matTexSet);
-        }
+        ctx.propPass.record(cmd, ctx.renderer.currentFrame, push, gpu::MeshSet::Dynamic,
+                            ctx.lightGrid.descriptor_set(), ctx.voxelMirror.shadow_set(),
+                            ctx.materialTex.body_atlas_set(), matTexSet);
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Bodies);
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Props);
     if (ctx.propPass.ready() && !skip_pass("props")) {
-        for (std::uint32_t e = 0; e < eyeCount; ++e) {
-            set_eye_viewport(e);
-            ctx.propPass.record(cmd, ctx.renderer.currentFrame, eyePush[e],
-                                gpu::MeshSet::Static,
-                                ctx.lightGrid.descriptor_set(),
-                                ctx.voxelMirror.shadow_set(),
-                                ctx.materialTex.body_atlas_set(), matTexSet);
-        }
+        ctx.propPass.record(cmd, ctx.renderer.currentFrame, push, gpu::MeshSet::Static,
+                            ctx.lightGrid.descriptor_set(), ctx.voxelMirror.shadow_set(),
+                            ctx.materialTex.body_atlas_set(), matTexSet);
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Props);
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::DrawPhysics);
     if (!skip_pass("physdraw")) {
-        for (std::uint32_t e = 0; e < eyeCount; ++e) {
-            set_eye_viewport(e);
-            ctx.verletPass.record_draw_wires(cmd, eyePush[e],
-                                             ctx.lightGrid.descriptor_set());
-            ctx.verletPass.record_draw_shards(cmd, eyePush[e],
-                                              ctx.lightGrid.descriptor_set());
-            ctx.verletPass.record_draw_particles(cmd, eyePush[e],
-                                                 ctx.lightGrid.descriptor_set());
-        }
+        ctx.verletPass.record_draw_wires(cmd, push, ctx.lightGrid.descriptor_set());
+        ctx.verletPass.record_draw_shards(cmd, push, ctx.lightGrid.descriptor_set());
+        ctx.verletPass.record_draw_particles(cmd, push, ctx.lightGrid.descriptor_set());
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::DrawPhysics);
 

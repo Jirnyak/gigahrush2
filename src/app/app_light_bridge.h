@@ -12,10 +12,6 @@
 #include "render/gpu_light_grid.h"
 #include "world/level_stack.h"
 
-namespace giga {
-class World;
-}
-
 namespace giga::app {
 
 class LightBridgeState {

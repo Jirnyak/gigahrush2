@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include "core/math.h"
-#include "render/stereo_layout.h"
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 
@@ -26,14 +25,11 @@ public:
     void destroy();
     bool ready() const { return pipeline_ != VK_NULL_HANDLE; }
 
-    void record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
-                      const CubePush* pushes, const ScreenRect* eyeRects,
-                      std::uint32_t eyeCount, VkDescriptorSet lightGridSet,
-                      VkExtent2D fullExtent);
+    void record_light(VkCommandBuffer cmd, std::uint32_t frameIndex, const CubePush& push,
+                      VkDescriptorSet lightGridSet, VkExtent2D fullExtent);
 
     void record(VkCommandBuffer cmd, std::uint32_t frameIndex,
-                const CubePush& push, VkDescriptorSet lightGridSet,
-                std::uint32_t eye = 0);
+                const CubePush& push, VkDescriptorSet lightGridSet);
 
 private:
     bool create_descriptors(const VoxelMirror& mirror);
@@ -48,11 +44,11 @@ private:
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool descPool_ = VK_NULL_HANDLE;
-    VkDescriptorSet sets_[kMaxFramesInFlight][kStereoEyes] = {};
+    VkDescriptorSet sets_[kMaxFramesInFlight] = {};
     VulkanBuffer uboBuf_;
     VkDeviceSize uboStride_ = 0;
-    mat4 cachedViewProj_[kMaxFramesInFlight][kStereoEyes] = {};
-    bool uboValid_[kMaxFramesInFlight][kStereoEyes] = {};
+    mat4 cachedViewProj_[kMaxFramesInFlight] = {};
+    bool uboValid_[kMaxFramesInFlight] = {};
 
     VkDescriptorSetLayout lightGridSetLayout_ = VK_NULL_HANDLE;
     // borrowed, not owned

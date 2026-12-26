@@ -216,17 +216,16 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
     }
 
     constexpr std::uint32_t kFrames = static_cast<std::uint32_t>(kMaxFramesInFlight);
-    constexpr std::uint32_t kEyes = static_cast<std::uint32_t>(kStereoEyes);
     VkDescriptorPoolSize sizes[3]{};
     sizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    sizes[0].descriptorCount = 7u * kFrames * kEyes;
+    sizes[0].descriptorCount = 7u * kFrames;
     sizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    sizes[1].descriptorCount = kFrames * kEyes;
+    sizes[1].descriptorCount = kFrames;
     sizes[2].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     sizes[2].descriptorCount = 2u * kFrames;
     VkDescriptorPoolCreateInfo pi{};
     pi.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    pi.maxSets = (1u + kEyes) * kFrames;
+    pi.maxSets = 2u * kFrames;
     pi.poolSizeCount = 3;
     pi.pPoolSizes = sizes;
     VK_TRY(vkCreateDescriptorPool(dev_->device, &pi, nullptr, &descPool_));
@@ -243,7 +242,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         std::max<VkDeviceSize>(16, dev_->props.limits.minUniformBufferOffsetAlignment);
     uboStride_ = align_up(sizeof(MarchUbo), uboAlign);
     const VkDeviceSize totalUboBytes =
-        uboStride_ * static_cast<VkDeviceSize>(kMaxFramesInFlight * kStereoEyes);
+        uboStride_ * static_cast<VkDeviceSize>(kMaxFramesInFlight);
     if (!uboBuf_.create_host_visible(*dev_, totalUboBytes,
                                      VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
                                      "raymarch ubo") ||
@@ -259,62 +258,57 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         VoxelMirror::kPageIdxBytes, mirror.pool_bytes(),
         VoxelMirror::kClassBytes};
 
-    VkDescriptorBufferInfo bi[kMaxFramesInFlight * kStereoEyes][7]{};
-    VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes * 7]{};
+    VkDescriptorBufferInfo bi[kMaxFramesInFlight][7]{};
+    VkWriteDescriptorSet w[kMaxFramesInFlight * 7]{};
     std::uint32_t wn = 0;
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
-        for (int eye = 0; eye < kStereoEyes; ++eye) {
-            const std::uint32_t slot =
-                static_cast<std::uint32_t>(f * kStereoEyes + eye);
-            const VkDeviceSize uboOff =
-                static_cast<VkDeviceSize>(slot) * uboStride_;
-            MarchUbo* u = reinterpret_cast<MarchUbo*>(
-                static_cast<char*>(uboBuf_.mapped) + uboOff);
-            u->invViewProj = mat4_identity();
-            u->timeParams = vec4{0.0f, 0.0f, 0.0f, 0.0f};
-            uboValid_[f][eye] = false;
+        const VkDeviceSize uboOff = static_cast<VkDeviceSize>(f) * uboStride_;
+        MarchUbo* u = reinterpret_cast<MarchUbo*>(
+            static_cast<char*>(uboBuf_.mapped) + uboOff);
+        u->invViewProj = mat4_identity();
+        u->timeParams = vec4{0.0f, 0.0f, 0.0f, 0.0f};
+        uboValid_[f] = false;
 
-            VkDescriptorSetAllocateInfo ai{};
-            ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-            ai.descriptorPool = descPool_;
-            ai.descriptorSetCount = 1;
-            ai.pSetLayouts = &setLayout_;
-            VK_TRY(vkAllocateDescriptorSets(dev_->device, &ai, &sets_[f][eye]));
+        VkDescriptorSetAllocateInfo ai{};
+        ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        ai.descriptorPool = descPool_;
+        ai.descriptorSetCount = 1;
+        ai.pSetLayouts = &setLayout_;
+        VK_TRY(vkAllocateDescriptorSets(dev_->device, &ai, &sets_[f]));
 
-            for (std::uint32_t i = 0; i < 5; ++i) {
-                bi[slot][i].buffer = bufs[i];
-                bi[slot][i].range = sizesB[i];
-                VkWriteDescriptorSet& wr = w[wn++];
-                wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-                wr.dstSet = sets_[f][eye];
-                wr.dstBinding = i;
-                wr.descriptorCount = 1;
-                wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-                wr.pBufferInfo = &bi[slot][i];
-            }
-            bi[slot][5].buffer = uboBuf_.buffer;
-            bi[slot][5].offset = uboOff;
-            bi[slot][5].range = sizeof(MarchUbo);
-            {
-                VkWriteDescriptorSet& wr = w[wn++];
-                wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-                wr.dstSet = sets_[f][eye];
-                wr.dstBinding = 5;
-                wr.descriptorCount = 1;
-                wr.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-                wr.pBufferInfo = &bi[slot][5];
-            }
-            bi[slot][6].buffer = mirror.occ_buffer();
-            bi[slot][6].range = VoxelMirror::kOccTotalBytes;
-            {
-                VkWriteDescriptorSet& wr = w[wn++];
-                wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-                wr.dstSet = sets_[f][eye];
-                wr.dstBinding = 6;
-                wr.descriptorCount = 1;
-                wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-                wr.pBufferInfo = &bi[slot][6];
-            }
+        for (std::uint32_t i = 0; i < 5; ++i) {
+            bi[f][i].buffer = bufs[i];
+            bi[f][i].range = sizesB[i];
+            VkWriteDescriptorSet& wr = w[wn++];
+            wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            wr.dstSet = sets_[f];
+            wr.dstBinding = i;
+            wr.descriptorCount = 1;
+            wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            wr.pBufferInfo = &bi[f][i];
+        }
+        bi[f][5].buffer = uboBuf_.buffer;
+        bi[f][5].offset = uboOff;
+        bi[f][5].range = sizeof(MarchUbo);
+        {
+            VkWriteDescriptorSet& wr = w[wn++];
+            wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            wr.dstSet = sets_[f];
+            wr.dstBinding = 5;
+            wr.descriptorCount = 1;
+            wr.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            wr.pBufferInfo = &bi[f][5];
+        }
+        bi[f][6].buffer = mirror.occ_buffer();
+        bi[f][6].range = VoxelMirror::kOccTotalBytes;
+        {
+            VkWriteDescriptorSet& wr = w[wn++];
+            wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            wr.dstSet = sets_[f];
+            wr.dstBinding = 6;
+            wr.descriptorCount = 1;
+            wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            wr.pBufferInfo = &bi[f][6];
         }
     }
     vkUpdateDescriptorSets(dev_->device, wn, w, 0, nullptr);
@@ -532,8 +526,7 @@ bool RaymarchPass::create_half_pass() {
 }
 
 void RaymarchPass::destroy_half_targets() {
-    for (int f = 0; f < kMaxFramesInFlight; ++f)
-        for (int e = 0; e < kStereoEyes; ++e) uboValid_[f][e] = false;
+    for (int f = 0; f < kMaxFramesInFlight; ++f) uboValid_[f] = false;
     if (!dev_ || dev_->device == VK_NULL_HANDLE) {
         halfExtent_ = {0, 0};
         return;
@@ -704,13 +697,9 @@ bool RaymarchPass::create_half_targets(VkExtent2D he) {
 }
 
 void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
-                                const CubePush* pushes,
-                                const ScreenRect* eyeRects,
-                                std::uint32_t eyeCount,
-                                VkDescriptorSet lightGridSet,
+                                const CubePush& push, VkDescriptorSet lightGridSet,
                                 VkExtent2D fullExtent) {
-    if (!ready() || halfPipeline_ == VK_NULL_HANDLE || !pushes || !eyeRects) return;
-    if (eyeCount == 0 || eyeCount > static_cast<std::uint32_t>(kStereoEyes)) return;
+    if (!ready() || halfPipeline_ == VK_NULL_HANDLE || !uboBuf_.mapped) return;
     if (fullExtent.width == 0 || fullExtent.height == 0) return;
     const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
@@ -726,8 +715,6 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     const std::uint32_t f =
         frameIndex % static_cast<std::uint32_t>(kMaxFramesInFlight);
 
-    // Рендер-пасс открывается ОДИН раз на все глаза: у halfPass_ загрузка
-    // очисткой, и второй Begin стёр бы свет первого глаза начисто.
     VkRenderPassBeginInfo rp{};
     rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rp.renderPass = halfPass_;
@@ -744,76 +731,56 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_,
                                 1, 1, &lightGridSet, 0, nullptr);
 
-    for (std::uint32_t e = 0; e < eyeCount; ++e) {
-        if (!uboBuf_.mapped) continue;
-        const VkDeviceSize uboOff =
-            static_cast<VkDeviceSize>(f * static_cast<std::uint32_t>(kStereoEyes) + e) *
-            uboStride_;
-        MarchUbo* u = reinterpret_cast<MarchUbo*>(
-            static_cast<char*>(uboBuf_.mapped) + uboOff);
-        if (!uboValid_[f][e] ||
-            std::memcmp(&cachedViewProj_[f][e], &pushes[e].viewProj, sizeof(mat4)) != 0) {
-            u->invViewProj = mat4_inverse(pushes[e].viewProj);
-            cachedViewProj_[f][e] = pushes[e].viewProj;
-            uboValid_[f][e] = true;
-        }
-        u->timeParams = vec4{pushes[e].torus.w, 0.0f,
-                             static_cast<float>(skipMask), 0.0f};
-
-        // Прямоугольник глаза в полурезной цели — вывод в [stereo_layout.h].
-        const ScreenRect h = half_res_rect(eyeRects[e]);
-        if (h.w <= 0 || h.h <= 0) continue;
-        VkViewport vp{};
-        vp.x = static_cast<float>(h.x);
-        vp.y = static_cast<float>(h.y);
-        vp.width = static_cast<float>(h.w);
-        vp.height = static_cast<float>(h.h);
-        vp.maxDepth = 1.0f;
-        vkCmdSetViewport(cmd, 0, 1, &vp);
-        VkRect2D sc{};
-        sc.offset = {h.x, h.y};
-        sc.extent = {static_cast<std::uint32_t>(h.w),
-                     static_cast<std::uint32_t>(h.h)};
-        vkCmdSetScissor(cmd, 0, 1, &sc);
-
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0,
-                                1, &sets_[f][e], 0, nullptr);
-        vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
-                           sizeof(CubePush), &pushes[e]);
-        vkCmdDraw(cmd, 3, 1, 0, 0);
+    MarchUbo* u = reinterpret_cast<MarchUbo*>(
+        static_cast<char*>(uboBuf_.mapped) + static_cast<VkDeviceSize>(f) * uboStride_);
+    if (!uboValid_[f] ||
+        std::memcmp(&cachedViewProj_[f], &push.viewProj, sizeof(mat4)) != 0) {
+        u->invViewProj = mat4_inverse(push.viewProj);
+        cachedViewProj_[f] = push.viewProj;
+        uboValid_[f] = true;
     }
+    u->timeParams = vec4{push.torus.w, 0.0f, static_cast<float>(skipMask), 0.0f};
+
+    VkViewport vp{};
+    vp.width = static_cast<float>(he.width);
+    vp.height = static_cast<float>(he.height);
+    vp.maxDepth = 1.0f;
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    VkRect2D sc{};
+    sc.extent = he;
+    vkCmdSetScissor(cmd, 0, 1, &sc);
+
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0,
+                            1, &sets_[f], 0, nullptr);
+    vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                       sizeof(CubePush), &push);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
     vkCmdEndRenderPass(cmd);
 }
 
 void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
-                          const CubePush& push, VkDescriptorSet lightGridSet,
-                          std::uint32_t eye) {
+                          const CubePush& push, VkDescriptorSet lightGridSet) {
     if (!ready() || !uboBuf_.mapped) return;
     const std::uint32_t f =
         frameIndex % static_cast<std::uint32_t>(kMaxFramesInFlight);
     if (halfExtent_.width == 0 || halfExtent_.height == 0 ||
         halfFb_[f] == VK_NULL_HANDLE)
         return;
-    const std::uint32_t e =
-        eye < static_cast<std::uint32_t>(kStereoEyes) ? eye : 0u;
 
-    const VkDeviceSize uboOff =
-        static_cast<VkDeviceSize>(f * static_cast<std::uint32_t>(kStereoEyes) + e) *
-        uboStride_;
     MarchUbo* u = reinterpret_cast<MarchUbo*>(
-        static_cast<char*>(uboBuf_.mapped) + uboOff);
-    if (!uboValid_[f][e] ||
-        std::memcmp(&cachedViewProj_[f][e], &push.viewProj, sizeof(mat4)) != 0) {
+        static_cast<char*>(uboBuf_.mapped) + static_cast<VkDeviceSize>(f) * uboStride_);
+    if (!uboValid_[f] ||
+        std::memcmp(&cachedViewProj_[f], &push.viewProj, sizeof(mat4)) != 0) {
         u->invViewProj = mat4_inverse(push.viewProj);
-        cachedViewProj_[f][e] = push.viewProj;
-        uboValid_[f][e] = true;
+        cachedViewProj_[f] = push.viewProj;
+        uboValid_[f] = true;
     }
     u->timeParams = vec4{push.torus.w, 0.0f,
                          static_cast<float>(raster_skip_mask()), 0.0f};
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1,
-                            &sets_[f][e], 0, nullptr);
+                            &sets_[f], 0, nullptr);
     if (lightGridSetLayout_ != VK_NULL_HANDLE && lightGridSet != VK_NULL_HANDLE)
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 1,
                                 1, &lightGridSet, 0, nullptr);
@@ -854,10 +821,8 @@ void RaymarchPass::destroy() {
     }
     for (int i = 0; i < kMaxFramesInFlight; ++i) {
         halfSets_[i] = VK_NULL_HANDLE;
-        for (int e = 0; e < kStereoEyes; ++e) {
-            sets_[i][e] = VK_NULL_HANDLE;
-            uboValid_[i][e] = false;
-        }
+        sets_[i] = VK_NULL_HANDLE;
+        uboValid_[i] = false;
     }
     halfPipeline_ = VK_NULL_HANDLE;
     halfPass_ = VK_NULL_HANDLE;

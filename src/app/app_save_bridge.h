@@ -11,7 +11,6 @@
 #include "ecs/registry.h"
 #include "game/object_ref.h"
 #include "game/floor_stream.h"
-#include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/save.h"
 #include "game/world_passport.h"
@@ -23,7 +22,6 @@ struct SDL_Window;
 namespace giga {
 class InputState;
 namespace game {
-struct BarterOffer;
 struct Core;
 class EventBus;
 struct InputDeath;

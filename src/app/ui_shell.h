@@ -4,7 +4,6 @@
 
 #include "game/combat.h"
 #include "game/economy.h"
-#include "game/npc_pool.h"
 
 namespace giga {
 

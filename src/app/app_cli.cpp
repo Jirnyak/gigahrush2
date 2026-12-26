@@ -1,6 +1,5 @@
 #include "app/app_cli.h"
 
-#include <algorithm>
 #include <cerrno>
 #include <climits>
 #include <cmath>
@@ -84,15 +83,6 @@ CliOptions parse_cli_args(int argc, char** argv) {
         } else if (a == "--no-sound") {
             o.cliSound = false;
             o.cliSoundSet = true;
-        } else if (a == "--vr") {
-            o.vrMode = true;
-            o.cliVrSet = true;
-        } else if (a == "--ipd" && i + 1 < argc) {
-            float ipd = 0.0f;
-            if (parse_finite_float_arg(argv[++i], ipd)) {
-                o.vrIpd = std::clamp(ipd, kMinIpd, kMaxIpd);
-                o.cliIpdSet = true;
-            }
         } else if (a == "--mirror-verify") {
             o.mirrorVerify = true;
         } else if (a == "--prof") {

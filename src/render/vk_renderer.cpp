@@ -1,7 +1,6 @@
 #include "render/vk_renderer.h"
 
 #include "render/mem_tally.h"
-#include "render/vk_buffer.h"
 
 #include "render/render_io.h"
 #include "render/vk_common.h"
@@ -889,7 +888,7 @@ void VulkanRenderer::begin_post_pass() {
     const std::uint32_t styleFlags =
         (safeNoFlicker ? 1u : 0u) | (shotCleanMode ? 2u : 0u);
     const bool crtActive =
-        crtEnabled && !stereo3d && !shotCleanMode && ((skip & kSkipCrt) == 0u);
+        crtEnabled && !shotCleanMode && ((skip & kSkipCrt) == 0u);
     push.params0[0] = static_cast<float>(SDL_GetTicks()) / 1000.0f;
     push.params0[2] = crtActive ? 1.0f : 0.0f;
     push.params0[3] = chromaticAberration * effAberAmp;

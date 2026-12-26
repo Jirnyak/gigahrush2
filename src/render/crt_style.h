@@ -57,7 +57,6 @@ namespace giga::crt {
 
 inline constexpr ImVec4 kBg{0.02f, 0.04f, 0.02f, kWindowBgAlpha};
 inline constexpr ImVec4 kPanel{0.04f, 0.08f, 0.04f, 0.92f};
-inline constexpr ImVec4 kDocBg{0.02f, 0.05f, 0.02f, 0.94f};
 inline constexpr ImVec4 kEdge{0.10f, 0.28f, 0.10f, 1.00f};
 inline constexpr ImVec4 kFrameActive{0.12f, 0.35f, 0.12f, 1.00f};
 inline constexpr ImVec4 kControlActive{0.15f, 0.40f, 0.15f, 1.00f};
@@ -78,7 +77,6 @@ inline constexpr ImU32 kPhosphorDimU32 = IM_COL32(66, 152, 72, 255);
 inline constexpr ImU32 kAmberU32 = IM_COL32(242, 199, 64, 255);
 inline constexpr ImU32 kCellBgU32 = IM_COL32(8, 20, 10, 200);
 inline constexpr ImU32 kCellEdgeU32 = IM_COL32(26, 72, 30, 255);
-inline constexpr ImU32 kScanlineU32 = IM_COL32(0, 0, 0, 38);
 inline constexpr ImU32 kBackdropU32 = IM_COL32(2, 8, 3, 255);
 inline constexpr ImU32 kIntroTopU32 = IM_COL32(242, 70, 56, 255);
 inline constexpr ImU32 kIntroBottomU32 = IM_COL32(242, 166, 89, 255);

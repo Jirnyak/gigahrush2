@@ -8,7 +8,6 @@
 #include <vector>
 #include "core/math.h"
 #include "render/prop_mesh.h"
-#include "render/vk_buffer.h"
 #include "render/vk_device.h"
 
 namespace giga::gpu {

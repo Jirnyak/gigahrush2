@@ -10,25 +10,16 @@
 
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
-#include "ecs/components.h"
-#include "game/action_table.h"
 #include "game/body_pose.h"
-#include "game/combat.h"
 #include "game/condition.h"
 #include "game/container.h"
 #include "game/door.h"
-#include "game/economy.h"
 #include "game/embody.h"
-#include "game/equip.h"
-#include "game/faction.h"
 #include "game/focus.h"
 #include "game/item_need.h"
 #include "game/noise.h"
-#include "game/perk_table.h"
-#include "game/prey.h"
 #include "game/prop_light.h"
 #include "game/prop_verb.h"
-#include "game/serve.h"
 #include "input/input.h"
 #include "input/keybind.h"
 #include "input/text/console.h"
@@ -166,8 +157,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                 ctx.input.set_move_binds(game::keybind_move_binds(ctx.binds));
             } else {
                 const bool wantText = ImGui::GetIO().WantTextInput;
-                // При активном текстовом поле (поиск, консоль) буквенные бинды
-                // включая kBindTyping (I/ш, J/о) блокируются — пропускаем только Esc/консоль.
                 const bool typing = ctx.showConsole || wantText ||
                                     ctx.shell.window != UiWindow::None;
                 const game::KeyBind* kb = ctx.binds.find_scancode(

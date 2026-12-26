@@ -7,9 +7,7 @@
 #include <vector>
 
 #include "app/app_ui_dispatch.h"
-#include "core/math.h"
 #include "ecs/registry.h"
-#include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "input/text/console_ctx.h"
 #include "world/level_stack.h"
@@ -20,7 +18,6 @@ namespace giga {
 class InputState;
 struct UiShell;
 namespace game {
-struct BarterOffer;
 struct CondView;
 class Console;
 struct Doors;

@@ -21,7 +21,6 @@
 #include "audio/audio_types.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
-#include "sim/camera.h"
 
 namespace giga {
 
@@ -161,7 +160,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     }
 
     if (c.crtEnabled && ImGui::Checkbox("ЭЛТ-трубка", c.crtEnabled)) req.uiChanged = true;
-    if ((!c.crtEnabled || *c.crtEnabled) && (!c.vrMode || !*c.vrMode)) {
+    if (!c.crtEnabled || *c.crtEnabled) {
         if (ImGui::Checkbox("Скан-строки", &g_runtimeCfg.crtScanlines)) {
             if (!g_runtimeCfg.crtScanlines && c.crtScanline) *c.crtScanline = 0.0f;
             else if (g_runtimeCfg.crtScanlines && c.crtScanline && *c.crtScanline <= 0.001f)
@@ -194,16 +193,6 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         if (slider_pct("Выпуклость экрана", c.crtCurvature, crt::CrtConfigLimits::kCurvatureMax,
                        crt::CrtConfigLimits::kCurvatureDef)) {
             if (c.crtCurvature) g_runtimeCfg.crtCurvature = *c.crtCurvature;
-            req.uiChanged = true;
-        }
-    }
-    if (c.vrMode && ImGui::Checkbox("Стереорежим", c.vrMode)) req.uiChanged = true;
-    if (c.vrMode && *c.vrMode && c.vrIpd) {
-        const float rawIpd = std::isfinite(*c.vrIpd) ? *c.vrIpd : kDefaultIpd;
-        float ipdMm = std::clamp(rawIpd, kMinIpd, kMaxIpd) * 1000.0f;
-        if (ImGui::SliderFloat("Расстояние между зрачками", &ipdMm, kMinIpd * 1000.0f,
-                               kMaxIpd * 1000.0f, "%.0f мм")) {
-            *c.vrIpd = std::clamp(ipdMm * 0.001f, kMinIpd, kMaxIpd);
             req.uiChanged = true;
         }
     }
@@ -403,12 +392,6 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out) {
         } else if (match_key(p, "crt", rest) && parse_bool_flag(rest, bv)) {
             out.crtEnabled = bv;
             out.hasCrt = true;
-        } else if (match_key(p, "vr", rest) && parse_bool_flag(rest, bv)) {
-            out.vrMode = bv;
-            out.hasVr = true;
-        } else if (match_key(p, "ipd", rest) && parse_float_finite(rest, fv)) {
-            out.vrIpd = std::clamp(fv, kMinIpd, kMaxIpd);
-            out.hasIpd = true;
         } else if (match_key(p, "fullscreen", rest) && parse_bool_flag(rest, bv)) {
             out.fullscreen = bv;
             out.hasFullscreen = true;
@@ -541,12 +524,6 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
     for (std::size_t i = 0; i < hn; ++i)
         writeOk = writeOk &&
                   (std::fprintf(f, "hud %s %d\n", els[i].id, els[i].on ? 1 : 0) >= 0);
-    const float ipd = std::isfinite(merged.vrIpd)
-                          ? std::clamp(merged.vrIpd, kMinIpd, kMaxIpd)
-                          : kDefaultIpd;
-    writeOk = writeOk &&
-              (std::fprintf(f, "vr %d\nipd %.4f\n", merged.vrMode ? 1 : 0,
-                            static_cast<double>(ipd)) >= 0);
     writeOk = writeOk &&
               (std::fprintf(f, "crt %d\nfullscreen %d\n", merged.crtEnabled ? 1 : 0,
                             merged.fullscreen ? 1 : 0) >= 0);

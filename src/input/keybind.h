@@ -7,7 +7,7 @@ namespace giga::game {
 
 namespace scan {
 inline constexpr std::uint16_t kA = 4, kD = 7, kF = 9,
-    kI = 12, kJ = 13, kP = 19, kR = 21, kS = 22,
+    kI = 12, kP = 19, kR = 21, kS = 22,
     kW = 26, kEscape = 41, kTab = 43, kSpace = 44,
     kGrave = 53, kF1 = 58, kF5 = 62, kF9 = 66,
     kLCtrl = 224, kLShift = 225;

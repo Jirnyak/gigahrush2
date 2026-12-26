@@ -22,28 +22,17 @@
 #include "app/ui_shell.h"
 #include "core/text.h"
 #include "core/tick.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/chronicle.h"
 #include "game/container.h"
 #include "game/container_kind.h"
 #include "game/damage.h"
-#include "game/deal.h"
 #include "game/effect.h"
-#include "game/embody.h"
 #include "game/equip.h"
-#include "game/faction.h"
 #include "game/fast_travel.h"
-#include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/focus.h"
-#include "game/condition.h"
-#include "game/item_charge.h"
 #include "game/item_need.h"
-#include "game/prey.h"
 #include "game/perceive.h"
-#include "game/prop_system.h"
-#include "game/rpg.h"
 #include "input/input.h"
 #include "input/keybind.h"
 #include "render/crt_style.h"
@@ -52,7 +41,6 @@
 #include "render/intro_ui.h"
 #include "render/inventory_ui.h"
 #include "render/vk_renderer.h"
-#include "world/world.h"
 
 namespace giga::app {
 
@@ -123,7 +111,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     hctx.reg = &ctx.reg;
     hctx.pool = &ctx.pool;
     hctx.player = ctx.player;
-    hctx.stereo3d = ctx.stereoFrame;
     hctx.hideCrosshair = ctx.showConsole ||
                          ctx.shell.window != UiWindow::None ||
                          !ctx.shell.playing() ||
@@ -230,7 +217,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 ImGui::TextColored(
                     crt::kAmber,
                     "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не закроются");
-            if (cabin >= 0) ctx.fastTravel.unlock(ctx.currentFloor);
             ImGui::Separator();
 
             std::array<int, game::kFloorClaimCount> sortedFloors{};

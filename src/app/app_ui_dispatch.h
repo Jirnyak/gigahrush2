@@ -6,12 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "app/hud_ui.h"
-#include "core/rng.h"
 #include "core/text.h"
 #include "ecs/registry.h"
-#include "game/interact_table.h"
-#include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "input/text/console.h"
 #include "sim/camera.h"
@@ -73,7 +69,7 @@ struct GameUiDispatchCtx {
     int& rebindCapture;
     const game::CondView& condView;
     game::EventBus& bus;
-    game::FastTravelState& fastTravel;
+    const game::FastTravelState& fastTravel;
 
     game::Console& console;
     game::ConsoleContext& consoleCtx;

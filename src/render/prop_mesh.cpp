@@ -2,7 +2,6 @@
 
 #include "render/mem_tally.h"
 #include "render/mesh_pack.h"
-#include "render/vk_buffer.h"
 #include "render/vk_device.h"
 
 #include <cassert>

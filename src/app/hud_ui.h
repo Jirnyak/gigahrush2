@@ -1,7 +1,6 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include "core/math.h"
 #include "ecs/registry.h"
 namespace giga {
 namespace game {
@@ -11,8 +10,6 @@ struct HudContext {
     Registry* reg = nullptr;
     game::NpcPool* pool = nullptr;
     Entity player = entt::null;
-    // В 3D плоский HUD рвёт стереопару — снимается целиком.
-    bool stereo3d = false;
     bool hideCrosshair = false;
     std::uint64_t tick = 0;
     const char* interactPrompt = nullptr;

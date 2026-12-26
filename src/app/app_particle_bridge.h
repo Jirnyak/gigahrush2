@@ -9,15 +9,9 @@
 #include "game/particle_table.h"
 #include "game/particles.h"
 #include "game/prop_light.h"
-#include "game/prop_system.h"
 #include "render/prop_pass.h"
 #include "render/verlet_pass.h"
-#include "world/destruct.h"
 #include "world/level_stack.h"
-
-namespace giga {
-class World;
-}
 
 namespace giga::app {
 

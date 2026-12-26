@@ -7,8 +7,6 @@
 #include <imgui.h>
 
 #include "core/tick.h"
-#include "core/wrap.h"
-#include "ecs/components.h"
 #include "game/action.h"
 #include "game/combat.h"
 #include "game/damage_channel.h"
@@ -20,8 +18,6 @@
 #include "game/needs.h"
 #include "game/npc_pool.h"
 #include "render/crt_style.h"
-#include "sim/camera.h"
-#include "world/types.h"
 
 namespace giga {
 
@@ -312,7 +308,6 @@ HudElement* hud_elements(std::size_t& count) {
 }
 
 void hud_ui_draw(const HudContext& ctx) {
-    if (ctx.stereo3d) return;
     constexpr HudSlot kSlots[] = {HudSlot::BottomLeft, HudSlot::Center};
     for (HudSlot slot : kSlots) {
         bool opened = false;
