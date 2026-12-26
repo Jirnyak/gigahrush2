@@ -359,7 +359,7 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     if (argc >= 2)
         throwSpeed = std::clamp(static_cast<float>(std::atof(argv[1])),
                                 0.0f, 30.0f);
-    const LayerId pl = ctx.ecs->get<Transform>(ctx.player).layer;
+    const LayerId pl = ctx.ecs->get<const Transform>(ctx.player).layer;
     const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(pl)
                                 ? steer_frame_of(&ctx.stack->layer(pl).gravity())
                                 : GravityFrame{};
@@ -377,8 +377,8 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
         return true;
     }
     std::uint8_t freeHands = 0x3u;
-    if (const auto* nre = ctx.ecs->try_get<NpcRef>(ctx.player))
-        if (const auto* peq = ctx.ecs->try_get<Equipped>(ctx.player);
+    if (const auto* nre = ctx.ecs->try_get<const NpcRef>(ctx.player))
+        if (const auto* peq = ctx.ecs->try_get<const Equipped>(ctx.player);
             peq && ctx.pool != nullptr && ctx.pool->valid(nre->id)) {
             const Inventory& pin = ctx.pool->inventory(nre->id);
             if (equipped_hand(pin, *peq, false) != kInvalidItem)
@@ -411,7 +411,7 @@ bool equip_ctx(ConsoleContext& ctx, const char* who, char* out, std::size_t cap,
         if (out && cap) std::snprintf(out, cap, "%s: no live player", who);
         return false;
     }
-    const auto* nr = ctx.ecs->try_get<NpcRef>(ctx.player);
+    const auto* nr = ctx.ecs->try_get<const NpcRef>(ctx.player);
     if (!nr || !ctx.pool->valid(nr->id)) {
         if (out && cap) std::snprintf(out, cap, "%s: player has no pool body", who);
         return false;
@@ -596,7 +596,7 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
     NpcId id{};
     if (!equip_ctx(ctx, "gear", out, cap, &id)) return false;
     const Inventory& inv = ctx.pool->inventory(id);
-    const Equipped* eq = ctx.ecs->try_get<Equipped>(ctx.player);
+    const Equipped* eq = ctx.ecs->try_get<const Equipped>(ctx.player);
     const Equipped none{};
     if (!eq) eq = &none;
     int n = 0;
@@ -629,19 +629,19 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
         return false;
     }
     const Registry& reg = *ctx.ecs;
-    const Transform& tr = reg.get<Transform>(ctx.player);
+    const Transform& tr = reg.get<const Transform>(ctx.player);
     std::uint8_t cx = 0, cy = 0, cz = 0;
     macro_cell_of(tr.pos, cx, cy, cz);
     const bool validLayer = ctx.stack != nullptr && ctx.stack->valid(tr.layer);
     const vec3 g = validLayer ? ctx.stack->layer(tr.layer).gravity().at(tr.pos)
                               : GravityField{}.global;
     float vt = 0.0f;
-    if (const Velocity* v = reg.try_get<Velocity>(ctx.player)) {
+    if (const Velocity* v = reg.try_get<const Velocity>(ctx.player)) {
         const float gl2 = dot(g, g);
         vt = length(gl2 > 0.0f ? v->v - g * (dot(v->v, g) / gl2) : v->v);
     }
     const Motor* motor = reg.try_get<const Motor>(ctx.player);
-    const GravityAffected* ga = reg.try_get<GravityAffected>(ctx.player);
+    const GravityAffected* ga = reg.try_get<const GravityAffected>(ctx.player);
     if (!out || cap == 0) return true;
     std::snprintf(out, cap,
                   "pos: этаж %d слой %u | %.2f %.2f %.2f м | клетка %u %u %u | v %.2f м/с "
@@ -699,7 +699,7 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return false;
     }
     Registry& reg = *ctx.ecs;
-    const LayerId layer = reg.get<Transform>(ctx.player).layer;
+    const LayerId layer = reg.get<const Transform>(ctx.player).layer;
     if (!ctx.stack->valid(layer)) {
         put(out, cap, "goto: player layer not loaded");
         return false;
@@ -728,7 +728,7 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
             return false;
         }
         std::uint8_t tx = 0, ty = 0, tz = 0;
-        macro_cell_of(reg.get<Transform>(target).pos, tx, ty, tz);
+        macro_cell_of(reg.get<const Transform>(target).pos, tx, ty, tz);
         cell[0] = tx;
         cell[1] = ty;
         cell[2] = tz;
@@ -738,7 +738,7 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     PlacedCell placed{};
     if (target != entt::null) {
-        const BodySides sides = open_sides(w, reg.get<Transform>(target).pos);
+        const BodySides sides = open_sides(w, reg.get<const Transform>(target).pos);
         for (std::uint32_t i = 0; i < sides.count; ++i) {
             const std::uint8_t (&c)[3] = sides.cell[i];
             placed = place_body_at_cell(reg, w, ctx.player, c[0], c[1], c[2], 0);
@@ -760,8 +760,8 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     char gap[64] = "";
     if (target != entt::null)
         std::snprintf(gap, sizeof gap, " | до цели %.1f м%s",
-                      static_cast<double>(wrap_dist(reg.get<Transform>(ctx.player).pos,
-                                                    reg.get<Transform>(target).pos,
+                      static_cast<double>(wrap_dist(reg.get<const Transform>(ctx.player).pos,
+                                                    reg.get<const Transform>(target).pos,
                                                     kWorldExtent)),
                       beside ? ", рядом" : ", рядом нет места на виду — в её клетке");
     if (out && cap)
@@ -789,7 +789,7 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return false;
     }
     Registry& reg = *ctx.ecs;
-    const Transform& me = reg.get<Transform>(ctx.player);
+    const Transform& me = reg.get<const Transform>(ctx.player);
     const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(me.layer)
                                 ? steer_frame_of(&ctx.stack->layer(me.layer).gravity())
                                 : GravityFrame{};
@@ -821,7 +821,7 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
             std::snprintf(out, cap, "look: на слое нет живого тела '%s'", argv[1]);
         return false;
     }
-    const Transform& it = reg.get<Transform>(target);
+    const Transform& it = reg.get<const Transform>(target);
     const LookAngles a =
         camera_angles(wrap_delta3(body_sight(reg, ctx.player).pos, it.pos, kWorldExtent), gf);
     look_to(a.yaw, a.pitch);

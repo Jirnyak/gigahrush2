@@ -1465,7 +1465,7 @@ void rigid_wake_body(Registry& reg, Entity e) {
 
 void link_detach(Registry& reg, Entity link) {
     if (!reg.valid(link) || !reg.all_of<JointLink>(link)) return;
-    const JointLink jl = reg.get<JointLink>(link);
+    const JointLink jl = reg.get<const JointLink>(link);
     rigid_wake_body(reg, jl.a);
     rigid_wake_body(reg, jl.b);
     reg.destroy(link);

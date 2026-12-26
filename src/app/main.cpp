@@ -583,7 +583,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    activeLayer = reg.get<Transform>(player).layer;
+    activeLayer = reg.get<const Transform>(player).layer;
     {
         int rw = 0, rh = 0;
         SDL_GetWindowSizeInPixels(window, &rw, &rh);
@@ -820,7 +820,7 @@ int main(int argc, char** argv) {
                             ? "playing"
                             : (shell.screen == AppScreen::RunOver ? "run_over"
                                                                   : "menu")));
-        if (reg.valid(player)) activeLayer = reg.get<Transform>(player).layer;
+        if (reg.valid(player)) activeLayer = reg.get<const Transform>(player).layer;
         // Б4: тело могло смениться с прошлого кадра
         project_god_onto_body();
         bool propPassNeedsRebuild = false;
@@ -1091,7 +1091,7 @@ int main(int argc, char** argv) {
                     deedBody = entt::null;
                 if (deedBody != entt::null &&
                     game::serve_holding(reg, deedBody, doneTick) >= game::kVerbCount) {
-                    const auto* da = reg.try_get<game::Acting>(deedBody);
+                    const auto* da = reg.try_get<const game::Acting>(deedBody);
                     const std::uint8_t ap =
                         da != nullptr
                             ? game::act_slot(*da, game::ActSlot::Body).applied

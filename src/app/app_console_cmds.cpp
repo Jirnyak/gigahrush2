@@ -429,7 +429,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             if (!handled && ctx.activeLayer != kInvalidLayer && aimedEnt &&
                 ctx.focus.kind == game::InteractKind::Npc &&
                 ctx.reg.all_of<game::NpcRef>(aimed)) {
-                const game::NpcId cid = ctx.reg.get<game::NpcRef>(aimed).id;
+                const game::NpcId cid = ctx.reg.get<const game::NpcRef>(aimed).id;
                 if (ctx.pool.valid(cid) && ctx.pool.alive(cid)) {
                     handled = true;
                     conv_leave_table(ctx);
@@ -449,7 +449,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             if (!handled && ctx.activeLayer != kInvalidLayer) {
                 if (aimedEnt && ctx.focus.kind == game::InteractKind::Switch) {
                     handled = true;
-                    const auto* sw = ctx.reg.try_get<game::Interactable>(aimed);
+                    const auto* sw = ctx.reg.try_get<const game::Interactable>(aimed);
                     const bool open =
                         sw != nullptr && sw->group < ctx.doors.list.size() &&
                         !game::door_closed(ctx.stack.layer(ctx.activeLayer),
@@ -457,7 +457,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     deed_on(ctx.deeds, aimed, game::kVerbSwitch, open ? 0u : 1u);
                 }
                 if (!handled && aimedEnt) {
-                    const auto* ia = ctx.reg.try_get<game::Interactable>(aimed);
+                    const auto* ia = ctx.reg.try_get<const game::Interactable>(aimed);
                     if (ia != nullptr &&
                         game::interact_craft_station(ia->row) !=
                             game::kNoInteract) {
@@ -512,8 +512,8 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 ctx.focus.kind == game::InteractKind::Serve &&
                 ctx.activeLayer != kInvalidLayer) {
                 handled = true;
-                const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player);
-                const auto* ia = ctx.reg.try_get<game::Interactable>(aimed);
+                const auto* nrF = ctx.reg.try_get<const game::NpcRef>(ctx.player);
+                const auto* ia = ctx.reg.try_get<const game::Interactable>(aimed);
                 if (nrF != nullptr && ctx.pool.valid(nrF->id) &&
                     ia != nullptr) {
                     deed_on(ctx.deeds, aimed, game::serve_interact_verb(ia->row));
@@ -576,12 +576,12 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         const CraftUiRequest creq = ctx.pendingCraftReq;
         ctx.pendingCraftReq = CraftUiRequest{};
         const auto* nrC = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<game::NpcRef>(ctx.player)
+                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
                               : nullptr;
         if (nrC != nullptr && ctx.pool.valid(nrC->id)) {
             const game::InteractId bench =
                 craft_station_under_aim(ctx.reg, ctx.focus);
-            const vec3 craftPos = ctx.reg.get<Transform>(ctx.player).pos;
+            const vec3 craftPos = ctx.reg.get<const Transform>(ctx.player).pos;
             game::NoiseField* craftNoise =
                 ctx.activeLayer != kInvalidLayer ? &ctx.noiseField : nullptr;
             const std::uint32_t craftActor = game::noise_actor_token(
@@ -616,7 +616,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
                        creq.slot < game::kInvSlots) {
                 const game::Equipped* ceq =
-                    ctx.reg.try_get<game::Equipped>(ctx.player);
+                    ctx.reg.try_get<const game::Equipped>(ctx.player);
                 const bool isEquipped = ceq && game::equip_holds(*ceq, creq.slot);
                 const game::ItemId scrapItem = cinv.slots[creq.slot].item;
                 if (!isEquipped && game::item_valid(scrapItem)) {
@@ -653,17 +653,17 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         const BarterUiPending bq = ctx.pendingBarter;
         ctx.pendingBarter = BarterUiPending{};
         const auto* nrB = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<game::NpcRef>(ctx.player)
+                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
                               : nullptr;
         if (nrB != nullptr && ctx.pool.valid(nrB->id) &&
             ctx.pool.valid(bq.theirId) && ctx.pool.alive(bq.theirId)) {
             game::Inventory& pinv = ctx.pool.inventory(nrB->id);
             game::Inventory& tinv = ctx.pool.inventory(bq.theirId);
             const game::Equipped* peq =
-                ctx.reg.try_get<game::Equipped>(ctx.player);
+                ctx.reg.try_get<const game::Equipped>(ctx.player);
             const game::Equipped* teq =
                 ctx.reg.valid(bq.partner)
-                    ? ctx.reg.try_get<game::Equipped>(bq.partner)
+                    ? ctx.reg.try_get<const game::Equipped>(bq.partner)
                     : nullptr;
             char lots[2][256] = {};
             for (int sdi = 0; sdi < 2; ++sdi) {
@@ -727,7 +727,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         const TellerUiRequest tq = ctx.pendingTeller;
         ctx.pendingTeller = TellerUiRequest{};
         const auto* nrT = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<game::NpcRef>(ctx.player)
+                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
                               : nullptr;
         if (nrT != nullptr && ctx.pool.valid(nrT->id)) {
             game::Inventory& binv = ctx.pool.inventory(nrT->id);

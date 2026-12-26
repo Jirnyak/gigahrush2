@@ -31,7 +31,7 @@ std::int32_t clamp_count(std::int64_t k) {
 }
 
 bool on_live_layer(const BodyView& v, Entity who) {
-    const Transform* tr = v.reg->try_get<Transform>(who);
+    const Transform* tr = v.reg->try_get<const Transform>(who);
     return v.liveLayer != nullptr && tr != nullptr && tr->layer == *v.liveLayer;
 }
 
@@ -109,7 +109,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             const ItemId row = item_of(a.obj);
             if (!item_valid(row)) return false;
             const Inventory* inv = bag;
-            const Equipped* eq = v.reg->try_get<Equipped>(who);
+            const Equipped* eq = v.reg->try_get<const Equipped>(who);
             if (inv == nullptr || eq == nullptr) return true;
             for (std::size_t r = 0; r < kPersonSlots; ++r) {
                 const int idx = equipped_intact_index(*inv, *eq, slot_of_row(r));
@@ -131,7 +131,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
         case CondAtomKind::Offers: {
             const FloorRooms* fr = live_rooms(v, who);
             if (fr == nullptr) return false;
-            const RoomId room = room_at_pos(*fr, v.reg->get<Transform>(who).pos);
+            const RoomId room = room_at_pos(*fr, v.reg->get<const Transform>(who).pos);
             if (a.kind == CondAtomKind::Room)
                 out = room != kNoRoom && (fr->room_tags(room) >> a.arg & 1u) != 0 ? 1 : 0;
             else
@@ -140,7 +140,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
         }
         case CondAtomKind::Anomaly: {
             if (v.stack == nullptr || !on_live_layer(v, who)) return false;
-            const Transform& tr = v.reg->get<Transform>(who);
+            const Transform& tr = v.reg->get<const Transform>(who);
             if (!v.stack->valid(tr.layer)) return false;
             const Field<std::uint8_t>* field = v.stack->layer(tr.layer).cached_anomaly();
             if (field == nullptr) return true;
@@ -156,9 +156,9 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             return true;
         }
         case CondAtomKind::Medium: {
-            const Transform* tr = v.reg->try_get<Transform>(who);
+            const Transform* tr = v.reg->try_get<const Transform>(who);
             if (v.stack == nullptr || tr == nullptr || !v.stack->valid(tr->layer)) return false;
-            const AABB* box = v.reg->try_get<AABB>(who);
+            const AABB* box = v.reg->try_get<const AABB>(who);
             out = medium_points(v.stack->layer(tr->layer), tr->pos,
                                 box != nullptr ? box->half : AABB{}.half,
                                 body_sight(*v.reg, who).pos, static_cast<CellType>(a.arg));
@@ -168,7 +168,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             if (v.lightVis == nullptr || v.lamps == nullptr || v.stack == nullptr ||
                 !on_live_layer(v, who) || !v.lightVis->valid())
                 return false;
-            const Transform& tr = v.reg->get<Transform>(who);
+            const Transform& tr = v.reg->get<const Transform>(who);
             // сотые: лампочка Ильича (яркость 1,8, R 12 м, тёплый цвет) в 3 м от тела — 81
             constexpr float kLightHundredths = 100.0f;
             out = static_cast<std::int32_t>(std::lround(

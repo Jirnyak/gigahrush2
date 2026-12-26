@@ -364,7 +364,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
         const ObjectRef victimRef = body_ref(pool, dying);
         const std::uint32_t price = d.killer != e ? kill_price(dying) : 0u;
         Inventory spilledInv{};
-        if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
+        if (const NpcRef* n = reg.try_get<const NpcRef>(e)) {
             if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
                 Inventory& live = pool.inventory(n->id);
                 spilledInv = live;
@@ -1273,7 +1273,7 @@ void ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId la
 
 static void throw_one(Registry& reg, NpcPool& pool, LayerId layer, Entity thrower,
                       std::uint64_t tick, const GravityFrame& gf) {
-    const NpcRef* nr = reg.try_get<NpcRef>(thrower);
+    const NpcRef* nr = reg.try_get<const NpcRef>(thrower);
     if (!nr || !pool.valid(nr->id)) return;
     Inventory& inv = pool.inventory(nr->id);
     const Equipped* eqp = reg.try_get<Equipped>(thrower);
@@ -1389,7 +1389,7 @@ void swing_step(Registry& reg, NpcPool& pool, EventBus* bus, LayerId layer, std:
             continue;
 
         NpcId selfId = kInvalidNpc;
-        if (const NpcRef* n = reg.try_get<NpcRef>(self); n && pool.valid(n->id))
+        if (const NpcRef* n = reg.try_get<const NpcRef>(self); n && pool.valid(n->id))
             selfId = n->id;
         Inventory* inv = selfId != kInvalidNpc ? &pool.inventory(selfId) : nullptr;
         const Equipped* selfEq = reg.try_get<Equipped>(self);

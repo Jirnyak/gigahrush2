@@ -58,7 +58,7 @@ inline bool steer_climbs(const Registry& reg, Entity e) {
 }
 
 inline vec3 steer_body_half(const Registry& reg, Entity e) {
-    const AABB* box = reg.try_get<AABB>(e);
+    const AABB* box = reg.try_get<const AABB>(e);
     return box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
 }
 
