@@ -814,48 +814,6 @@ if(_win_mods LESS 3)
         "src/game/floors:1: модулей этажей ${_win_mods} при закреплённом минимуме 3 — гейт стены и окна на пустом каталоге прошёл бы вхолостую.")
 endif()
 
-# (е-п) ОКНО МОДУЛЯ ПРОГРАММЫ (S34 Б13 «Сеанс и плеер»): модуль src/game/programs/<имя>
-# видит игру только через game/program_window.h, как модуль этажа — через своё окно.
-file(GLOB _prog_files "${GIGA_ROOT}/src/game/programs/*.h" "${GIGA_ROOT}/src/game/programs/*.cpp")
-foreach(_pf IN LISTS _prog_files)
-    file(RELATIVE_PATH _pf_rel "${GIGA_ROOT}" "${_pf}")
-    file(STRINGS "${_pf}" _pf_incs ENCODING UTF-8
-         REGEX "^[ \t]*#[ \t]*include[ \t]*\"[^\"]+\"")
-    foreach(_pi IN LISTS _pf_incs)
-        if(NOT _pi MATCHES "^[ \t]*#[ \t]*include[ \t]*\"([^\"]+)\"")
-            continue()
-        endif()
-        set(_pi "${CMAKE_MATCH_1}")
-        if(_pi STREQUAL "game/program_window.h" OR _pi MATCHES "${_win_allowed_prefix}"
-           OR _pi MATCHES "^game/programs/")
-            continue()
-        endif()
-        list(APPEND GIGA_FAILURES
-            "${_pf_rel}:1: модуль программы включает `${_pi}` мимо окна. Модуль пишет мир словами из game/program_window.h и субстратом (world/, core/, ecs/, sim/); новая дверь — в окно на виду, со строкой в tools/check_source_rules.cmake.")
-    endforeach()
-endforeach()
-set(_pwin_want
-    "game/item_table.h" "game/npc_pool.h" "game/program_table.h" "game/session_types.h")
-file(STRINGS "${GIGA_ROOT}/src/game/program_window.h" _pwin_incs ENCODING UTF-8
-     REGEX "^[ \t]*#[ \t]*include")
-set(_pwin_have "")
-foreach(_wi IN LISTS _pwin_incs)
-    if(_wi MATCHES "^[ \t]*#[ \t]*include[ \t]*[\"<]([^\">]+)[\">]")
-        list(APPEND _pwin_have "${CMAKE_MATCH_1}")
-    endif()
-endforeach()
-if(NOT "${_pwin_have}" STREQUAL "${_pwin_want}")
-    string(JOIN ", " _pwin_have_s ${_pwin_have})
-    string(JOIN ", " _pwin_want_s ${_pwin_want})
-    list(APPEND GIGA_FAILURES
-        "src/game/program_window.h:1: список включений окна программы разошёлся с закреплённым — есть `${_pwin_have_s}`, закреплено `${_pwin_want_s}`. Правка окна расширяет каждый модуль программы: закрепи её здесь тем же коммитом.")
-endif()
-list(LENGTH _prog_files _prog_n)
-if(_prog_n LESS 2)
-    list(APPEND GIGA_FAILURES
-        "src/game/programs:1: файлов модулей программ ${_prog_n} при закреплённом минимуме 2 — стена окна программы на пустом каталоге прошла бы вхолостую.")
-endif()
-
 # (е-а) ОКНО МОДУЛЯ АНОМАЛИИ: модуль src/game/anomalies/<имя>/ видит игру только через
 # game/anomalies/anomaly_window.h и свою папку; чужой модуль аномалии ему не виден.
 file(GLOB _anom_entries LIST_DIRECTORIES true "${GIGA_ROOT}/src/game/anomalies/*")

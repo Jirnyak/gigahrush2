@@ -3,7 +3,7 @@
 //
 // 6817 lines, sorted by (situation, faction slot) with the wildcard slot last, so
 // every (situation, faction) pair is two contiguous ranges. The bucket table below
-// is the baked index: 55 rows (no verb, the verbs of verbs.csv, then the same verbs
+// is the baked index: 53 rows (no verb, the verbs of verbs.csv, then the same verbs
 // said with zero amount) x 8 slots, each naming the ranges of the situation that
 // renders the phrase.
 //
@@ -14,7 +14,7 @@
 
 namespace giga::game {
 
-static_assert(kVerbCount == 27, "verb rows are baked against data/verbs.csv");
+static_assert(kVerbCount == 26, "verb rows are baked against data/verbs.csv");
 
 const std::array<const char*, kSpeechLineCount> kSpeechText = {{
     /* AMBIENT CITIZENS    */ "Мы с Толиком договорились: кто первый ревун услышит, тот держит дверь.",
@@ -6877,8 +6877,6 @@ const std::array<SpeechBucket, kSpeechVerbRows * kSpeechFactionSlots>
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // anomaly      AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // play         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // grant_perk   AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // say          AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
@@ -6930,8 +6928,6 @@ const std::array<SpeechBucket, kSpeechVerbRows * kSpeechFactionSlots>
     // give:0       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // anomaly:0    AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // play:0       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // grant_perk:0 AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},

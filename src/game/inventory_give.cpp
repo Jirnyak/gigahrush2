@@ -56,39 +56,4 @@ ItemId money_unit() {
     return best;
 }
 
-std::int64_t money_move(Inventory& from, Inventory& to, std::int64_t value,
-                        std::uint64_t skip) {
-    std::int64_t moved = 0;
-    while (moved < value) {
-        int pick = -1;
-        std::int64_t pickUnit = 0;
-        std::uint32_t pickMass = 0;
-        for (int i = 0; i < kInvSlots; ++i) {
-            const ItemSlot& s = from.slots[i];
-            if ((skip >> i) & 1u || s.count == 0 || !item_valid(s.item)) continue;
-            const ItemDef& d = item_def(s.item);
-            const std::int64_t unit = static_cast<std::int64_t>(d.value) * d.parPct / 100;
-            if (unit <= 0) continue;
-            if (pick < 0 || unit * pickMass > pickUnit * d.massG ||
-                (unit * pickMass == pickUnit * d.massG && unit > pickUnit)) {
-                pick = i;
-                pickUnit = unit;
-                pickMass = d.massG;
-            }
-        }
-        if (pick < 0) break;
-        ItemSlot& s = from.slots[pick];
-        const std::int64_t want = (value - moved + pickUnit - 1) / pickUnit;
-        const std::uint16_t take =
-            static_cast<std::uint16_t>(want < s.count ? want : s.count);
-        const std::uint16_t unplaced =
-            inventory_give(to, s.item, take, stack_part(s, take).charge);
-        const std::uint16_t landed = static_cast<std::uint16_t>(take - unplaced);
-        stack_drop(s, landed);
-        moved += pickUnit * landed;
-        if (landed == 0) break;
-    }
-    return moved;
-}
-
 }

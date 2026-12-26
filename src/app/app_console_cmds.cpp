@@ -48,12 +48,6 @@ void conv_deed_label(const game::ConvStep& step, char* out, std::size_t cap) {
     const game::Deed& w = step.what;
     if (w.verb >= game::kVerbCount)
         std::snprintf(out, cap, "none");
-    else if (game::is_row(w.object, game::RowTable::Programs) &&
-             w.object.id < game::kProgramCount)
-        std::snprintf(out, cap, "%s %s.%s", game::kVerbIds[w.verb],
-                      game::kProgramIds[w.object.id],
-                      game::program_move_name(static_cast<game::ProgramId>(w.object.id),
-                                              step.move));
     else if (game::is_row(w.object, game::RowTable::Perks) && w.object.id < game::kPerkCount)
         std::snprintf(out, cap, "%s %s", game::kVerbIds[w.verb], game::kPerkIds[w.object.id]);
     else
@@ -83,18 +77,6 @@ void conv_log(const ConsoleShellCtx& ctx, const char* what) {
             ? game::kDialogueIds[ctx.convState.node]
             : "конец",
         ctx.convLine ? ctx.convLine : "", n != 0 ? answers : " нет");
-}
-
-void conv_leave_table(ConsoleShellCtx& ctx) {
-    game::ConvContext c = make_conv_ctx(ctx);
-    const game::ConvStep step = game::conv_leave(c, ctx.convState);
-    if (!step.chosen) return;
-    char deed[64];
-    conv_deed_label(step, deed, sizeof deed);
-    std::fprintf(stderr,
-                 "[разговор] t=%llu ушёл из-за стола: деяние %s, итог %s\n",
-                 static_cast<unsigned long long>(ctx.simTick), deed,
-                 game::dialogue_said_name(step.what, step.move, step.said));
 }
 
 struct RequestRow {
@@ -432,7 +414,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 const game::NpcId cid = ctx.reg.get<const game::NpcRef>(aimed).id;
                 if (ctx.pool.valid(cid) && ctx.pool.alive(cid)) {
                     handled = true;
-                    conv_leave_table(ctx);
                     ctx.convEntity = aimed;
                     ctx.convNpc = cid;
                     ctx.convUi.sel = 0;
@@ -521,11 +502,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         }
     }
 
-    if (ctx.shell.window != UiWindow::Conversation &&
-        ctx.reg.valid(ctx.convState.session)) {
-        conv_leave_table(ctx);
-    }
-
     if (ctx.convAnswerWanted >= 0) {
         const int pick = ctx.convAnswerWanted;
         ctx.convAnswerWanted = -1;
@@ -540,7 +516,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             const game::ConvStep step = game::conv_choose(
                 cc, ctx.convState, static_cast<std::size_t>(pick));
             const char* said =
-                game::dialogue_said_name(step.what, step.move, step.said);
+                game::dialogue_said_name(step.what, step.said);
             char deed[64];
             conv_deed_label(step, deed, sizeof deed);
             std::fprintf(

@@ -32,17 +32,11 @@ namespace {
 vec3 tier_color(std::uint8_t tier, std::uint32_t jitterKey) {
     constexpr std::size_t kHues = 6;
     static const vec3 kTierHue[kHues] = {
-        // Trash  — near-black; chaff should barely register
         {0.30f, 0.26f, 0.22f},
-        // Light  — dark olive
         {0.42f, 0.30f, 0.18f},
-        // Medium — dark rust
         {0.56f, 0.26f, 0.15f},
-        // Heavy  — deep blood
         {0.68f, 0.14f, 0.13f},
-        // Elite  — signal red
         {0.90f, 0.31f, 0.36f},
-        // Boss   — red-shifted near-white, unmistakable
         {1.00f, 0.58f, 0.52f},
     };
     vec3 c = kTierHue[static_cast<std::size_t>(tier) * kHues / 256u];

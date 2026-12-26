@@ -90,7 +90,6 @@ public:
 
 private:
     std::vector<Event> ring_;
-    // live events in the ring this cycle
     std::size_t size_ = 0;
     std::uint64_t dropped_ = 0;
     std::uint32_t epoch_ = 0;

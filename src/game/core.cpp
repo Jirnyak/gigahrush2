@@ -538,7 +538,6 @@ DeedRefusal deed_run(Core& c, Entity e, NpcId id, const vec3 pos, const Deed& ac
         }
         case VerbDoor::None:
         case VerbDoor::Anomaly:
-        case VerbDoor::Session:
         case VerbDoor::Motor:
         case VerbDoor::Perk: return DeedRefusal::NoRow;
     }

@@ -36,7 +36,6 @@ struct ConvState {
     ItemId item = kInvalidItem;
     std::uint16_t n = 0;
     std::uint32_t debt = 0;
-    Entity session = entt::null;
 };
 
 enum class ConvShell : std::uint8_t { None = 0, Barter };
@@ -44,7 +43,6 @@ enum class ConvShell : std::uint8_t { None = 0, Barter };
 struct ConvStep {
     bool chosen = false;
     Deed what{};
-    std::uint8_t move = 0;
     std::uint8_t said = kDialogueAnyResult;
     ConvShell shell = ConvShell::None;
 };
@@ -64,7 +62,5 @@ std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption
                          std::size_t cap);
 
 ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option);
-
-ConvStep conv_leave(ConvContext& ctx, ConvState& st);
 
 }

@@ -111,7 +111,6 @@ void spawn_projectile_dir(Registry& reg, const MacroGrid& grid, LayerId layer,
                                            dir.z * inv * speed}});
     reg.emplace<Mass>(e, Mass{kg});
     reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
-    // projectile_step owns this entity's motion; keep physics_step off it.
     reg.emplace<SelfIntegrating>(e);
     reg.emplace<Renderable>(e, Renderable{vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(

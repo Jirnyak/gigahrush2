@@ -14,16 +14,12 @@
 #include "game/desire.h"
 #include "game/item_table.h"
 #include "game/npc_ref.h"
-#include "game/session.h"
-#include "game/session_types.h"
 #include "game/speech.h"
 #include "game/xp.h"
 
 namespace giga::game {
 
 namespace {
-
-constexpr std::uint8_t kConvSeat = 0;
 
 constexpr bool menus_fit() {
     for (const DialogueNode& n : kDialogueNodes) {
@@ -139,12 +135,6 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 std::strncmp(kDialogueSlotNames[slot], p + 1, len) != 0))
             ++slot;
         char num[16] = "";
-        std::int32_t value = 0;
-        if (slot == std::size(kDialogueSlotNames) &&
-            session_slot(*ctx.reg, st.session, kConvSeat, p + 1, len, value)) {
-            std::snprintf(num, sizeof num, "%d", static_cast<int>(value));
-            put(num);
-        }
         switch (static_cast<DialogueSlot>(slot)) {
             case DialogueSlot::Item:
                 put(item_valid(st.item) ? item_name(st.item) : "");
@@ -192,32 +182,9 @@ GiveSaid give_said(const DesireTalk& t) {
     return GiveSaid::Silent;
 }
 
-std::uint8_t program_step(ConvContext& ctx, ConvState& st, const ObjectRef& row,
-                          std::uint8_t move) {
-    if (!is_row(row, RowTable::Programs) || row.id >= kProgramCount) return kProgramNoSaid;
-    const ProgramId program = static_cast<ProgramId>(row.id);
-    if (move != kProgramStartMove)
-        return session_move(*ctx.reg, *ctx.pool, ctx.bus, ctx.tick, st.session, kConvSeat, move);
-    session_end(*ctx.reg, st.session);
-    const Entity seats[] = {ctx.player, ctx.npcBody};
-    const SessionStart s = session_start(
-        *ctx.reg, *ctx.pool, program, seats, static_cast<std::uint8_t>(std::size(seats)),
-        hash2(static_cast<std::uint32_t>(ctx.tick), ctx.npc));
-    st.session = s.session;
-    return s.said;
-}
-
-void close_over(ConvContext& ctx, ConvState& st) {
-    if (st.node == kNoDialogue || !session_live(*ctx.reg, st.session)) {
-        session_end(*ctx.reg, st.session);
-        st.session = entt::null;
-    }
-}
-
 }
 
 bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st) {
-    session_end(*ctx.reg, st.session);
     st = ConvState{};
     ctx.line[0] = '\0';
     if (!partner_alive(ctx)) return false;
@@ -256,8 +223,6 @@ std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption
 ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     ConvStep step;
     if (st.node >= kDialogueCount || !partner_alive(ctx)) {
-        session_end(*ctx.reg, st.session);
-        st.session = entt::null;
         st.node = kNoDialogue;
         ctx.line[0] = '\0';
         return step;
@@ -277,7 +242,6 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     if (picked == nullptr) return step;
     step.chosen = true;
     step.what = picked->what;
-    step.move = picked->move;
     const VerbDoor door =
         picked->what.verb < kVerbCount ? kVerbDoor[picked->what.verb] : VerbDoor::None;
     switch (door) {
@@ -291,9 +255,6 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
                 st.debt = t.debt;
                 step.said = static_cast<std::uint8_t>(give_said(t));
             }
-            break;
-        case VerbDoor::Session:
-            step.said = program_step(ctx, st, picked->what.object, picked->move);
             break;
         case VerbDoor::Perk:
             if (is_row(picked->what.object, RowTable::Perks) && picked->what.object.id < kPerkCount) {
@@ -318,25 +279,6 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     }
     st.node = settle(ctx, picked->next, step.said);
     say_node(ctx, st);
-    close_over(ctx, st);
-    return step;
-}
-
-ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
-    ConvStep step;
-    if (!ctx.reg->valid(st.session)) {
-        st.session = entt::null;
-        return step;
-    }
-    if (session_live(*ctx.reg, st.session)) {
-        const ProgramId prog = ctx.reg->get<const Session>(st.session).program;
-        step.chosen = true;
-        step.what = Deed{row_ref(RowTable::Programs, prog), 0, kVerbPlay};
-        if (prog < kProgramCount) step.move = kProgramLeave[kProgramModule[prog]];
-        step.said = session_leave(*ctx.reg, *ctx.pool, ctx.bus, ctx.tick, st.session, kConvSeat);
-    }
-    session_end(*ctx.reg, st.session);
-    st.session = entt::null;
     return step;
 }
 

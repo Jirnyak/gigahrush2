@@ -59,7 +59,6 @@ struct ItemDef {
 static_assert(alignof(ItemDef) == 4);
 static_assert(std::is_trivially_copyable_v<ItemDef>);
 
-// Generated from data/items.csv by tools/gen_item_table.py. Row N is item id N+1.
 extern const std::array<ItemDef, kItemCount> kItemTable;
 static_assert(kItemCount <= 0xFFFFu);
 
@@ -165,9 +164,6 @@ inline std::int64_t inventory_money(const Inventory& inv, std::uint64_t skip = 0
 }
 
 ItemId money_unit();
-
-std::int64_t money_move(Inventory& from, Inventory& to, std::int64_t value,
-                        std::uint64_t skip = 0);
 
 inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     std::uint32_t g = 0;

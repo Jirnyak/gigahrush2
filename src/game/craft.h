@@ -139,7 +139,6 @@ DisassembleResult craft_disassemble(Inventory& inv, int slot,
                                     LayerId layer = 0u, vec3 pos = {},
                                     std::uint32_t actor = 0u);
 
-// The source a given item teaches, or kCraftSourceCount if it teaches nothing.
 std::size_t craft_source_for_item(ItemId id);
 
 struct LearnResult {

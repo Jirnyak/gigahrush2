@@ -11,15 +11,14 @@
 #include "game/dialogue_door.h"
 #include "game/faction.h"
 #include "game/object_ref.h"
-#include "game/program_table.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
 
 using DialogueId = std::uint16_t;
 inline constexpr DialogueId kNoDialogue = 0xFFFFu;
-inline constexpr std::size_t kDialogueCount = 307;
-inline constexpr std::size_t kDialogueAnswerCount = 395;
+inline constexpr std::size_t kDialogueCount = 287;
+inline constexpr std::size_t kDialogueAnswerCount = 359;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -36,7 +35,6 @@ struct DialogueAnswer {
     CondId anyOf[kDialogueAnyOf];
     Deed what;
     std::uint8_t on;
-    std::uint8_t move;
     DialogueId next;
 };
 
@@ -48,313 +46,293 @@ struct DialogueEntry {
 };
 
 inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
-    DialogueNode{0, 16, DialogueShow::Text},  // meeting
-    DialogueNode{0, 16, DialogueShow::Text},  // chat
-    DialogueNode{16, 12, DialogueShow::Fork},  // quest
-    DialogueNode{0, 16, DialogueShow::Text},  // q_silent
-    DialogueNode{28, 2, DialogueShow::Fork},  // q_idle
-    DialogueNode{0, 16, DialogueShow::Text},  // q_nowork
-    DialogueNode{0, 16, DialogueShow::Text},  // q_broke
-    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_heal
-    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_water
-    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_food
-    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_ammo
-    DialogueNode{0, 16, DialogueShow::Text},  // q_ask_gear
-    DialogueNode{0, 16, DialogueShow::Text},  // q_wait
-    DialogueNode{0, 16, DialogueShow::Text},  // q_done
-    DialogueNode{0, 16, DialogueShow::Text},  // q_owed
-    DialogueNode{0, 16, DialogueShow::Text},  // q_rest
-    DialogueNode{0, 16, DialogueShow::Text},  // q_notgiven
-    DialogueNode{30, 3, DialogueShow::Text},  // play
-    DialogueNode{33, 3, DialogueShow::Fork},  // dice
-    DialogueNode{30, 3, DialogueShow::Text},  // d_partner
-    DialogueNode{30, 3, DialogueShow::Text},  // d_self
-    DialogueNode{36, 2, DialogueShow::Text},  // d_turn
-    DialogueNode{38, 2, DialogueShow::Fork},  // d_roll
-    DialogueNode{40, 3, DialogueShow::Text},  // d_rolled
-    DialogueNode{30, 3, DialogueShow::Text},  // d_bust
-    DialogueNode{43, 3, DialogueShow::Fork},  // d_hold
-    DialogueNode{46, 2, DialogueShow::Text},  // d_win
-    DialogueNode{48, 2, DialogueShow::Text},  // d_lose
-    DialogueNode{30, 3, DialogueShow::Text},  // d_draw
-    DialogueNode{50, 1, DialogueShow::Fork},  // d_leave
-    DialogueNode{30, 3, DialogueShow::Text},  // d_lost
-    DialogueNode{0, 16, DialogueShow::Text},  // samosbor_warn
-    DialogueNode{236, 13, DialogueShow::Text},  // gasmask_ack
-    DialogueNode{51, 3, DialogueShow::Fork},  // dice31
-    DialogueNode{54, 2, DialogueShow::Text},  // d31_turn
-    DialogueNode{56, 2, DialogueShow::Fork},  // d31_roll
-    DialogueNode{58, 3, DialogueShow::Text},  // d31_rolled
-    DialogueNode{61, 3, DialogueShow::Fork},  // d31_hold
-    DialogueNode{64, 1, DialogueShow::Fork},  // d31_leave
-    DialogueNode{236, 13, DialogueShow::Text},  // liq_armor_ack
-    DialogueNode{236, 13, DialogueShow::Text},  // hermetic_talk
-    DialogueNode{236, 13, DialogueShow::Text},  // gas_warn
-    DialogueNode{236, 13, DialogueShow::Text},  // smoke_warn
-    DialogueNode{236, 13, DialogueShow::Text},  // flood_warn
-    DialogueNode{65, 14, DialogueShow::Text},  // ask_block
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_floor
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_filters
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_missing
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_samples
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_smuggle
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_hermetic
-    DialogueNode{65, 14, DialogueShow::Text},  // lore_shortcuts
-    DialogueNode{79, 10, DialogueShow::Text},  // ask_floors
-    DialogueNode{262, 6, DialogueShow::Text},  // lore_padic
-    DialogueNode{262, 6, DialogueShow::Text},  // lore_khrushi
-    DialogueNode{284, 10, DialogueShow::Text},  // lore_blame
-    DialogueNode{79, 10, DialogueShow::Text},  // lore_lifts
-    DialogueNode{89, 10, DialogueShow::Text},  // ask_infra
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_power
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_pipes
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_vent
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_bunker
-    DialogueNode{99, 18, DialogueShow::Text},  // ask_survival
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_medpost
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_barter_prices
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_craft_benches
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_samosbor_signs
-    DialogueNode{0, 16, DialogueShow::Text},  // samosbor_warn_talk
-    DialogueNode{117, 2, DialogueShow::Fork},  // unmasked_fork
-    DialogueNode{236, 13, DialogueShow::Text},  // gas_unmasked_warn
-    DialogueNode{236, 13, DialogueShow::Text},  // smoke_unmasked_warn
-    DialogueNode{119, 2, DialogueShow::Fork},  // station_fork
-    DialogueNode{236, 13, DialogueShow::Text},  // workshop_talk
-    DialogueNode{236, 13, DialogueShow::Text},  // medbay_talk
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_flashlight
-    DialogueNode{121, 2, DialogueShow::Fork},  // tools_fork
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_wrench
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_crowbar
-    DialogueNode{123, 2, DialogueShow::Fork},  // rig_fork
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_scout_rig
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_heavy_rig
-    DialogueNode{125, 19, DialogueShow::Text},  // ask_deep
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_will_seam
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_signals
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_blame_core
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_endurance
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_vitality
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_survivor
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_instinct
-    DialogueNode{79, 10, DialogueShow::Text},  // lore_upper_beams
-    DialogueNode{79, 10, DialogueShow::Text},  // lore_shaft_jumps
-    DialogueNode{144, 2, DialogueShow::Fork},  // breach_fork
-    DialogueNode{79, 10, DialogueShow::Text},  // lore_breach_agility
-    DialogueNode{79, 10, DialogueShow::Text},  // lore_breach_force
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_heavy_seal
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_no_gasmask
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_no_chem_gear
-    DialogueNode{146, 7, DialogueShow::Text},  // ask_boiler
-    DialogueNode{146, 7, DialogueShow::Text},  // lore_boiler_steam
-    DialogueNode{146, 7, DialogueShow::Text},  // lore_boiler_mains
-    DialogueNode{153, 2, DialogueShow::Fork},  // boiler_gear_fork
-    DialogueNode{146, 7, DialogueShow::Text},  // lore_boiler_valve
-    DialogueNode{146, 7, DialogueShow::Text},  // lore_boiler_manometer
-    DialogueNode{146, 7, DialogueShow::Text},  // lore_boiler_shift
-    DialogueNode{155, 6, DialogueShow::Text},  // ask_collector
-    DialogueNode{155, 6, DialogueShow::Text},  // lore_collector_acid
-    DialogueNode{155, 6, DialogueShow::Text},  // lore_collector_divers
-    DialogueNode{161, 2, DialogueShow::Fork},  // collector_gear_fork
-    DialogueNode{155, 6, DialogueShow::Text},  // lore_collector_diver_tag
-    DialogueNode{155, 6, DialogueShow::Text},  // lore_collector_impeller
-    DialogueNode{155, 6, DialogueShow::Text},  // lore_collector_acid_warn
-    DialogueNode{163, 7, DialogueShow::Text},  // ask_archive
-    DialogueNode{163, 7, DialogueShow::Text},  // lore_archive_evm
-    DialogueNode{163, 7, DialogueShow::Text},  // lore_archive_cryo
-    DialogueNode{170, 2, DialogueShow::Fork},  // archive_gear_fork
-    DialogueNode{163, 7, DialogueShow::Text},  // lore_archive_permit
-    DialogueNode{163, 7, DialogueShow::Text},  // lore_archive_board
-    DialogueNode{163, 7, DialogueShow::Text},  // lore_archive_vault
-    DialogueNode{172, 18, DialogueShow::Text},  // ask_routes
-    DialogueNode{172, 18, DialogueShow::Text},  // route_khrushi_boiler
-    DialogueNode{172, 18, DialogueShow::Text},  // route_boiler_collector
-    DialogueNode{172, 18, DialogueShow::Text},  // route_collector_padic
-    DialogueNode{172, 18, DialogueShow::Text},  // route_padic_blame
-    DialogueNode{172, 18, DialogueShow::Text},  // route_blame_archive
-    DialogueNode{172, 18, DialogueShow::Text},  // route_archive_khrushi
-    DialogueNode{190, 2, DialogueShow::Fork},  // hazard_gasfire_fork
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_methane_warn
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_fire_warn
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_aftermath_check
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_acid_survival
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_charisma_barter
-    DialogueNode{192, 6, DialogueShow::Text},  // ask_depot
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_depot_tunnels
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_depot_cranes
-    DialogueNode{198, 2, DialogueShow::Fork},  // depot_gear_fork
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_depot_pass
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_depot_switch
-    DialogueNode{192, 6, DialogueShow::Text},  // lore_depot_welding
-    DialogueNode{200, 6, DialogueShow::Text},  // ask_hydroponics
-    DialogueNode{200, 6, DialogueShow::Text},  // lore_hydro_galleries
-    DialogueNode{200, 6, DialogueShow::Text},  // lore_hydro_sanlock
-    DialogueNode{206, 2, DialogueShow::Fork},  // hydro_gear_fork
-    DialogueNode{200, 6, DialogueShow::Text},  // lore_hydro_spore
-    DialogueNode{200, 6, DialogueShow::Text},  // lore_hydro_substrate
-    DialogueNode{200, 6, DialogueShow::Text},  // lore_hydro_lab
-    DialogueNode{208, 5, DialogueShow::Text},  // ask_conduit
-    DialogueNode{208, 5, DialogueShow::Text},  // lore_conduit_caissons
-    DialogueNode{208, 5, DialogueShow::Text},  // lore_conduit_pockets
-    DialogueNode{208, 5, DialogueShow::Text},  // lore_conduit_catwalks
-    DialogueNode{213, 3, DialogueShow::Fork},  // conduit_vet_fork
-    DialogueNode{208, 5, DialogueShow::Text},  // lore_conduit_vet
-    DialogueNode{208, 5, DialogueShow::Text},  // lore_conduit_diver
-    DialogueNode{208, 5, DialogueShow::Text},  // lore_conduit_rookie
-    DialogueNode{172, 18, DialogueShow::Text},  // route_collector_depot
-    DialogueNode{172, 18, DialogueShow::Text},  // route_depot_conduit
-    DialogueNode{172, 18, DialogueShow::Text},  // route_archive_hydro
-    DialogueNode{172, 18, DialogueShow::Text},  // route_hydro_khrushi
-    DialogueNode{216, 7, DialogueShow::Text},  // ask_standing
-    DialogueNode{223, 4, DialogueShow::Fork},  // relation_fork
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rel_trusted
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rel_friendly
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rel_hostile
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rel_neutral
-    DialogueNode{227, 6, DialogueShow::Fork},  // deed_fork
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_deed_healer
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_deed_killer
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_deed_robber
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_deed_brawler
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_deed_clean
-    DialogueNode{233, 3, DialogueShow::Fork},  // rank_fork
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rank_elder
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rank_seasoned
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_rank_green
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_ai2_kit
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_ammonia_field
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_fog_detector
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_radio_band
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_alarm_schedule
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_veretar_probe
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_epoxy_seal
-    DialogueNode{89, 10, DialogueShow::Text},  // lore_starter_coil
-    DialogueNode{0, 16, DialogueShow::Text},  // lore_nest_warn
-    DialogueNode{146, 7, DialogueShow::Text},  // lore_boiler_stoker_ack
-    DialogueNode{163, 7, DialogueShow::Text},  // lore_archive_sysop_ack
-    DialogueNode{0, 16, DialogueShow::Text},  // lore_hs
-    DialogueNode{172, 18, DialogueShow::Text},  // brief_faction
-    DialogueNode{262, 6, DialogueShow::Text},  // react_note_khrushi
-    DialogueNode{146, 7, DialogueShow::Text},  // react_note_boiler
-    DialogueNode{163, 7, DialogueShow::Text},  // react_note_archive
-    DialogueNode{155, 6, DialogueShow::Text},  // react_note_collector
-    DialogueNode{200, 6, DialogueShow::Text},  // react_note_hydro
-    DialogueNode{272, 12, DialogueShow::Text},  // react_note_infirmary
-    DialogueNode{272, 12, DialogueShow::Text},  // react_note_substation
-    DialogueNode{192, 6, DialogueShow::Text},  // react_note_depot
-    DialogueNode{262, 6, DialogueShow::Text},  // react_note_padic
-    DialogueNode{125, 19, DialogueShow::Text},  // react_note_blame
-    DialogueNode{236, 13, DialogueShow::Text},  // ask_status
-    DialogueNode{236, 13, DialogueShow::Text},  // status_calm
-    DialogueNode{249, 13, DialogueShow::Text},  // ask_gear_tips
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_bunker_lantern
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_soldering_iron
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_cultist_robe
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_heavy_armor
-    DialogueNode{262, 6, DialogueShow::Text},  // ask_floors_living
-    DialogueNode{268, 4, DialogueShow::Text},  // ask_floors_industrial
-    DialogueNode{272, 12, DialogueShow::Text},  // ask_floors_upper
-    DialogueNode{284, 10, DialogueShow::Text},  // ask_floors_deep
-    DialogueNode{272, 12, DialogueShow::Text},  // lore_infirmary
-    DialogueNode{272, 12, DialogueShow::Text},  // lore_substation
-    DialogueNode{284, 10, DialogueShow::Text},  // lore_metro
-    DialogueNode{284, 10, DialogueShow::Text},  // lore_reactor
-    DialogueNode{284, 10, DialogueShow::Text},  // lore_slaughterhouse
-    DialogueNode{236, 13, DialogueShow::Text},  // kitchen_talk
-    DialogueNode{294, 6, DialogueShow::Fork},  // partner_faction_fork
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_who_citizens
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_who_liquidators
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_who_cultists
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_who_scientists
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_who_wild
-    DialogueNode{300, 4, DialogueShow::Text},  // ask_metro
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_metro_marble
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_metro_vagons
-    DialogueNode{300, 4, DialogueShow::Text},  // lore_metro_zavaly
-    DialogueNode{304, 4, DialogueShow::Text},  // ask_reactor
-    DialogueNode{304, 4, DialogueShow::Text},  // lore_reactor_bshu
-    DialogueNode{304, 4, DialogueShow::Text},  // lore_reactor_moat
-    DialogueNode{304, 4, DialogueShow::Text},  // lore_reactor_dose
-    DialogueNode{308, 5, DialogueShow::Text},  // ask_upper_floors
-    DialogueNode{313, 4, DialogueShow::Text},  // ask_infirmary
-    DialogueNode{313, 4, DialogueShow::Text},  // lore_infirmary_quarantine
-    DialogueNode{313, 4, DialogueShow::Text},  // lore_infirmary_autoclave
-    DialogueNode{313, 4, DialogueShow::Text},  // lore_infirmary_storage
-    DialogueNode{317, 4, DialogueShow::Text},  // ask_substation
-    DialogueNode{317, 4, DialogueShow::Text},  // lore_substation_oil
-    DialogueNode{317, 4, DialogueShow::Text},  // lore_substation_cables
-    DialogueNode{317, 4, DialogueShow::Text},  // lore_substation_rust_tin
-    DialogueNode{321, 7, DialogueShow::Text},  // ask_bazaar
-    DialogueNode{321, 7, DialogueShow::Text},  // lore_bazaar_shanghai
-    DialogueNode{321, 7, DialogueShow::Text},  // lore_bazaar_lavki
-    DialogueNode{321, 7, DialogueShow::Text},  // lore_bazaar_lathe
-    DialogueNode{321, 7, DialogueShow::Text},  // lore_bazaar_smuggle
-    DialogueNode{328, 4, DialogueShow::Text},  // ask_slaughterhouse
-    DialogueNode{328, 4, DialogueShow::Text},  // lore_slaughter_drains
-    DialogueNode{328, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
-    DialogueNode{328, 4, DialogueShow::Text},  // lore_slaughter_water
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_pseudolift
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_samosbor_kinds
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_stone_threats
-    DialogueNode{332, 3, DialogueShow::Text},  // hermetic_panic
-    DialogueNode{335, 2, DialogueShow::Text},  // hermetic_debate
-    DialogueNode{284, 10, DialogueShow::Text},  // lore_cryo_vault
-    DialogueNode{272, 12, DialogueShow::Text},  // lore_upper_new
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_seam_gifts
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_axes
-    DialogueNode{337, 4, DialogueShow::Text},  // ask_clinic_lab
-    DialogueNode{337, 4, DialogueShow::Text},  // lore_clinic_chambers
-    DialogueNode{337, 4, DialogueShow::Text},  // lore_clinic_acid_s2
-    DialogueNode{337, 4, DialogueShow::Text},  // lore_clinic_contract
-    DialogueNode{341, 4, DialogueShow::Text},  // ask_vent_tower
-    DialogueNode{341, 4, DialogueShow::Text},  // lore_vent_shafts
-    DialogueNode{341, 4, DialogueShow::Text},  // lore_vent_speed_route
-    DialogueNode{341, 4, DialogueShow::Text},  // lore_vent_relay_secret
-    DialogueNode{345, 4, DialogueShow::Text},  // ask_laundry
-    DialogueNode{345, 4, DialogueShow::Text},  // lore_laundry_decon
-    DialogueNode{345, 4, DialogueShow::Text},  // lore_laundry_acid_chem
-    DialogueNode{345, 4, DialogueShow::Text},  // lore_laundry_stash_s1
-    DialogueNode{349, 4, DialogueShow::Text},  // ask_cantina
-    DialogueNode{349, 4, DialogueShow::Text},  // lore_cantina_hall
-    DialogueNode{349, 4, DialogueShow::Text},  // lore_cantina_barter_deal
-    DialogueNode{349, 4, DialogueShow::Text},  // lore_cantina_cold_stash
-    DialogueNode{353, 5, DialogueShow::Text},  // ask_cryo_vault
-    DialogueNode{353, 5, DialogueShow::Text},  // lore_cryo_tanks
-    DialogueNode{353, 5, DialogueShow::Text},  // lore_cryo_filters
-    DialogueNode{353, 5, DialogueShow::Text},  // lore_cryo_t3_secret
-    DialogueNode{353, 5, DialogueShow::Text},  // lore_cryo_rush
-    DialogueNode{321, 7, DialogueShow::Text},  // lore_bazaar_cha4
-    DialogueNode{321, 7, DialogueShow::Text},  // lore_bazaar_cha6
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_deep_will6
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_deep_end6
-    DialogueNode{125, 19, DialogueShow::Text},  // lore_deep_vit6
-    DialogueNode{172, 18, DialogueShow::Text},  // route_clinic_cryo
-    DialogueNode{172, 18, DialogueShow::Text},  // route_vent_boiler
-    DialogueNode{172, 18, DialogueShow::Text},  // route_laundry_collector
-    DialogueNode{172, 18, DialogueShow::Text},  // route_cantina_bazaar
-    DialogueNode{0, 16, DialogueShow::Text},  // react_firearm
-    DialogueNode{358, 2, DialogueShow::Fork},  // supply_fork
-    DialogueNode{0, 16, DialogueShow::Text},  // react_no_filter
-    DialogueNode{0, 16, DialogueShow::Text},  // react_no_water
-    DialogueNode{0, 16, DialogueShow::Text},  // react_blood_trail
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_first_hour
-    DialogueNode{99, 18, DialogueShow::Text},  // lore_desire_barter
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_first_gun
-    DialogueNode{249, 13, DialogueShow::Text},  // lore_arms_tier
-    DialogueNode{360, 2, DialogueShow::Fork},  // q_settle
-    DialogueNode{0, 16, DialogueShow::Text},  // q_even
-    DialogueNode{216, 7, DialogueShow::Text},  // lore_deed_debtor
-    DialogueNode{362, 8, DialogueShow::Fork},  // meeting_entry_fork
-    DialogueNode{370, 5, DialogueShow::Text},  // olga_meeting
-    DialogueNode{370, 5, DialogueShow::Text},  // olga_aftermath
-    DialogueNode{375, 5, DialogueShow::Text},  // yakov_meeting
-    DialogueNode{375, 5, DialogueShow::Text},  // yakov_samosbor
-    DialogueNode{380, 3, DialogueShow::Text},  // viktor_meeting
-    DialogueNode{380, 3, DialogueShow::Text},  // viktor_papers
-    DialogueNode{383, 3, DialogueShow::Text},  // mother_meeting
-    DialogueNode{386, 3, DialogueShow::Text},  // chief_meeting
-    DialogueNode{389, 3, DialogueShow::Text},  // sergeant_meeting
-    DialogueNode{392, 3, DialogueShow::Text},  // supervisor_meeting
+    DialogueNode{0, 15, DialogueShow::Text},  // meeting
+    DialogueNode{0, 15, DialogueShow::Text},  // chat
+    DialogueNode{15, 12, DialogueShow::Fork},  // quest
+    DialogueNode{0, 15, DialogueShow::Text},  // q_silent
+    DialogueNode{27, 2, DialogueShow::Fork},  // q_idle
+    DialogueNode{0, 15, DialogueShow::Text},  // q_nowork
+    DialogueNode{0, 15, DialogueShow::Text},  // q_broke
+    DialogueNode{0, 15, DialogueShow::Text},  // q_ask_heal
+    DialogueNode{0, 15, DialogueShow::Text},  // q_ask_water
+    DialogueNode{0, 15, DialogueShow::Text},  // q_ask_food
+    DialogueNode{0, 15, DialogueShow::Text},  // q_ask_ammo
+    DialogueNode{0, 15, DialogueShow::Text},  // q_ask_gear
+    DialogueNode{0, 15, DialogueShow::Text},  // q_wait
+    DialogueNode{0, 15, DialogueShow::Text},  // q_done
+    DialogueNode{0, 15, DialogueShow::Text},  // q_owed
+    DialogueNode{0, 15, DialogueShow::Text},  // q_rest
+    DialogueNode{0, 15, DialogueShow::Text},  // q_notgiven
+    DialogueNode{0, 15, DialogueShow::Text},  // samosbor_warn
+    DialogueNode{200, 13, DialogueShow::Text},  // gasmask_ack
+    DialogueNode{200, 13, DialogueShow::Text},  // liq_armor_ack
+    DialogueNode{200, 13, DialogueShow::Text},  // hermetic_talk
+    DialogueNode{200, 13, DialogueShow::Text},  // gas_warn
+    DialogueNode{200, 13, DialogueShow::Text},  // smoke_warn
+    DialogueNode{200, 13, DialogueShow::Text},  // flood_warn
+    DialogueNode{29, 14, DialogueShow::Text},  // ask_block
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_floor
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_filters
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_missing
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_samples
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_smuggle
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_hermetic
+    DialogueNode{29, 14, DialogueShow::Text},  // lore_shortcuts
+    DialogueNode{43, 10, DialogueShow::Text},  // ask_floors
+    DialogueNode{226, 6, DialogueShow::Text},  // lore_padic
+    DialogueNode{226, 6, DialogueShow::Text},  // lore_khrushi
+    DialogueNode{248, 10, DialogueShow::Text},  // lore_blame
+    DialogueNode{43, 10, DialogueShow::Text},  // lore_lifts
+    DialogueNode{53, 10, DialogueShow::Text},  // ask_infra
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_power
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_pipes
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_vent
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_bunker
+    DialogueNode{63, 18, DialogueShow::Text},  // ask_survival
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_medpost
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_barter_prices
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_craft_benches
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_samosbor_signs
+    DialogueNode{0, 15, DialogueShow::Text},  // samosbor_warn_talk
+    DialogueNode{81, 2, DialogueShow::Fork},  // unmasked_fork
+    DialogueNode{200, 13, DialogueShow::Text},  // gas_unmasked_warn
+    DialogueNode{200, 13, DialogueShow::Text},  // smoke_unmasked_warn
+    DialogueNode{83, 2, DialogueShow::Fork},  // station_fork
+    DialogueNode{200, 13, DialogueShow::Text},  // workshop_talk
+    DialogueNode{200, 13, DialogueShow::Text},  // medbay_talk
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_flashlight
+    DialogueNode{85, 2, DialogueShow::Fork},  // tools_fork
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_wrench
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_crowbar
+    DialogueNode{87, 2, DialogueShow::Fork},  // rig_fork
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_scout_rig
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_heavy_rig
+    DialogueNode{89, 19, DialogueShow::Text},  // ask_deep
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_will_seam
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_signals
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_blame_core
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_endurance
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_vitality
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_survivor
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_instinct
+    DialogueNode{43, 10, DialogueShow::Text},  // lore_upper_beams
+    DialogueNode{43, 10, DialogueShow::Text},  // lore_shaft_jumps
+    DialogueNode{108, 2, DialogueShow::Fork},  // breach_fork
+    DialogueNode{43, 10, DialogueShow::Text},  // lore_breach_agility
+    DialogueNode{43, 10, DialogueShow::Text},  // lore_breach_force
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_heavy_seal
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_no_gasmask
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_no_chem_gear
+    DialogueNode{110, 7, DialogueShow::Text},  // ask_boiler
+    DialogueNode{110, 7, DialogueShow::Text},  // lore_boiler_steam
+    DialogueNode{110, 7, DialogueShow::Text},  // lore_boiler_mains
+    DialogueNode{117, 2, DialogueShow::Fork},  // boiler_gear_fork
+    DialogueNode{110, 7, DialogueShow::Text},  // lore_boiler_valve
+    DialogueNode{110, 7, DialogueShow::Text},  // lore_boiler_manometer
+    DialogueNode{110, 7, DialogueShow::Text},  // lore_boiler_shift
+    DialogueNode{119, 6, DialogueShow::Text},  // ask_collector
+    DialogueNode{119, 6, DialogueShow::Text},  // lore_collector_acid
+    DialogueNode{119, 6, DialogueShow::Text},  // lore_collector_divers
+    DialogueNode{125, 2, DialogueShow::Fork},  // collector_gear_fork
+    DialogueNode{119, 6, DialogueShow::Text},  // lore_collector_diver_tag
+    DialogueNode{119, 6, DialogueShow::Text},  // lore_collector_impeller
+    DialogueNode{119, 6, DialogueShow::Text},  // lore_collector_acid_warn
+    DialogueNode{127, 7, DialogueShow::Text},  // ask_archive
+    DialogueNode{127, 7, DialogueShow::Text},  // lore_archive_evm
+    DialogueNode{127, 7, DialogueShow::Text},  // lore_archive_cryo
+    DialogueNode{134, 2, DialogueShow::Fork},  // archive_gear_fork
+    DialogueNode{127, 7, DialogueShow::Text},  // lore_archive_permit
+    DialogueNode{127, 7, DialogueShow::Text},  // lore_archive_board
+    DialogueNode{127, 7, DialogueShow::Text},  // lore_archive_vault
+    DialogueNode{136, 18, DialogueShow::Text},  // ask_routes
+    DialogueNode{136, 18, DialogueShow::Text},  // route_khrushi_boiler
+    DialogueNode{136, 18, DialogueShow::Text},  // route_boiler_collector
+    DialogueNode{136, 18, DialogueShow::Text},  // route_collector_padic
+    DialogueNode{136, 18, DialogueShow::Text},  // route_padic_blame
+    DialogueNode{136, 18, DialogueShow::Text},  // route_blame_archive
+    DialogueNode{136, 18, DialogueShow::Text},  // route_archive_khrushi
+    DialogueNode{154, 2, DialogueShow::Fork},  // hazard_gasfire_fork
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_methane_warn
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_fire_warn
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_aftermath_check
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_acid_survival
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_charisma_barter
+    DialogueNode{156, 6, DialogueShow::Text},  // ask_depot
+    DialogueNode{156, 6, DialogueShow::Text},  // lore_depot_tunnels
+    DialogueNode{156, 6, DialogueShow::Text},  // lore_depot_cranes
+    DialogueNode{162, 2, DialogueShow::Fork},  // depot_gear_fork
+    DialogueNode{156, 6, DialogueShow::Text},  // lore_depot_pass
+    DialogueNode{156, 6, DialogueShow::Text},  // lore_depot_switch
+    DialogueNode{156, 6, DialogueShow::Text},  // lore_depot_welding
+    DialogueNode{164, 6, DialogueShow::Text},  // ask_hydroponics
+    DialogueNode{164, 6, DialogueShow::Text},  // lore_hydro_galleries
+    DialogueNode{164, 6, DialogueShow::Text},  // lore_hydro_sanlock
+    DialogueNode{170, 2, DialogueShow::Fork},  // hydro_gear_fork
+    DialogueNode{164, 6, DialogueShow::Text},  // lore_hydro_spore
+    DialogueNode{164, 6, DialogueShow::Text},  // lore_hydro_substrate
+    DialogueNode{164, 6, DialogueShow::Text},  // lore_hydro_lab
+    DialogueNode{172, 5, DialogueShow::Text},  // ask_conduit
+    DialogueNode{172, 5, DialogueShow::Text},  // lore_conduit_caissons
+    DialogueNode{172, 5, DialogueShow::Text},  // lore_conduit_pockets
+    DialogueNode{172, 5, DialogueShow::Text},  // lore_conduit_catwalks
+    DialogueNode{177, 3, DialogueShow::Fork},  // conduit_vet_fork
+    DialogueNode{172, 5, DialogueShow::Text},  // lore_conduit_vet
+    DialogueNode{172, 5, DialogueShow::Text},  // lore_conduit_diver
+    DialogueNode{172, 5, DialogueShow::Text},  // lore_conduit_rookie
+    DialogueNode{136, 18, DialogueShow::Text},  // route_collector_depot
+    DialogueNode{136, 18, DialogueShow::Text},  // route_depot_conduit
+    DialogueNode{136, 18, DialogueShow::Text},  // route_archive_hydro
+    DialogueNode{136, 18, DialogueShow::Text},  // route_hydro_khrushi
+    DialogueNode{180, 7, DialogueShow::Text},  // ask_standing
+    DialogueNode{187, 4, DialogueShow::Fork},  // relation_fork
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rel_trusted
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rel_friendly
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rel_hostile
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rel_neutral
+    DialogueNode{191, 6, DialogueShow::Fork},  // deed_fork
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_deed_healer
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_deed_killer
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_deed_robber
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_deed_brawler
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_deed_clean
+    DialogueNode{197, 3, DialogueShow::Fork},  // rank_fork
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rank_elder
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rank_seasoned
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_rank_green
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_ai2_kit
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_ammonia_field
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_fog_detector
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_radio_band
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_alarm_schedule
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_veretar_probe
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_epoxy_seal
+    DialogueNode{53, 10, DialogueShow::Text},  // lore_starter_coil
+    DialogueNode{0, 15, DialogueShow::Text},  // lore_nest_warn
+    DialogueNode{110, 7, DialogueShow::Text},  // lore_boiler_stoker_ack
+    DialogueNode{127, 7, DialogueShow::Text},  // lore_archive_sysop_ack
+    DialogueNode{0, 15, DialogueShow::Text},  // lore_hs
+    DialogueNode{136, 18, DialogueShow::Text},  // brief_faction
+    DialogueNode{226, 6, DialogueShow::Text},  // react_note_khrushi
+    DialogueNode{110, 7, DialogueShow::Text},  // react_note_boiler
+    DialogueNode{127, 7, DialogueShow::Text},  // react_note_archive
+    DialogueNode{119, 6, DialogueShow::Text},  // react_note_collector
+    DialogueNode{164, 6, DialogueShow::Text},  // react_note_hydro
+    DialogueNode{236, 12, DialogueShow::Text},  // react_note_infirmary
+    DialogueNode{236, 12, DialogueShow::Text},  // react_note_substation
+    DialogueNode{156, 6, DialogueShow::Text},  // react_note_depot
+    DialogueNode{226, 6, DialogueShow::Text},  // react_note_padic
+    DialogueNode{89, 19, DialogueShow::Text},  // react_note_blame
+    DialogueNode{200, 13, DialogueShow::Text},  // ask_status
+    DialogueNode{200, 13, DialogueShow::Text},  // status_calm
+    DialogueNode{213, 13, DialogueShow::Text},  // ask_gear_tips
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_bunker_lantern
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_soldering_iron
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_cultist_robe
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_heavy_armor
+    DialogueNode{226, 6, DialogueShow::Text},  // ask_floors_living
+    DialogueNode{232, 4, DialogueShow::Text},  // ask_floors_industrial
+    DialogueNode{236, 12, DialogueShow::Text},  // ask_floors_upper
+    DialogueNode{248, 10, DialogueShow::Text},  // ask_floors_deep
+    DialogueNode{236, 12, DialogueShow::Text},  // lore_infirmary
+    DialogueNode{236, 12, DialogueShow::Text},  // lore_substation
+    DialogueNode{248, 10, DialogueShow::Text},  // lore_metro
+    DialogueNode{248, 10, DialogueShow::Text},  // lore_reactor
+    DialogueNode{248, 10, DialogueShow::Text},  // lore_slaughterhouse
+    DialogueNode{200, 13, DialogueShow::Text},  // kitchen_talk
+    DialogueNode{258, 6, DialogueShow::Fork},  // partner_faction_fork
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_who_citizens
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_who_liquidators
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_who_cultists
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_who_scientists
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_who_wild
+    DialogueNode{264, 4, DialogueShow::Text},  // ask_metro
+    DialogueNode{264, 4, DialogueShow::Text},  // lore_metro_marble
+    DialogueNode{264, 4, DialogueShow::Text},  // lore_metro_vagons
+    DialogueNode{264, 4, DialogueShow::Text},  // lore_metro_zavaly
+    DialogueNode{268, 4, DialogueShow::Text},  // ask_reactor
+    DialogueNode{268, 4, DialogueShow::Text},  // lore_reactor_bshu
+    DialogueNode{268, 4, DialogueShow::Text},  // lore_reactor_moat
+    DialogueNode{268, 4, DialogueShow::Text},  // lore_reactor_dose
+    DialogueNode{272, 5, DialogueShow::Text},  // ask_upper_floors
+    DialogueNode{277, 4, DialogueShow::Text},  // ask_infirmary
+    DialogueNode{277, 4, DialogueShow::Text},  // lore_infirmary_quarantine
+    DialogueNode{277, 4, DialogueShow::Text},  // lore_infirmary_autoclave
+    DialogueNode{277, 4, DialogueShow::Text},  // lore_infirmary_storage
+    DialogueNode{281, 4, DialogueShow::Text},  // ask_substation
+    DialogueNode{281, 4, DialogueShow::Text},  // lore_substation_oil
+    DialogueNode{281, 4, DialogueShow::Text},  // lore_substation_cables
+    DialogueNode{281, 4, DialogueShow::Text},  // lore_substation_rust_tin
+    DialogueNode{285, 7, DialogueShow::Text},  // ask_bazaar
+    DialogueNode{285, 7, DialogueShow::Text},  // lore_bazaar_shanghai
+    DialogueNode{285, 7, DialogueShow::Text},  // lore_bazaar_lavki
+    DialogueNode{285, 7, DialogueShow::Text},  // lore_bazaar_lathe
+    DialogueNode{285, 7, DialogueShow::Text},  // lore_bazaar_smuggle
+    DialogueNode{292, 4, DialogueShow::Text},  // ask_slaughterhouse
+    DialogueNode{292, 4, DialogueShow::Text},  // lore_slaughter_drains
+    DialogueNode{292, 4, DialogueShow::Text},  // lore_slaughter_blood_acid
+    DialogueNode{292, 4, DialogueShow::Text},  // lore_slaughter_water
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_pseudolift
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_samosbor_kinds
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_stone_threats
+    DialogueNode{296, 3, DialogueShow::Text},  // hermetic_panic
+    DialogueNode{299, 2, DialogueShow::Text},  // hermetic_debate
+    DialogueNode{248, 10, DialogueShow::Text},  // lore_cryo_vault
+    DialogueNode{236, 12, DialogueShow::Text},  // lore_upper_new
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_seam_gifts
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_axes
+    DialogueNode{301, 4, DialogueShow::Text},  // ask_clinic_lab
+    DialogueNode{301, 4, DialogueShow::Text},  // lore_clinic_chambers
+    DialogueNode{301, 4, DialogueShow::Text},  // lore_clinic_acid_s2
+    DialogueNode{301, 4, DialogueShow::Text},  // lore_clinic_contract
+    DialogueNode{305, 4, DialogueShow::Text},  // ask_vent_tower
+    DialogueNode{305, 4, DialogueShow::Text},  // lore_vent_shafts
+    DialogueNode{305, 4, DialogueShow::Text},  // lore_vent_speed_route
+    DialogueNode{305, 4, DialogueShow::Text},  // lore_vent_relay_secret
+    DialogueNode{309, 4, DialogueShow::Text},  // ask_laundry
+    DialogueNode{309, 4, DialogueShow::Text},  // lore_laundry_decon
+    DialogueNode{309, 4, DialogueShow::Text},  // lore_laundry_acid_chem
+    DialogueNode{309, 4, DialogueShow::Text},  // lore_laundry_stash_s1
+    DialogueNode{313, 4, DialogueShow::Text},  // ask_cantina
+    DialogueNode{313, 4, DialogueShow::Text},  // lore_cantina_hall
+    DialogueNode{313, 4, DialogueShow::Text},  // lore_cantina_barter_deal
+    DialogueNode{313, 4, DialogueShow::Text},  // lore_cantina_cold_stash
+    DialogueNode{317, 5, DialogueShow::Text},  // ask_cryo_vault
+    DialogueNode{317, 5, DialogueShow::Text},  // lore_cryo_tanks
+    DialogueNode{317, 5, DialogueShow::Text},  // lore_cryo_filters
+    DialogueNode{317, 5, DialogueShow::Text},  // lore_cryo_t3_secret
+    DialogueNode{317, 5, DialogueShow::Text},  // lore_cryo_rush
+    DialogueNode{285, 7, DialogueShow::Text},  // lore_bazaar_cha4
+    DialogueNode{285, 7, DialogueShow::Text},  // lore_bazaar_cha6
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_deep_will6
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_deep_end6
+    DialogueNode{89, 19, DialogueShow::Text},  // lore_deep_vit6
+    DialogueNode{136, 18, DialogueShow::Text},  // route_clinic_cryo
+    DialogueNode{136, 18, DialogueShow::Text},  // route_vent_boiler
+    DialogueNode{136, 18, DialogueShow::Text},  // route_laundry_collector
+    DialogueNode{136, 18, DialogueShow::Text},  // route_cantina_bazaar
+    DialogueNode{0, 15, DialogueShow::Text},  // react_firearm
+    DialogueNode{322, 2, DialogueShow::Fork},  // supply_fork
+    DialogueNode{0, 15, DialogueShow::Text},  // react_no_filter
+    DialogueNode{0, 15, DialogueShow::Text},  // react_no_water
+    DialogueNode{0, 15, DialogueShow::Text},  // react_blood_trail
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_first_hour
+    DialogueNode{63, 18, DialogueShow::Text},  // lore_desire_barter
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_first_gun
+    DialogueNode{213, 13, DialogueShow::Text},  // lore_arms_tier
+    DialogueNode{324, 2, DialogueShow::Fork},  // q_settle
+    DialogueNode{0, 15, DialogueShow::Text},  // q_even
+    DialogueNode{180, 7, DialogueShow::Text},  // lore_deed_debtor
+    DialogueNode{326, 8, DialogueShow::Fork},  // meeting_entry_fork
+    DialogueNode{334, 5, DialogueShow::Text},  // olga_meeting
+    DialogueNode{334, 5, DialogueShow::Text},  // olga_aftermath
+    DialogueNode{339, 5, DialogueShow::Text},  // yakov_meeting
+    DialogueNode{339, 5, DialogueShow::Text},  // yakov_samosbor
+    DialogueNode{344, 3, DialogueShow::Text},  // viktor_meeting
+    DialogueNode{344, 3, DialogueShow::Text},  // viktor_papers
+    DialogueNode{347, 3, DialogueShow::Text},  // mother_meeting
+    DialogueNode{350, 3, DialogueShow::Text},  // chief_meeting
+    DialogueNode{353, 3, DialogueShow::Text},  // sergeant_meeting
+    DialogueNode{356, 3, DialogueShow::Text},  // supervisor_meeting
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -375,28 +353,8 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "q_owed",
     "q_rest",
     "q_notgiven",
-    "play",
-    "dice",
-    "d_partner",
-    "d_self",
-    "d_turn",
-    "d_roll",
-    "d_rolled",
-    "d_bust",
-    "d_hold",
-    "d_win",
-    "d_lose",
-    "d_draw",
-    "d_leave",
-    "d_lost",
     "samosbor_warn",
     "gasmask_ack",
-    "dice31",
-    "d31_turn",
-    "d31_roll",
-    "d31_rolled",
-    "d31_hold",
-    "d31_leave",
     "liq_armor_ack",
     "hermetic_talk",
     "gas_warn",
@@ -685,28 +643,8 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {"Я про долг помню, {debt} ₽ за мной. Посмотри на полке, может, пригодится чего.", "За тобой ещё числится {debt} ₽, забирай товаром, я лишнего не держу.", "Не забыто: {debt} ₽ за порогом лежат для тебя. Выбирай.", "Кредит в силе, {debt} ₽ на вас записано, посмотрите в ящике, что там осталось.", "Про {debt} ₽ я помню и не кину, так что забирай барахло на всю сумму.", nullptr, nullptr, "За мной ещё {debt} ₽, глянь что взять в обмене."},  // q_owed
     {"Ой, да у нас сейчас вроде всё есть, спасибо тебе. Посиди, если устал.", "На сейчас всё закрыто, ничего не надо, иди по своим делам.", "Сегодня всего вдосталь и тишина ровная, заглянешь к нам завтра.", "С этим уже разобрались, руки свободны, подойдите после пересменки.", "Ничего от тебя сейчас не надо, ступай.", nullptr, nullptr, "Спасибо, пока всего хватает... Заходи чуть позже."},  // q_rest
     {"Сними сначала {item} с себя, ну или обожди, у меня тут и положить некуда.", "Сними снаряжение с себя или подожди, у меня разгрузка под завязку набита.", "Пока {item} на тебе, рука не возьмёт, да и мешок мой полон до края.", "Освободите {item} из слота или подождите, мне положить буквально некуда.", "Скинь {item} с себя или не суй под нос, я сам весь набитый стою.", nullptr, nullptr, "Не выходит забрать: либо {item} на тебе надето, либо у меня сумка полная."},  // q_notgiven
-    {"Давайте перекинемся у трубы, хоть отвлечёмся. Только не мухлевать!", "Пока тихо на пролёте, можно перекинуться разок, устав не велит, да кто тут смотрит?", "Садись, поглядим, как кость ляжет, она в тишине редко врёт.", "Короткая партия голову проветривает лучше спирта. Начнём?", "Сыграем, если мелочь не жмёт, только в долг я не играю, сразу говорю.", nullptr, nullptr, "Кости кинуть можно, ставь на стол и без всяких фокусов."},  // play
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice
-    {"Карман пустой совсем, даже на коробок спичек нету... Прости, в другой раз.", "Пусто у меня, ноль в кармане, а в долг я кости не кидаю.", "Мешок пустой, а на голый бетон кости не кладут.", "Последнюю мелочь вчера отдал, ставить нечего. Попозже приходите.", "У самого ни гроша за душой, на интерес метать не буду.", nullptr, nullptr, "У меня сейчас пусто, ставить нечего."},  // d_partner
-    {"Так у тебя самого в кармане пусто! Подкопи мелочи и приходи.", "Без ставки стол не открываем, сначала найди рубли.", "Приходи тогда, когда будет что положить рядом с костями.", "Нечем крыть ставку, время зря тратить не будем.", "С пустым карманом сюда не лезь... Найдёшь чем крыть, тогда садись.", nullptr, nullptr, "Тебе ставить нечего, сначала поднакопи."},  // d_self
-    {"Ставка {stake} ₽. Собираем до двадцати одного, кидай первый.", "Кон {stake} ₽, предел двадцать один, твой бросок.", "На столе {stake} ₽, идём к двадцати одному, начинай.", "Поставлено {stake} ₽, потолок двадцать один, бросайте.", "В банке {stake} ₽, играем до двадцати одного, мечи.", nullptr, nullptr, "На кону {stake} ₽, бросай кости, идём до двадцати одного."},  // d_turn
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_roll
-    {"Легло {a} и {b}, всего {my}. Будешь ещё брать?", "У тебя {a} плюс {b}, итого {my}. Добираешь или хватит?", "Кость дала {a} и {b}, у тебя {my}. Остановишься?", "Вышло {a} и {b}, сумма {my}. Продолжите?", "Накинул {a} и {b}, вышло {my}, смотри не перегни.", nullptr, nullptr, "Выпало {a} и {b}, на руках {my}. Берёшь ещё?"},  // d_rolled
-    {"Ой, {a} и {b} дают {my}, перебор! Жаль, а {paid} ₽ ушли.", "Вышло {a} и {b}, всего {my}, это перебор, {paid} ₽ списываем.", "Перебрал, {a} и {b} легли на {my}, ставка {paid} ₽ осталась на столе.", "Сумма {my} после {a} и {b}, перебор, так что {paid} ₽ переходят ко мне.", "{a} и {b}, итого {my}! Перебор, гони {paid} ₽.", nullptr, nullptr, "Выпало {a} и {b}, итого {my}, перебор, отдал {paid} ₽."},  // d_bust
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_hold
-    {"У меня {their}, твои {my} старше! Забирай +{paid} ₽, фартовый ты.", "{their} против твоих {my}. Выиграл честно, забирай +{paid} ₽.", "{their} к твоим {my}. Кости нынче на твоей стороне: +{paid} ₽.", "{their} против {my}. Ошибка не в мою пользу, забирайте +{paid} ₽.", "Мои {their} слабее {my}. Ладно, бери +{paid} ₽, только не свети ими в коридоре.", nullptr, nullptr, "У меня {their}, у тебя {my}, твоя взяла: +{paid} ₽."},  // d_win
-    {"Мои {their} бьют твои {my}, извини уж, {paid} ₽ забираю себе.", "{their} против твоих {my}. Твои {paid} ₽ переходят сюда.", "{their} к {my}. Отдай {paid} ₽, костям возражать не принято.", "{their} против {my}. Выборка сошлась на мне, {paid} ₽ мои.", "Мои {their} против твоих {my}, так что выкладывай {paid} ₽ живо.", nullptr, nullptr, "У меня {their}, у тебя {my}, ставка {paid} ₽ ушла."},  // d_lose
-    {"{my} и {their}, поровну! Ну хоть никто не в обиде.", "{my} на {their}, ничья. Разбираем ставки обратно.", "{my} против {their}, чаши вровень. Бери своё назад.", "{my} на {their}, паритет. Деньги возвращаю.", "{my} на {their}, ровняк. Забирай своё, расходимся.", nullptr, nullptr, "{my} на {their}, ровня. Каждый при своих."},  // d_draw
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_leave
-    {"Ушёл не доиграв? Тогда {paid} ₽ на столе мои.", "Бросил кон до счёта, {paid} ₽ остаются у поста.", "Ушёл из круга раньше срока, вот ставка {paid} ₽ и осталась здесь.", "Прервали партию самовольно, значит {paid} ₽ мои.", "Сбежал с кона? Тогда {paid} ₽ я забираю, и не ной.", nullptr, nullptr, "Бросил игру на полпути, ставка {paid} ₽ пропала."},  // d_lost
     {"Господи, началось! Бросай всё и беги к гермопосту, дверь в квартире не держит!", "Активная тревога! Сворачиваемся к ближайшей створке, время пошло!", "Швы открылись и воздух потяжелел. Уходи за сталь, пока коридор не встал дыбом.", "Волна пошла по вентиляции! Бегом в гермотамбур, всё бросайте!", "Воет, тварь! Ноги в руки и за герму, я ждать не буду!", nullptr, nullptr, "Слышишь сирену?! Беги за ближайшую гермодверь, туман уже в шахтах!"},  // samosbor_warn
     {"ИП-4 на лице... Завидую, у нас в подъезде на весь дом два старых фильтра осталось.", "Штатный ИП-4, сидит плотно. Не забывай менять патрон, когда дышать станет тяжело.", "Прячешь лицо за резиной и стеклом. Дышать так легче, а слышать других хуже.", "Изолирующий аппарат держит и хлор, и мелкую взвесь. Главное, за хоботом следите.", "Серьёзная маска, за такую на Базаре полсумки с тебя сдерут. Снимать не вздумай.", nullptr, nullptr, "Хороший противогаз на тебе, с ИП-4 хоть в газ лезь."},  // gasmask_ack
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice31
-    {"По-крупному играем, {stake} ₽ на кону, тянем до тридцати одного, кидай!", "Большой кон, {stake} ₽, потолок тридцать один, бросок.", "Глубокий счёт, {stake} ₽ на бетоне, идём до тридцати одного, начинай.", "Длинная партия до тридцати одного, ставка {stake} ₽. Ваш ход.", "Жирная ставка {stake} ₽, играем до тридцати одного, кидай.", nullptr, nullptr, "Крупный стол: ставка {stake} ₽, идём до тридцати одного."},  // d31_turn
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d31_roll
-    {"Легло {a} и {b}, уже {my} из тридцати одного. Рискнёшь ещё?", "Вышло {a} и {b}, в сумме {my} из тридцати одного.", "Показало {a} и {b}, на счету {my} из тридцати одного. Будешь ещё?", "Выпало {a} и {b}, итого {my}, потолок тридцать один. Продолжите?", "Накинул {a} и {b}, всего {my} из тридцати одного. Дальше?", nullptr, nullptr, "Выпало {a} и {b}, всего {my} из тридцати одного."},  // d31_rolled
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d31_hold
-    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d31_leave
     {"Ого, настоящий костюм зачистки! Ты, наверное, и в нижние пролёты ходишь?", "Нормальный комплект, хоть ремни подтяни у плеча. С таким спина меньше болит.", "Тяжёлая панцирная шкура. Грохочешь на весь этаж, бетон тебя за версту слышит.", "Пластины с пропиткой от щёлочи и газа, дорогая штука... Берегите манжеты.", "Толстая одёжка... Сразу видно, не с пустыми карманами ходишь. Приглядывай за спиной.", nullptr, nullptr, "Крепкая броня, в такой и под кислоту шагнуть не так страшно."},  // liq_armor_ack
     {"Фух, за толстой дверью хоть сердце отпускает. Сидишь как в банке, зато живой.", "Гермотамбур держит. Засов проверь и на стук снаружи не открывай, кто бы ни звал.", "Здесь стены не дышат и сквозняк не шепчет... Можно пересидеть в тишине.", "Контур герметичный, но воздух тут быстро кончается. Долго сидеть тоже нельзя.", "Крепкое железо, пуля не возьмёт. Лишь бы какие шутники снаружи засов не подпёрли.", nullptr, nullptr, "За гермодверью потише, только резинка по краю старая, сквозит."},  // hermetic_talk
     {"Глаза щиплет, ой! Бежим на лестницу вверх, тут опять трубу разорвало!", "Загазованность по низу! Плотнее маску и уходим к чистому шлюзу.", "Горький пар из подвала пошёл, не глотай его, уходи выше по маршу!", "Концентрация ядовитого облака растёт, без изоляции оставаться нельзя!", "Тьфу, аж горло скрутило! Валим отсюда, пока не попадали!", nullptr, nullptr, "Газ по полу стелется! Выходим выше, тут глаза выест."},  // gas_warn
@@ -978,401 +916,365 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 1},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 196},  // meeting
-    DialogueAnswer{{136, 137}, Deed{}, kDialogueAnyResult, 0, 284},  // meeting
-    DialogueAnswer{{138, 139}, Deed{}, kDialogueAnyResult, 0, 284},  // meeting
-    DialogueAnswer{{140, 141}, Deed{}, kDialogueAnyResult, 0, 284},  // meeting
-    DialogueAnswer{{142, 144}, Deed{}, kDialogueAnyResult, 0, 285},  // meeting
-    DialogueAnswer{{87, kNoCond}, Deed{}, kDialogueAnyResult, 0, 288},  // meeting
-    DialogueAnswer{{43, kNoCond}, Deed{}, kDialogueAnyResult, 0, 127},  // meeting
-    DialogueAnswer{{2, 3}, Deed{}, kDialogueAnyResult, 0, 17},  // meeting
-    DialogueAnswer{{28, kNoCond}, Deed{}, kDialogueAnyResult, 0, 31},  // meeting
-    DialogueAnswer{{35, kNoCond}, Deed{}, kDialogueAnyResult, 0, 67},  // meeting
-    DialogueAnswer{{80, kNoCond}, Deed{}, kDialogueAnyResult, 0, 248},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Silent), 0, 3},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::NoNeed), 0, 4},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedWounded), 0, 7},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedThirsty), 0, 8},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedHungry), 0, 9},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedNoAmmo), 0, 10},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedBroken), 0, 11},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Waiting), 0, 12},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Done), 0, 293},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Owed), 0, 14},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Resting), 0, 15},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::NotGiven), 0, 16},  // quest
-    DialogueAnswer{{4, kNoCond}, Deed{}, kDialogueAnyResult, 0, 6},  // q_idle
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 5},  // q_idle
-    DialogueAnswer{{2, 3}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 0u}, 0u, kVerbPlay}, kDialogueAnyResult, 0, 18},  // play
-    DialogueAnswer{{2, 3}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 1u}, 0u, kVerbPlay}, kDialogueAnyResult, 0, 33},  // play
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // play
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 21},  // dice
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 1, 0, 19},  // dice
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 2, 0, 20},  // dice
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 0u}, 0u, kVerbPlay}, kDialogueAnyResult, 1, 22},  // d_turn
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 0u}, 0u, kVerbPlay}, kDialogueAnyResult, 3, 29},  // d_turn
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 23},  // d_roll
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 1, 0, 24},  // d_roll
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 0u}, 0u, kVerbPlay}, kDialogueAnyResult, 1, 22},  // d_rolled
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 0u}, 0u, kVerbPlay}, kDialogueAnyResult, 2, 25},  // d_rolled
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 0u}, 0u, kVerbPlay}, kDialogueAnyResult, 3, 29},  // d_rolled
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 26},  // d_hold
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 1, 0, 27},  // d_hold
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 2, 0, 28},  // d_hold
-    DialogueAnswer{{2, 3}, Deed{}, kDialogueAnyResult, 0, 17},  // d_win
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // d_win
-    DialogueAnswer{{2, 3}, Deed{}, kDialogueAnyResult, 0, 17},  // d_lose
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // d_lose
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 30},  // d_leave
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 34},  // dice31
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 1, 0, 19},  // dice31
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 2, 0, 20},  // dice31
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 1u}, 0u, kVerbPlay}, kDialogueAnyResult, 1, 35},  // d31_turn
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 1u}, 0u, kVerbPlay}, kDialogueAnyResult, 3, 38},  // d31_turn
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 36},  // d31_roll
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 1, 0, 24},  // d31_roll
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 1u}, 0u, kVerbPlay}, kDialogueAnyResult, 1, 35},  // d31_rolled
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 1u}, 0u, kVerbPlay}, kDialogueAnyResult, 2, 37},  // d31_rolled
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{ObjectKind::Row, RowTable::Programs, 0, 1u}, 0u, kVerbPlay}, kDialogueAnyResult, 3, 38},  // d31_rolled
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 26},  // d31_hold
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 1, 0, 27},  // d31_hold
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 2, 0, 28},  // d31_hold
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, 0, 0, 30},  // d31_leave
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 45},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 46},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 47},  // ask_block
-    DialogueAnswer{{10, kNoCond}, Deed{}, kDialogueAnyResult, 0, 48},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 49},  // ask_block
-    DialogueAnswer{{7, kNoCond}, Deed{}, kDialogueAnyResult, 0, 50},  // ask_block
-    DialogueAnswer{{1, kNoCond}, Deed{}, kDialogueAnyResult, 0, 51},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 52},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 57},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 62},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 198},  // ask_block
-    DialogueAnswer{{33, 29}, Deed{}, kDialogueAnyResult, 0, 81},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 157},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // ask_block
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 203},  // ask_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 204},  // ask_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_floors
-    DialogueAnswer{{10, kNoCond}, Deed{}, kDialogueAnyResult, 0, 56},  // ask_floors
-    DialogueAnswer{{5, kNoCond}, Deed{}, kDialogueAnyResult, 0, 89},  // ask_floors
-    DialogueAnswer{{6, kNoCond}, Deed{}, kDialogueAnyResult, 0, 90},  // ask_floors
-    DialogueAnswer{{8, 14}, Deed{}, kDialogueAnyResult, 0, 91},  // ask_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 118},  // ask_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // ask_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 58},  // ask_infra
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 59},  // ask_infra
-    DialogueAnswer{{17, kNoCond}, Deed{}, kDialogueAnyResult, 0, 60},  // ask_infra
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 61},  // ask_infra
-    DialogueAnswer{{9, kNoCond}, Deed{}, kDialogueAnyResult, 0, 94},  // ask_infra
-    DialogueAnswer{{44, 43}, Deed{}, kDialogueAnyResult, 0, 125},  // ask_infra
-    DialogueAnswer{{48, kNoCond}, Deed{}, kDialogueAnyResult, 0, 128},  // ask_infra
-    DialogueAnswer{{70, kNoCond}, Deed{}, kDialogueAnyResult, 0, 179},  // ask_infra
-    DialogueAnswer{{78, kNoCond}, Deed{}, kDialogueAnyResult, 0, 180},  // ask_infra
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // ask_infra
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 63},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 64},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 65},  // ask_survival
-    DialogueAnswer{{1, kNoCond}, Deed{}, kDialogueAnyResult, 0, 66},  // ask_survival
-    DialogueAnswer{{19, kNoCond}, Deed{}, kDialogueAnyResult, 0, 95},  // ask_survival
-    DialogueAnswer{{22, kNoCond}, Deed{}, kDialogueAnyResult, 0, 96},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 129},  // ask_survival
-    DialogueAnswer{{65, kNoCond}, Deed{}, kDialogueAnyResult, 0, 130},  // ask_survival
-    DialogueAnswer{{68, kNoCond}, Deed{}, kDialogueAnyResult, 0, 173},  // ask_survival
-    DialogueAnswer{{69, kNoCond}, Deed{}, kDialogueAnyResult, 0, 174},  // ask_survival
-    DialogueAnswer{{80, kNoCond}, Deed{}, kDialogueAnyResult, 0, 184},  // ask_survival
-    DialogueAnswer{{81, kNoCond}, Deed{}, kDialogueAnyResult, 0, 181},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 245},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 246},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 247},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 289},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 290},  // ask_survival
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // ask_survival
-    DialogueAnswer{{24, kNoCond}, Deed{}, kDialogueAnyResult, 0, 69},  // unmasked_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 70},  // unmasked_fork
-    DialogueAnswer{{39, kNoCond}, Deed{}, kDialogueAnyResult, 0, 72},  // station_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 73},  // station_fork
-    DialogueAnswer{{37, kNoCond}, Deed{}, kDialogueAnyResult, 0, 76},  // tools_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 77},  // tools_fork
-    DialogueAnswer{{15, kNoCond}, Deed{}, kDialogueAnyResult, 0, 79},  // rig_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 80},  // rig_fork
-    DialogueAnswer{{34, kNoCond}, Deed{}, kDialogueAnyResult, 0, 82},  // ask_deep
-    DialogueAnswer{{11, kNoCond}, Deed{}, kDialogueAnyResult, 0, 83},  // ask_deep
-    DialogueAnswer{{12, kNoCond}, Deed{}, kDialogueAnyResult, 0, 84},  // ask_deep
-    DialogueAnswer{{30, kNoCond}, Deed{}, kDialogueAnyResult, 0, 85},  // ask_deep
-    DialogueAnswer{{31, kNoCond}, Deed{}, kDialogueAnyResult, 0, 86},  // ask_deep
-    DialogueAnswer{{32, kNoCond}, Deed{}, kDialogueAnyResult, 0, 87},  // ask_deep
-    DialogueAnswer{{16, kNoCond}, Deed{}, kDialogueAnyResult, 0, 88},  // ask_deep
-    DialogueAnswer{{72, kNoCond}, Deed{}, kDialogueAnyResult, 0, 175},  // ask_deep
-    DialogueAnswer{{71, kNoCond}, Deed{}, kDialogueAnyResult, 0, 176},  // ask_deep
-    DialogueAnswer{{73, kNoCond}, Deed{}, kDialogueAnyResult, 0, 177},  // ask_deep
-    DialogueAnswer{{79, kNoCond}, Deed{}, kDialogueAnyResult, 0, 178},  // ask_deep
-    DialogueAnswer{{107, kNoCond}, Deed{}, kDialogueAnyResult, 0, 195},  // ask_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_deep
-    DialogueAnswer{{66, kNoCond}, Deed{}, kDialogueAnyResult, 0, 200},  // ask_deep
-    DialogueAnswer{{67, kNoCond}, Deed{}, kDialogueAnyResult, 0, 85},  // ask_deep
-    DialogueAnswer{{122, kNoCond}, Deed{}, kDialogueAnyResult, 0, 277},  // ask_deep
-    DialogueAnswer{{123, kNoCond}, Deed{}, kDialogueAnyResult, 0, 278},  // ask_deep
-    DialogueAnswer{{124, kNoCond}, Deed{}, kDialogueAnyResult, 0, 279},  // ask_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // ask_deep
-    DialogueAnswer{{14, kNoCond}, Deed{}, kDialogueAnyResult, 0, 92},  // breach_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 93},  // breach_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 98},  // ask_boiler
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 99},  // ask_boiler
-    DialogueAnswer{{56, 58}, Deed{}, kDialogueAnyResult, 0, 100},  // ask_boiler
-    DialogueAnswer{{49, 45}, Deed{}, kDialogueAnyResult, 0, 103},  // ask_boiler
-    DialogueAnswer{{96, kNoCond}, Deed{}, kDialogueAnyResult, 0, 182},  // ask_boiler
-    DialogueAnswer{{99, kNoCond}, Deed{}, kDialogueAnyResult, 0, 187},  // ask_boiler
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 204},  // ask_boiler
-    DialogueAnswer{{56, kNoCond}, Deed{}, kDialogueAnyResult, 0, 101},  // boiler_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 102},  // boiler_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 105},  // ask_collector
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 106},  // ask_collector
-    DialogueAnswer{{57, 60}, Deed{}, kDialogueAnyResult, 0, 107},  // ask_collector
-    DialogueAnswer{{41, 42}, Deed{}, kDialogueAnyResult, 0, 110},  // ask_collector
-    DialogueAnswer{{101, kNoCond}, Deed{}, kDialogueAnyResult, 0, 189},  // ask_collector
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 204},  // ask_collector
-    DialogueAnswer{{57, kNoCond}, Deed{}, kDialogueAnyResult, 0, 108},  // collector_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 109},  // collector_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 112},  // ask_archive
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 113},  // ask_archive
-    DialogueAnswer{{55, 59}, Deed{}, kDialogueAnyResult, 0, 114},  // ask_archive
-    DialogueAnswer{{11, 47}, Deed{}, kDialogueAnyResult, 0, 117},  // ask_archive
-    DialogueAnswer{{95, kNoCond}, Deed{}, kDialogueAnyResult, 0, 183},  // ask_archive
-    DialogueAnswer{{100, kNoCond}, Deed{}, kDialogueAnyResult, 0, 188},  // ask_archive
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_archive
-    DialogueAnswer{{55, kNoCond}, Deed{}, kDialogueAnyResult, 0, 115},  // archive_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 116},  // archive_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 119},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 120},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 121},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 122},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 123},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 124},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 153},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 154},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 155},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 156},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 185},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 227},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 56},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 280},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 281},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 282},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 283},  // ask_routes
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 52},  // ask_routes
-    DialogueAnswer{{44, kNoCond}, Deed{}, kDialogueAnyResult, 0, 126},  // hazard_gasfire_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 127},  // hazard_gasfire_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 132},  // ask_depot
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 133},  // ask_depot
-    DialogueAnswer{{74, 75}, Deed{}, kDialogueAnyResult, 0, 134},  // ask_depot
-    DialogueAnswer{{51, 70}, Deed{}, kDialogueAnyResult, 0, 137},  // ask_depot
-    DialogueAnswer{{105, kNoCond}, Deed{}, kDialogueAnyResult, 0, 193},  // ask_depot
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 204},  // ask_depot
-    DialogueAnswer{{74, kNoCond}, Deed{}, kDialogueAnyResult, 0, 135},  // depot_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 136},  // depot_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 139},  // ask_hydroponics
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 140},  // ask_hydroponics
-    DialogueAnswer{{76, 77}, Deed{}, kDialogueAnyResult, 0, 141},  // ask_hydroponics
-    DialogueAnswer{{10, 97}, Deed{}, kDialogueAnyResult, 0, 144},  // ask_hydroponics
-    DialogueAnswer{{102, kNoCond}, Deed{}, kDialogueAnyResult, 0, 190},  // ask_hydroponics
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_hydroponics
-    DialogueAnswer{{76, kNoCond}, Deed{}, kDialogueAnyResult, 0, 142},  // hydro_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 143},  // hydro_gear_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 146},  // ask_conduit
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 147},  // ask_conduit
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 148},  // ask_conduit
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 149},  // ask_conduit
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_conduit
-    DialogueAnswer{{93, kNoCond}, Deed{}, kDialogueAnyResult, 0, 150},  // conduit_vet_fork
-    DialogueAnswer{{94, kNoCond}, Deed{}, kDialogueAnyResult, 0, 151},  // conduit_vet_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 152},  // conduit_vet_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 158},  // ask_standing
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 163},  // ask_standing
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 169},  // ask_standing
-    DialogueAnswer{{90, kNoCond}, Deed{}, kDialogueAnyResult, 0, 168},  // ask_standing
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 213},  // ask_standing
-    DialogueAnswer{{108, kNoCond}, Deed{}, kDialogueAnyResult, 0, 159},  // ask_standing
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // ask_standing
-    DialogueAnswer{{84, kNoCond}, Deed{}, kDialogueAnyResult, 0, 159},  // relation_fork
-    DialogueAnswer{{83, kNoCond}, Deed{}, kDialogueAnyResult, 0, 160},  // relation_fork
-    DialogueAnswer{{85, kNoCond}, Deed{}, kDialogueAnyResult, 0, 161},  // relation_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 162},  // relation_fork
-    DialogueAnswer{{86, kNoCond}, Deed{}, kDialogueAnyResult, 0, 164},  // deed_fork
-    DialogueAnswer{{87, kNoCond}, Deed{}, kDialogueAnyResult, 0, 165},  // deed_fork
-    DialogueAnswer{{206, kNoCond}, Deed{}, kDialogueAnyResult, 0, 295},  // deed_fork
-    DialogueAnswer{{88, kNoCond}, Deed{}, kDialogueAnyResult, 0, 166},  // deed_fork
-    DialogueAnswer{{89, kNoCond}, Deed{}, kDialogueAnyResult, 0, 167},  // deed_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 168},  // deed_fork
-    DialogueAnswer{{92, kNoCond}, Deed{}, kDialogueAnyResult, 0, 170},  // rank_fork
-    DialogueAnswer{{91, kNoCond}, Deed{}, kDialogueAnyResult, 0, 171},  // rank_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 172},  // rank_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 197},  // ask_status
-    DialogueAnswer{{20, kNoCond}, Deed{}, kDialogueAnyResult, 0, 32},  // ask_status
-    DialogueAnswer{{21, kNoCond}, Deed{}, kDialogueAnyResult, 0, 39},  // ask_status
-    DialogueAnswer{{27, kNoCond}, Deed{}, kDialogueAnyResult, 0, 40},  // ask_status
-    DialogueAnswer{{23, kNoCond}, Deed{}, kDialogueAnyResult, 0, 41},  // ask_status
-    DialogueAnswer{{25, kNoCond}, Deed{}, kDialogueAnyResult, 0, 42},  // ask_status
-    DialogueAnswer{{18, kNoCond}, Deed{}, kDialogueAnyResult, 0, 43},  // ask_status
-    DialogueAnswer{{24, 26}, Deed{}, kDialogueAnyResult, 0, 68},  // ask_status
-    DialogueAnswer{{39, 40}, Deed{}, kDialogueAnyResult, 0, 71},  // ask_status
-    DialogueAnswer{{46, kNoCond}, Deed{}, kDialogueAnyResult, 0, 212},  // ask_status
-    DialogueAnswer{{142, kNoCond}, Deed{}, kDialogueAnyResult, 0, 286},  // ask_status
-    DialogueAnswer{{144, kNoCond}, Deed{}, kDialogueAnyResult, 0, 287},  // ask_status
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // ask_status
-    DialogueAnswer{{36, kNoCond}, Deed{}, kDialogueAnyResult, 0, 74},  // ask_gear_tips
-    DialogueAnswer{{50, kNoCond}, Deed{}, kDialogueAnyResult, 0, 199},  // ask_gear_tips
-    DialogueAnswer{{37, 38}, Deed{}, kDialogueAnyResult, 0, 75},  // ask_gear_tips
-    DialogueAnswer{{52, kNoCond}, Deed{}, kDialogueAnyResult, 0, 200},  // ask_gear_tips
-    DialogueAnswer{{53, kNoCond}, Deed{}, kDialogueAnyResult, 0, 201},  // ask_gear_tips
-    DialogueAnswer{{54, kNoCond}, Deed{}, kDialogueAnyResult, 0, 202},  // ask_gear_tips
-    DialogueAnswer{{13, 15}, Deed{}, kDialogueAnyResult, 0, 78},  // ask_gear_tips
-    DialogueAnswer{{109, 110}, Deed{}, kDialogueAnyResult, 0, 253},  // ask_gear_tips
-    DialogueAnswer{{111, 112}, Deed{}, kDialogueAnyResult, 0, 252},  // ask_gear_tips
-    DialogueAnswer{{113, kNoCond}, Deed{}, kDialogueAnyResult, 0, 252},  // ask_gear_tips
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 291},  // ask_gear_tips
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 292},  // ask_gear_tips
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // ask_gear_tips
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 53},  // ask_floors_living
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 54},  // ask_floors_living
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 236},  // ask_floors_living
-    DialogueAnswer{{98, kNoCond}, Deed{}, kDialogueAnyResult, 0, 186},  // ask_floors_living
-    DialogueAnswer{{106, kNoCond}, Deed{}, kDialogueAnyResult, 0, 194},  // ask_floors_living
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 52},  // ask_floors_living
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 131},  // ask_floors_industrial
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 104},  // ask_floors_industrial
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 97},  // ask_floors_industrial
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 52},  // ask_floors_industrial
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 111},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 138},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 207},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 208},  // ask_floors_upper
-    DialogueAnswer{{103, kNoCond}, Deed{}, kDialogueAnyResult, 0, 191},  // ask_floors_upper
-    DialogueAnswer{{104, kNoCond}, Deed{}, kDialogueAnyResult, 0, 192},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 251},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 254},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 258},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 262},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 266},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 52},  // ask_floors_upper
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 55},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 145},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 209},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 210},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 211},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 219},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 223},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 250},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 270},  // ask_floors_deep
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 52},  // ask_floors_deep
-    DialogueAnswer{{61, kNoCond}, Deed{}, kDialogueAnyResult, 0, 214},  // partner_faction_fork
-    DialogueAnswer{{62, kNoCond}, Deed{}, kDialogueAnyResult, 0, 215},  // partner_faction_fork
-    DialogueAnswer{{63, kNoCond}, Deed{}, kDialogueAnyResult, 0, 216},  // partner_faction_fork
-    DialogueAnswer{{64, kNoCond}, Deed{}, kDialogueAnyResult, 0, 217},  // partner_faction_fork
-    DialogueAnswer{{82, kNoCond}, Deed{}, kDialogueAnyResult, 0, 218},  // partner_faction_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 214},  // partner_faction_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 220},  // ask_metro
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 221},  // ask_metro
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 222},  // ask_metro
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_metro
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 224},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 225},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 226},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_reactor
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 228},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 232},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 236},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 241},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 118},  // ask_upper_floors
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 229},  // ask_infirmary
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 230},  // ask_infirmary
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 231},  // ask_infirmary
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 227},  // ask_infirmary
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 233},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 234},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 235},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 227},  // ask_substation
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 237},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 238},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 239},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 240},  // ask_bazaar
-    DialogueAnswer{{117, kNoCond}, Deed{}, kDialogueAnyResult, 0, 275},  // ask_bazaar
-    DialogueAnswer{{118, kNoCond}, Deed{}, kDialogueAnyResult, 0, 276},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 227},  // ask_bazaar
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 242},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 243},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 244},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 227},  // ask_slaughterhouse
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 249},  // hermetic_panic
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 184},  // hermetic_panic
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // hermetic_panic
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 184},  // hermetic_debate
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 248},  // hermetic_debate
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 255},  // ask_clinic_lab
-    DialogueAnswer{{10, kNoCond}, Deed{}, kDialogueAnyResult, 0, 256},  // ask_clinic_lab
-    DialogueAnswer{{31, 65}, Deed{}, kDialogueAnyResult, 0, 257},  // ask_clinic_lab
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_clinic_lab
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 259},  // ask_vent_tower
-    DialogueAnswer{{119, kNoCond}, Deed{}, kDialogueAnyResult, 0, 260},  // ask_vent_tower
-    DialogueAnswer{{11, 7}, Deed{}, kDialogueAnyResult, 0, 261},  // ask_vent_tower
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_vent_tower
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 263},  // ask_laundry
-    DialogueAnswer{{29, 10}, Deed{}, kDialogueAnyResult, 0, 264},  // ask_laundry
-    DialogueAnswer{{120, kNoCond}, Deed{}, kDialogueAnyResult, 0, 265},  // ask_laundry
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_laundry
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 267},  // ask_cantina
-    DialogueAnswer{{117, kNoCond}, Deed{}, kDialogueAnyResult, 0, 268},  // ask_cantina
-    DialogueAnswer{{8, kNoCond}, Deed{}, kDialogueAnyResult, 0, 269},  // ask_cantina
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 205},  // ask_cantina
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 271},  // ask_cryo_vault
-    DialogueAnswer{{30, 32}, Deed{}, kDialogueAnyResult, 0, 272},  // ask_cryo_vault
-    DialogueAnswer{{118, 12}, Deed{}, kDialogueAnyResult, 0, 273},  // ask_cryo_vault
-    DialogueAnswer{{121, kNoCond}, Deed{}, kDialogueAnyResult, 0, 274},  // ask_cryo_vault
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 206},  // ask_cryo_vault
-    DialogueAnswer{{142, kNoCond}, Deed{}, kDialogueAnyResult, 0, 286},  // supply_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 287},  // supply_fork
-    DialogueAnswer{{205, kNoCond}, Deed{}, kDialogueAnyResult, 0, 13},  // q_settle
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 294},  // q_settle
-    DialogueAnswer{{204, kNoCond}, Deed{}, kDialogueAnyResult, 0, 297},  // meeting_entry_fork
-    DialogueAnswer{{208, kNoCond}, Deed{}, kDialogueAnyResult, 0, 299},  // meeting_entry_fork
-    DialogueAnswer{{210, kNoCond}, Deed{}, kDialogueAnyResult, 0, 301},  // meeting_entry_fork
-    DialogueAnswer{{212, kNoCond}, Deed{}, kDialogueAnyResult, 0, 303},  // meeting_entry_fork
-    DialogueAnswer{{214, kNoCond}, Deed{}, kDialogueAnyResult, 0, 304},  // meeting_entry_fork
-    DialogueAnswer{{216, kNoCond}, Deed{}, kDialogueAnyResult, 0, 305},  // meeting_entry_fork
-    DialogueAnswer{{218, kNoCond}, Deed{}, kDialogueAnyResult, 0, 306},  // meeting_entry_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 0},  // meeting_entry_fork
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 298},  // olga_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // olga_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // olga_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // olga_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // olga_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 300},  // yakov_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // yakov_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // yakov_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 44},  // yakov_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // yakov_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, 302},  // viktor_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // viktor_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // viktor_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // mother_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // mother_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // mother_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // chief_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // chief_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // chief_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // sergeant_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // sergeant_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // sergeant_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 0, 2},  // supervisor_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, 0, kNoDialogue},  // supervisor_meeting
-    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0, kNoDialogue},  // supervisor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 1},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 176},  // meeting
+    DialogueAnswer{{134, 135}, Deed{}, kDialogueAnyResult, 264},  // meeting
+    DialogueAnswer{{136, 137}, Deed{}, kDialogueAnyResult, 264},  // meeting
+    DialogueAnswer{{138, 139}, Deed{}, kDialogueAnyResult, 264},  // meeting
+    DialogueAnswer{{140, 142}, Deed{}, kDialogueAnyResult, 265},  // meeting
+    DialogueAnswer{{85, kNoCond}, Deed{}, kDialogueAnyResult, 268},  // meeting
+    DialogueAnswer{{41, kNoCond}, Deed{}, kDialogueAnyResult, 107},  // meeting
+    DialogueAnswer{{26, kNoCond}, Deed{}, kDialogueAnyResult, 17},  // meeting
+    DialogueAnswer{{33, kNoCond}, Deed{}, kDialogueAnyResult, 47},  // meeting
+    DialogueAnswer{{78, kNoCond}, Deed{}, kDialogueAnyResult, 228},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Silent), 3},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::NoNeed), 4},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedWounded), 7},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedThirsty), 8},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedHungry), 9},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedNoAmmo), 10},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::AskedBroken), 11},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Waiting), 12},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Done), 273},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Owed), 14},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::Resting), 15},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, static_cast<std::uint8_t>(GiveSaid::NotGiven), 16},  // quest
+    DialogueAnswer{{2, kNoCond}, Deed{}, kDialogueAnyResult, 6},  // q_idle
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 5},  // q_idle
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 25},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 26},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 27},  // ask_block
+    DialogueAnswer{{8, kNoCond}, Deed{}, kDialogueAnyResult, 28},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 29},  // ask_block
+    DialogueAnswer{{5, kNoCond}, Deed{}, kDialogueAnyResult, 30},  // ask_block
+    DialogueAnswer{{1, kNoCond}, Deed{}, kDialogueAnyResult, 31},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 32},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 37},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 42},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 178},  // ask_block
+    DialogueAnswer{{31, 27}, Deed{}, kDialogueAnyResult, 61},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 137},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0},  // ask_block
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 183},  // ask_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 184},  // ask_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 186},  // ask_floors
+    DialogueAnswer{{8, kNoCond}, Deed{}, kDialogueAnyResult, 36},  // ask_floors
+    DialogueAnswer{{3, kNoCond}, Deed{}, kDialogueAnyResult, 69},  // ask_floors
+    DialogueAnswer{{4, kNoCond}, Deed{}, kDialogueAnyResult, 70},  // ask_floors
+    DialogueAnswer{{6, 12}, Deed{}, kDialogueAnyResult, 71},  // ask_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 98},  // ask_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // ask_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 38},  // ask_infra
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 39},  // ask_infra
+    DialogueAnswer{{15, kNoCond}, Deed{}, kDialogueAnyResult, 40},  // ask_infra
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 41},  // ask_infra
+    DialogueAnswer{{7, kNoCond}, Deed{}, kDialogueAnyResult, 74},  // ask_infra
+    DialogueAnswer{{42, 41}, Deed{}, kDialogueAnyResult, 105},  // ask_infra
+    DialogueAnswer{{46, kNoCond}, Deed{}, kDialogueAnyResult, 108},  // ask_infra
+    DialogueAnswer{{68, kNoCond}, Deed{}, kDialogueAnyResult, 159},  // ask_infra
+    DialogueAnswer{{76, kNoCond}, Deed{}, kDialogueAnyResult, 160},  // ask_infra
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // ask_infra
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 43},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 44},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 45},  // ask_survival
+    DialogueAnswer{{1, kNoCond}, Deed{}, kDialogueAnyResult, 46},  // ask_survival
+    DialogueAnswer{{17, kNoCond}, Deed{}, kDialogueAnyResult, 75},  // ask_survival
+    DialogueAnswer{{20, kNoCond}, Deed{}, kDialogueAnyResult, 76},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 109},  // ask_survival
+    DialogueAnswer{{63, kNoCond}, Deed{}, kDialogueAnyResult, 110},  // ask_survival
+    DialogueAnswer{{66, kNoCond}, Deed{}, kDialogueAnyResult, 153},  // ask_survival
+    DialogueAnswer{{67, kNoCond}, Deed{}, kDialogueAnyResult, 154},  // ask_survival
+    DialogueAnswer{{78, kNoCond}, Deed{}, kDialogueAnyResult, 164},  // ask_survival
+    DialogueAnswer{{79, kNoCond}, Deed{}, kDialogueAnyResult, 161},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 225},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 226},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 227},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 269},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 270},  // ask_survival
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // ask_survival
+    DialogueAnswer{{22, kNoCond}, Deed{}, kDialogueAnyResult, 49},  // unmasked_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 50},  // unmasked_fork
+    DialogueAnswer{{37, kNoCond}, Deed{}, kDialogueAnyResult, 52},  // station_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 53},  // station_fork
+    DialogueAnswer{{35, kNoCond}, Deed{}, kDialogueAnyResult, 56},  // tools_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 57},  // tools_fork
+    DialogueAnswer{{13, kNoCond}, Deed{}, kDialogueAnyResult, 59},  // rig_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 60},  // rig_fork
+    DialogueAnswer{{32, kNoCond}, Deed{}, kDialogueAnyResult, 62},  // ask_deep
+    DialogueAnswer{{9, kNoCond}, Deed{}, kDialogueAnyResult, 63},  // ask_deep
+    DialogueAnswer{{10, kNoCond}, Deed{}, kDialogueAnyResult, 64},  // ask_deep
+    DialogueAnswer{{28, kNoCond}, Deed{}, kDialogueAnyResult, 65},  // ask_deep
+    DialogueAnswer{{29, kNoCond}, Deed{}, kDialogueAnyResult, 66},  // ask_deep
+    DialogueAnswer{{30, kNoCond}, Deed{}, kDialogueAnyResult, 67},  // ask_deep
+    DialogueAnswer{{14, kNoCond}, Deed{}, kDialogueAnyResult, 68},  // ask_deep
+    DialogueAnswer{{70, kNoCond}, Deed{}, kDialogueAnyResult, 155},  // ask_deep
+    DialogueAnswer{{69, kNoCond}, Deed{}, kDialogueAnyResult, 156},  // ask_deep
+    DialogueAnswer{{71, kNoCond}, Deed{}, kDialogueAnyResult, 157},  // ask_deep
+    DialogueAnswer{{77, kNoCond}, Deed{}, kDialogueAnyResult, 158},  // ask_deep
+    DialogueAnswer{{105, kNoCond}, Deed{}, kDialogueAnyResult, 175},  // ask_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 186},  // ask_deep
+    DialogueAnswer{{64, kNoCond}, Deed{}, kDialogueAnyResult, 180},  // ask_deep
+    DialogueAnswer{{65, kNoCond}, Deed{}, kDialogueAnyResult, 65},  // ask_deep
+    DialogueAnswer{{120, kNoCond}, Deed{}, kDialogueAnyResult, 257},  // ask_deep
+    DialogueAnswer{{121, kNoCond}, Deed{}, kDialogueAnyResult, 258},  // ask_deep
+    DialogueAnswer{{122, kNoCond}, Deed{}, kDialogueAnyResult, 259},  // ask_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // ask_deep
+    DialogueAnswer{{12, kNoCond}, Deed{}, kDialogueAnyResult, 72},  // breach_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 73},  // breach_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 78},  // ask_boiler
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 79},  // ask_boiler
+    DialogueAnswer{{54, 56}, Deed{}, kDialogueAnyResult, 80},  // ask_boiler
+    DialogueAnswer{{47, 43}, Deed{}, kDialogueAnyResult, 83},  // ask_boiler
+    DialogueAnswer{{94, kNoCond}, Deed{}, kDialogueAnyResult, 162},  // ask_boiler
+    DialogueAnswer{{97, kNoCond}, Deed{}, kDialogueAnyResult, 167},  // ask_boiler
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 184},  // ask_boiler
+    DialogueAnswer{{54, kNoCond}, Deed{}, kDialogueAnyResult, 81},  // boiler_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 82},  // boiler_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 85},  // ask_collector
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 86},  // ask_collector
+    DialogueAnswer{{55, 58}, Deed{}, kDialogueAnyResult, 87},  // ask_collector
+    DialogueAnswer{{39, 40}, Deed{}, kDialogueAnyResult, 90},  // ask_collector
+    DialogueAnswer{{99, kNoCond}, Deed{}, kDialogueAnyResult, 169},  // ask_collector
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 184},  // ask_collector
+    DialogueAnswer{{55, kNoCond}, Deed{}, kDialogueAnyResult, 88},  // collector_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 89},  // collector_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 92},  // ask_archive
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 93},  // ask_archive
+    DialogueAnswer{{53, 57}, Deed{}, kDialogueAnyResult, 94},  // ask_archive
+    DialogueAnswer{{9, 45}, Deed{}, kDialogueAnyResult, 97},  // ask_archive
+    DialogueAnswer{{93, kNoCond}, Deed{}, kDialogueAnyResult, 163},  // ask_archive
+    DialogueAnswer{{98, kNoCond}, Deed{}, kDialogueAnyResult, 168},  // ask_archive
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_archive
+    DialogueAnswer{{53, kNoCond}, Deed{}, kDialogueAnyResult, 95},  // archive_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 96},  // archive_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 99},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 100},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 101},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 102},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 103},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 104},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 133},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 134},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 135},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 136},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 165},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 207},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 36},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 260},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 261},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 262},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 263},  // ask_routes
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 32},  // ask_routes
+    DialogueAnswer{{42, kNoCond}, Deed{}, kDialogueAnyResult, 106},  // hazard_gasfire_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 107},  // hazard_gasfire_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 112},  // ask_depot
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 113},  // ask_depot
+    DialogueAnswer{{72, 73}, Deed{}, kDialogueAnyResult, 114},  // ask_depot
+    DialogueAnswer{{49, 68}, Deed{}, kDialogueAnyResult, 117},  // ask_depot
+    DialogueAnswer{{103, kNoCond}, Deed{}, kDialogueAnyResult, 173},  // ask_depot
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 184},  // ask_depot
+    DialogueAnswer{{72, kNoCond}, Deed{}, kDialogueAnyResult, 115},  // depot_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 116},  // depot_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 119},  // ask_hydroponics
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 120},  // ask_hydroponics
+    DialogueAnswer{{74, 75}, Deed{}, kDialogueAnyResult, 121},  // ask_hydroponics
+    DialogueAnswer{{8, 95}, Deed{}, kDialogueAnyResult, 124},  // ask_hydroponics
+    DialogueAnswer{{100, kNoCond}, Deed{}, kDialogueAnyResult, 170},  // ask_hydroponics
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_hydroponics
+    DialogueAnswer{{74, kNoCond}, Deed{}, kDialogueAnyResult, 122},  // hydro_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 123},  // hydro_gear_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 126},  // ask_conduit
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 127},  // ask_conduit
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 128},  // ask_conduit
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 129},  // ask_conduit
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 186},  // ask_conduit
+    DialogueAnswer{{91, kNoCond}, Deed{}, kDialogueAnyResult, 130},  // conduit_vet_fork
+    DialogueAnswer{{92, kNoCond}, Deed{}, kDialogueAnyResult, 131},  // conduit_vet_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 132},  // conduit_vet_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 138},  // ask_standing
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 143},  // ask_standing
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 149},  // ask_standing
+    DialogueAnswer{{88, kNoCond}, Deed{}, kDialogueAnyResult, 148},  // ask_standing
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 193},  // ask_standing
+    DialogueAnswer{{106, kNoCond}, Deed{}, kDialogueAnyResult, 139},  // ask_standing
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // ask_standing
+    DialogueAnswer{{82, kNoCond}, Deed{}, kDialogueAnyResult, 139},  // relation_fork
+    DialogueAnswer{{81, kNoCond}, Deed{}, kDialogueAnyResult, 140},  // relation_fork
+    DialogueAnswer{{83, kNoCond}, Deed{}, kDialogueAnyResult, 141},  // relation_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 142},  // relation_fork
+    DialogueAnswer{{84, kNoCond}, Deed{}, kDialogueAnyResult, 144},  // deed_fork
+    DialogueAnswer{{85, kNoCond}, Deed{}, kDialogueAnyResult, 145},  // deed_fork
+    DialogueAnswer{{204, kNoCond}, Deed{}, kDialogueAnyResult, 275},  // deed_fork
+    DialogueAnswer{{86, kNoCond}, Deed{}, kDialogueAnyResult, 146},  // deed_fork
+    DialogueAnswer{{87, kNoCond}, Deed{}, kDialogueAnyResult, 147},  // deed_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 148},  // deed_fork
+    DialogueAnswer{{90, kNoCond}, Deed{}, kDialogueAnyResult, 150},  // rank_fork
+    DialogueAnswer{{89, kNoCond}, Deed{}, kDialogueAnyResult, 151},  // rank_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 152},  // rank_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 177},  // ask_status
+    DialogueAnswer{{18, kNoCond}, Deed{}, kDialogueAnyResult, 18},  // ask_status
+    DialogueAnswer{{19, kNoCond}, Deed{}, kDialogueAnyResult, 19},  // ask_status
+    DialogueAnswer{{25, kNoCond}, Deed{}, kDialogueAnyResult, 20},  // ask_status
+    DialogueAnswer{{21, kNoCond}, Deed{}, kDialogueAnyResult, 21},  // ask_status
+    DialogueAnswer{{23, kNoCond}, Deed{}, kDialogueAnyResult, 22},  // ask_status
+    DialogueAnswer{{16, kNoCond}, Deed{}, kDialogueAnyResult, 23},  // ask_status
+    DialogueAnswer{{22, 24}, Deed{}, kDialogueAnyResult, 48},  // ask_status
+    DialogueAnswer{{37, 38}, Deed{}, kDialogueAnyResult, 51},  // ask_status
+    DialogueAnswer{{44, kNoCond}, Deed{}, kDialogueAnyResult, 192},  // ask_status
+    DialogueAnswer{{140, kNoCond}, Deed{}, kDialogueAnyResult, 266},  // ask_status
+    DialogueAnswer{{142, kNoCond}, Deed{}, kDialogueAnyResult, 267},  // ask_status
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0},  // ask_status
+    DialogueAnswer{{34, kNoCond}, Deed{}, kDialogueAnyResult, 54},  // ask_gear_tips
+    DialogueAnswer{{48, kNoCond}, Deed{}, kDialogueAnyResult, 179},  // ask_gear_tips
+    DialogueAnswer{{35, 36}, Deed{}, kDialogueAnyResult, 55},  // ask_gear_tips
+    DialogueAnswer{{50, kNoCond}, Deed{}, kDialogueAnyResult, 180},  // ask_gear_tips
+    DialogueAnswer{{51, kNoCond}, Deed{}, kDialogueAnyResult, 181},  // ask_gear_tips
+    DialogueAnswer{{52, kNoCond}, Deed{}, kDialogueAnyResult, 182},  // ask_gear_tips
+    DialogueAnswer{{11, 13}, Deed{}, kDialogueAnyResult, 58},  // ask_gear_tips
+    DialogueAnswer{{107, 108}, Deed{}, kDialogueAnyResult, 233},  // ask_gear_tips
+    DialogueAnswer{{109, 110}, Deed{}, kDialogueAnyResult, 232},  // ask_gear_tips
+    DialogueAnswer{{111, kNoCond}, Deed{}, kDialogueAnyResult, 232},  // ask_gear_tips
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 271},  // ask_gear_tips
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 272},  // ask_gear_tips
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // ask_gear_tips
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 33},  // ask_floors_living
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 34},  // ask_floors_living
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 216},  // ask_floors_living
+    DialogueAnswer{{96, kNoCond}, Deed{}, kDialogueAnyResult, 166},  // ask_floors_living
+    DialogueAnswer{{104, kNoCond}, Deed{}, kDialogueAnyResult, 174},  // ask_floors_living
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 32},  // ask_floors_living
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 111},  // ask_floors_industrial
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 84},  // ask_floors_industrial
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 77},  // ask_floors_industrial
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 32},  // ask_floors_industrial
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 91},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 118},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 187},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 188},  // ask_floors_upper
+    DialogueAnswer{{101, kNoCond}, Deed{}, kDialogueAnyResult, 171},  // ask_floors_upper
+    DialogueAnswer{{102, kNoCond}, Deed{}, kDialogueAnyResult, 172},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 231},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 234},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 238},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 242},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 246},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 32},  // ask_floors_upper
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 35},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 125},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 189},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 190},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 191},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 199},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 203},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 230},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 250},  // ask_floors_deep
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 32},  // ask_floors_deep
+    DialogueAnswer{{59, kNoCond}, Deed{}, kDialogueAnyResult, 194},  // partner_faction_fork
+    DialogueAnswer{{60, kNoCond}, Deed{}, kDialogueAnyResult, 195},  // partner_faction_fork
+    DialogueAnswer{{61, kNoCond}, Deed{}, kDialogueAnyResult, 196},  // partner_faction_fork
+    DialogueAnswer{{62, kNoCond}, Deed{}, kDialogueAnyResult, 197},  // partner_faction_fork
+    DialogueAnswer{{80, kNoCond}, Deed{}, kDialogueAnyResult, 198},  // partner_faction_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 194},  // partner_faction_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 200},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 201},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 202},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 186},  // ask_metro
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 204},  // ask_reactor
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 205},  // ask_reactor
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 206},  // ask_reactor
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 186},  // ask_reactor
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 208},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 212},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 216},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 221},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 98},  // ask_upper_floors
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 209},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 210},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 211},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 207},  // ask_infirmary
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 213},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 214},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 215},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 207},  // ask_substation
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 217},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 218},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 219},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 220},  // ask_bazaar
+    DialogueAnswer{{115, kNoCond}, Deed{}, kDialogueAnyResult, 255},  // ask_bazaar
+    DialogueAnswer{{116, kNoCond}, Deed{}, kDialogueAnyResult, 256},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 207},  // ask_bazaar
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 222},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 223},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 224},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 207},  // ask_slaughterhouse
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 229},  // hermetic_panic
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 164},  // hermetic_panic
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0},  // hermetic_panic
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 164},  // hermetic_debate
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 228},  // hermetic_debate
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 235},  // ask_clinic_lab
+    DialogueAnswer{{8, kNoCond}, Deed{}, kDialogueAnyResult, 236},  // ask_clinic_lab
+    DialogueAnswer{{29, 63}, Deed{}, kDialogueAnyResult, 237},  // ask_clinic_lab
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_clinic_lab
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 239},  // ask_vent_tower
+    DialogueAnswer{{117, kNoCond}, Deed{}, kDialogueAnyResult, 240},  // ask_vent_tower
+    DialogueAnswer{{9, 5}, Deed{}, kDialogueAnyResult, 241},  // ask_vent_tower
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_vent_tower
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 243},  // ask_laundry
+    DialogueAnswer{{27, 8}, Deed{}, kDialogueAnyResult, 244},  // ask_laundry
+    DialogueAnswer{{118, kNoCond}, Deed{}, kDialogueAnyResult, 245},  // ask_laundry
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_laundry
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 247},  // ask_cantina
+    DialogueAnswer{{115, kNoCond}, Deed{}, kDialogueAnyResult, 248},  // ask_cantina
+    DialogueAnswer{{6, kNoCond}, Deed{}, kDialogueAnyResult, 249},  // ask_cantina
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 185},  // ask_cantina
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 251},  // ask_cryo_vault
+    DialogueAnswer{{28, 30}, Deed{}, kDialogueAnyResult, 252},  // ask_cryo_vault
+    DialogueAnswer{{116, 10}, Deed{}, kDialogueAnyResult, 253},  // ask_cryo_vault
+    DialogueAnswer{{119, kNoCond}, Deed{}, kDialogueAnyResult, 254},  // ask_cryo_vault
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 186},  // ask_cryo_vault
+    DialogueAnswer{{140, kNoCond}, Deed{}, kDialogueAnyResult, 266},  // supply_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 267},  // supply_fork
+    DialogueAnswer{{203, kNoCond}, Deed{}, kDialogueAnyResult, 13},  // q_settle
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 274},  // q_settle
+    DialogueAnswer{{202, kNoCond}, Deed{}, kDialogueAnyResult, 277},  // meeting_entry_fork
+    DialogueAnswer{{206, kNoCond}, Deed{}, kDialogueAnyResult, 279},  // meeting_entry_fork
+    DialogueAnswer{{208, kNoCond}, Deed{}, kDialogueAnyResult, 281},  // meeting_entry_fork
+    DialogueAnswer{{210, kNoCond}, Deed{}, kDialogueAnyResult, 283},  // meeting_entry_fork
+    DialogueAnswer{{212, kNoCond}, Deed{}, kDialogueAnyResult, 284},  // meeting_entry_fork
+    DialogueAnswer{{214, kNoCond}, Deed{}, kDialogueAnyResult, 285},  // meeting_entry_fork
+    DialogueAnswer{{216, kNoCond}, Deed{}, kDialogueAnyResult, 286},  // meeting_entry_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 0},  // meeting_entry_fork
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 278},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // olga_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 280},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 24},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // yakov_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, 282},  // viktor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // viktor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // viktor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // mother_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // mother_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // mother_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // chief_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // chief_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // chief_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // sergeant_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // sergeant_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // sergeant_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbGive}, kDialogueAnyResult, 2},  // supervisor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{ObjectRef{}, 0u, kVerbTrade}, kDialogueAnyResult, kNoDialogue},  // supervisor_meeting
+    DialogueAnswer{{kNoCond, kNoCond}, Deed{}, kDialogueAnyResult, kNoDialogue},  // supervisor_meeting
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -1387,7 +1289,6 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "Оба без фильтров или воды стоим...",
     "Кровью весь пролёт зальёшь...",
     "Вокруг огонь — уходим?",
-    "Раскинем в кости?",
     "Самосбор пошёл!",
     "Слышишь, сирена воет?",
     "Заперлись от волны...",
@@ -1402,41 +1303,6 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "",
     "",
     "",
-    "",
-    "",
-    "",
-    "",
-    "В кости до двадцати одного",
-    "Крупная игра до тридцати одного",
-    "Хватит с костями",
-    "",
-    "",
-    "",
-    "Кинуть кость",
-    "Сбросить кон",
-    "",
-    "",
-    "Ещё раз кинуть",
-    "Всё, хватит, держу",
-    "Сдаюсь, забирай",
-    "",
-    "",
-    "",
-    "Ещё партейку?",
-    "Хватит на сегодня",
-    "Отыграемся?",
-    "Хватит, наигрался",
-    "",
-    "",
-    "",
-    "",
-    "Кинуть на тридцать одно",
-    "Сбросить сразу",
-    "",
-    "",
-    "Добросить ещё",
-    "Хватит, вскрываемся",
-    "Пас, забирай",
     "",
     "",
     "",
@@ -1774,7 +1640,7 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
 }};
 
 inline constexpr std::array<DialogueEntry, kDialogueEntryCount> kDialogueEntries = {{
-    DialogueEntry{kVerbSocial, DialogueCover::Npc, kNoCond, 296},  // meeting_entry_fork
+    DialogueEntry{kVerbSocial, DialogueCover::Npc, kNoCond, 276},  // meeting_entry_fork
 }};
 
 inline constexpr const char* kDialogueSlotNames[] = {
@@ -1784,12 +1650,8 @@ inline constexpr const char* kDialogueSlotNames[] = {
     "bark",
 };
 
-inline const char* dialogue_said_name(const Deed& what, std::uint8_t move, std::uint8_t said) {
+inline const char* dialogue_said_name(const Deed& what, std::uint8_t said) {
     if (what.verb >= kVerbCount) return "";
-    if (kVerbDoor[what.verb] == VerbDoor::Session)
-        return is_row(what.object, RowTable::Programs) && what.object.id < kProgramCount
-                   ? program_said_name(static_cast<ProgramId>(what.object.id), move, said)
-                   : "";
     switch (what.verb) {
         case kVerbGive: {
             constexpr const char* kNames[] = {"silent", "no_need", "asked_wounded", "asked_thirsty", "asked_hungry", "asked_no_ammo", "asked_broken", "waiting", "done", "owed", "resting", "not_given"};

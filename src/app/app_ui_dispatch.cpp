@@ -46,10 +46,8 @@
 #include "game/item_need.h"
 #include "game/prey.h"
 #include "game/perceive.h"
-#include "game/programs/dice.h"
 #include "game/prop_system.h"
 #include "game/rpg.h"
-#include "game/session.h"
 #include "game/speech.h"
 #include "input/input.h"
 #include "input/keybind.h"
@@ -976,168 +974,6 @@ void draw_teller_modal(GameUiDispatchCtx& ctx) {
     }
 }
 
-Entity program_board_session(const GameUiDispatchCtx& ctx, std::uint8_t module) {
-    if (!ctx.reg.valid(ctx.convState.session)) return entt::null;
-    const game::Session* s =
-        ctx.reg.try_get<const game::Session>(ctx.convState.session);
-    if (s == nullptr || s->program >= game::kProgramCount) return entt::null;
-    return game::kProgramModule[s->program] == module ? ctx.convState.session
-                                                      : entt::null;
-}
-
-std::uint8_t program_board_seat(const GameUiDispatchCtx& ctx, Entity session) {
-    const std::uint8_t seat = game::session_seat_of(ctx.reg, session, ctx.player);
-    return seat < game::kProgramSeats ? seat : game::kNoSeat;
-}
-
-bool program_board_turn(const GameUiDispatchCtx& ctx, Entity session,
-                        std::uint8_t seat) {
-    return seat < game::kProgramSeats && game::session_live(ctx.reg, session) &&
-           game::session_active_seat(ctx.reg, session) == seat;
-}
-
-bool begin_program_window(const char* title, float w, float h) {
-    const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float winW = std::clamp(w, 240.0f, std::max(240.0f, vp->WorkSize.x - 16.0f));
-    const float winH = std::clamp(h, 180.0f, std::max(180.0f, vp->WorkSize.y - 16.0f));
-    ImGui::SetNextWindowPos(
-        ImVec2(vp->WorkPos.x + vp->WorkSize.x - winW - 8.0f, vp->WorkPos.y + 8.0f),
-        ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Always);
-    return ImGui::Begin(title, nullptr,
-                        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
-                            ImGuiWindowFlags_NoScrollWithMouse);
-}
-
-void draw_program_verdict(GameUiDispatchCtx& ctx, Entity session,
-                          std::uint8_t seat, std::int32_t paid) {
-    if (game::session_live(ctx.reg, session)) return;
-    const std::uint8_t winner = game::session_winner(ctx.reg, session);
-    const game::SessionEndReason reason = game::session_end_reason(ctx.reg, session);
-    if (winner == seat) {
-        ImGui::TextColored(crt::kPhosphor, "ПОБЕДА: +%d ₽", paid);
-    } else if (winner < game::kProgramSeats) {
-        if (reason == game::SessionEndReason::Leave) {
-            ImGui::TextColored(crt::kDanger, "СДАЧА: -%d ₽", paid);
-        } else {
-            ImGui::TextColored(crt::kDanger, "ПРОИГРЫШ: -%d ₽", paid);
-        }
-    } else if (reason == game::SessionEndReason::Normal) {
-        ImGui::TextColored(crt::kAmber, "НИЧЬЯ · СТАВКА ПРИ СВОИХ");
-    } else {
-        ImGui::TextDisabled("СЕАНС ПРЕРВАН");
-    }
-}
-
-void draw_program_status_row(GameUiDispatchCtx& ctx, Entity session,
-                             std::uint8_t seat, std::int32_t paid) {
-    if (!game::session_live(ctx.reg, session)) {
-        draw_program_verdict(ctx, session, seat, paid);
-        return;
-    }
-    const bool myTurn = program_board_turn(ctx, session, seat);
-    if (myTurn) {
-        ImGui::TextColored(crt::kPhosphor, "ВАШ ХОД");
-    } else {
-        ImGui::TextColored(crt::kAmber, "ХОД СОПЕРНИКА");
-    }
-    const float btnW = 92.0f;
-    const float avail = ImGui::GetContentRegionAvail().x;
-    if (avail > btnW + 8.0f) {
-        ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - btnW);
-    } else {
-        ImGui::SameLine();
-    }
-    if (ImGui::SmallButton("СДАТЬСЯ")) {
-        game::session_leave(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat);
-    }
-}
-
-void draw_dice_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 0u);
-    if (session == entt::null) return;
-    const std::uint8_t seat = program_board_seat(ctx, session);
-    if (seat == game::kNoSeat) return;
-    const game::Session* s = ctx.reg.try_get<const game::Session>(session);
-    if (s == nullptr || s->program >= game::kProgramCount) return;
-    const game::ProgramDiceRow& row = game::kProgramDiceRows[game::kProgramRow[s->program]];
-    const game::DiceState* ds = ctx.reg.try_get<const game::DiceState>(session);
-    const auto slotv = [&](game::DiceSlot sl) {
-        return game::dice_slot(ctx.reg, session, seat, static_cast<std::uint8_t>(sl));
-    };
-    const std::int32_t stake = slotv(game::DiceSlot::Stake);
-    const std::int32_t my = slotv(game::DiceSlot::My);
-    const std::int32_t their = slotv(game::DiceSlot::Their);
-    const std::int32_t dieA = slotv(game::DiceSlot::A);
-    const std::int32_t dieB = slotv(game::DiceSlot::B);
-    const std::int32_t paid = slotv(game::DiceSlot::Paid);
-    const std::uint8_t other = seat == 0u ? 1u : 0u;
-    const std::uint8_t myRolls = ds != nullptr ? ds->rolls[seat] : 0u;
-    const bool myHeld = ds != nullptr && ds->held[seat] != 0u;
-    const bool theirHeld = ds != nullptr && ds->held[other] != 0u;
-    const bool myTurn = program_board_turn(ctx, session, seat);
-    char title[96] = {};
-    std::snprintf(title, sizeof title, "КОСТИ ДО %d · СТОЛ###dice_board", row.target);
-    if (begin_program_window(title, 430.0f, 300.0f)) {
-        ImGui::Text("ЦЕЛЬ: <= %d (%dd%d)   СТАВКА: %d ₽",
-                    row.target, row.dice, row.faces, stake);
-        draw_program_status_row(ctx, session, seat, paid);
-        ImGui::Separator();
-        if (ImGui::BeginTable("##dice_scores", 2, ImGuiTableFlags_SizingStretchSame)) {
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            const std::int32_t margin = row.target - my;
-            ImGui::TextColored(margin >= 0 ? crt::kPhosphor : crt::kDanger,
-                               "ВЫ: %d / %d", my, row.target);
-            if (margin >= 0) {
-                ImGui::TextDisabled("До перебора: %d · Бросков: %u/%d",
-                                    margin, static_cast<unsigned>(myRolls), row.guard);
-            } else {
-                ImGui::TextColored(crt::kDanger, "ПЕРЕБОР (+%d)", -margin);
-            }
-            ImGui::TableSetColumnIndex(1);
-            ImGui::Text("СОПЕРНИК: %d", their);
-            ImGui::TextDisabled(theirHeld ? "Статус: вскрылся" : "Статус: в игре");
-            ImGui::EndTable();
-        }
-        ImGui::Spacing();
-        if (dieA > 0 || dieB > 0) {
-            ImGui::TextColored(crt::kAmber, "БРОСОК: [%d] + [%d] = %d",
-                               dieA, dieB, dieA + dieB);
-        } else {
-            ImGui::TextDisabled("БРОСОК: ещё не бросали");
-        }
-        ImGui::Spacing();
-        const bool canRoll = myTurn && !myHeld;
-        const bool canHold = myTurn && !myHeld && myRolls > 0u;
-        const bool typing = ImGui::GetIO().WantTextInput;
-        ImGui::BeginDisabled(!canRoll);
-        if (ImGui::Button("БРОСИТЬ", ImVec2(140.0f, 44.0f)) ||
-            (canRoll && !typing && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_R, false)))) {
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::DiceMove::Roll));
-        }
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!canHold);
-        if (ImGui::Button("ВСКРЫТЬ", ImVec2(140.0f, 44.0f)) ||
-            (canHold && !typing && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_H, false)))) {
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::DiceMove::Hold));
-        }
-        ImGui::EndDisabled();
-        ImGui::Spacing();
-        ImGui::TextDisabled("Space/R — бросить  Enter/H — вскрыть  Выше %d — проигрыш",
-                            row.target);
-    }
-    ImGui::End();
-}
-
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Conversation) return;
     bool convValid = ctx.reg.valid(ctx.convEntity) &&
@@ -1166,7 +1002,6 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     const ConvUiRequest cr = conversation_ui_draw(
         ctx.convUi, header,
         (ctx.convLine && ctx.convLine[0]) ? ctx.convLine : nullptr, opts, nOpts);
-    draw_dice_board(ctx);
     if (cr.option >= 0) ctx.convAnswerWanted = cr.option;
     if (cr.wantClose) {
         ctx.shell.close_window();

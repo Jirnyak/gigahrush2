@@ -12,13 +12,11 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 219;
+inline constexpr std::size_t kCondCount = 217;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile: ловкость не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 116u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_dice: игральная кость в сумке у говорящего
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Partner, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 116u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_has_dice: игральная кость в сумке у собеседника
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Partner, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 341u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_broke: у собеседника нет ни рубля
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile_4: ловкость не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile_6: ловкость не ниже 6
@@ -239,8 +237,6 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "own_item",
     "agile",
-    "has_dice",
-    "partner_has_dice",
     "partner_broke",
     "agile_4",
     "agile_6",

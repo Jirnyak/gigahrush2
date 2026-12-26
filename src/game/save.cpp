@@ -32,7 +32,6 @@
 #include "game/loot.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
-#include "game/program_table.h"
 #include "game/verb_table.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
@@ -459,7 +458,6 @@ static std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
     for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
     for (std::size_t i = 0; i < kAnomalyCount; ++i) h = fnv1a_cstr(h, kAnomalies[i].id);
-    for (std::size_t i = 0; i < kProgramCount; ++i) h = fnv1a_cstr(h, kProgramIds[i]);
     for (std::size_t i = 0; i < kBrainCount; ++i) h = fnv1a_cstr(h, kBrainIds[i]);
     for (std::uint16_t i = 0; i < kFactionCount; ++i) h = fnv1a_cstr(h, faction_token(i));
     return h ^ look_rows_fingerprint();

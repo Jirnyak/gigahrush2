@@ -56,7 +56,6 @@ game::VerbDoor verb_door(const game::ConvOption& opt) {
 const char* door_badge(const game::ConvOption& opt) {
     if (opt.verb == game::kVerbGive) return opt.marked ? " [СДАТЬ]" : " [ДЕЛО]";
     if (verb_door(opt) == game::VerbDoor::Deal) return " [ТОРГ]";
-    if (verb_door(opt) == game::VerbDoor::Session) return " [ИГРА]";
     return opt.marked ? " [!]" : "";
 }
 
@@ -273,7 +272,6 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         const bool isAmber = options[i].marked ||
                              (verb_door(options[i]) == game::VerbDoor::Deal &&
                               options[i].verb != game::kVerbGive);
-        const bool isProgram = verb_door(options[i]) == game::VerbDoor::Session;
 
         const float textH =
             ImGui::CalcTextSize(optBuf, nullptr, false, wrapW).y;
@@ -283,7 +281,6 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         char selId[24];
         std::snprintf(selId, sizeof selId, "##answer%zu", i);
         const ImVec4 textCol = isAmber     ? crt::kAmber
-                             : isProgram   ? crt::kText
                              : selected    ? crt::kText
                                            : crt::kPhosphor;
         ImGui::PushStyleColor(ImGuiCol_Text, textCol);

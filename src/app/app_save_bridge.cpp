@@ -27,7 +27,6 @@
 #include "game/floor_registry.h"
 #include "game/noise.h"
 #include "game/rebake.h"
-#include "game/session.h"
 #include "game/trigger.h"
 #include "input/input.h"
 #include "render/gpu_medium_pass.h"
@@ -159,7 +158,6 @@ void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
     ctx.tellerEntity = entt::null;
-    game::session_end(ctx.reg, ctx.convState.session);
     ctx.lootEntity = entt::null;
     ctx.lootIsCorpse = false;
     ctx.lootIsBarter = false;
