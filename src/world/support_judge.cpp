@@ -435,9 +435,18 @@ void judge_cells(World& w, SubField<CellType>*& mats, const std::vector<std::uin
     }
 }
 
-void sort_unique(std::vector<std::uint32_t>& cells) {
+// клетка, осыпанная целиком, остаётся без страницы, как после подъёма из записи: иначе записи этажа разойдутся
+void settle_fell(World& w, std::vector<std::uint32_t>& cells) {
     std::sort(cells.begin(), cells.end());
     cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+    SubField<CellType>* mats = w.cached_sub_material();
+    for (const std::uint32_t ci : cells) {
+        const SubMask& m = w.grid().masks()[ci];
+        CellType uniform{};
+        if (mats && (m.empty() || m.full()) && mats->collapse_if_uniform(ci, &uniform))
+            w.grid().types_mut()[ci] = uniform;
+        medium_recount_if_present(w, ci);
+    }
 }
 
 void collect_mobile_cells(const World& w, std::vector<std::uint32_t>& out) {
@@ -733,8 +742,7 @@ void support_judge_entry(World& w) {
     std::vector<std::uint32_t> cells, fell;
     collect_mobile_cells(w, cells);
     judge_cells(w, mats, cells, fell);
-    sort_unique(fell);
-    for (const std::uint32_t ci : fell) medium_recount_if_present(w, ci);
+    settle_fell(w, fell);
     w.support().touched.clear();
     std::fprintf(stderr, "[judge] суд входа: клеток у подвижного %zu, осыпалось клеток %zu\n",
                  cells.size(), fell.size());
@@ -744,9 +752,7 @@ void support_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     SubField<CellType>* mats = w.cached_sub_material();
     if (!w.support().touched.empty()) judge_touched(w, mats, dirtyOut);
     big_step(w, mats, dirtyOut);
-    if (dirtyOut.empty()) return;
-    sort_unique(dirtyOut);
-    for (const std::uint32_t ci : dirtyOut) medium_recount_if_present(w, ci);
+    if (!dirtyOut.empty()) settle_fell(w, dirtyOut);
 }
 
 }
