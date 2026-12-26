@@ -18,7 +18,7 @@ set(DOCS_FAILURES "")
 # Документы ядра доки контента не называют (решение 326): над долгом — храповик, число только вниз.
 # Док контента узнают по адресу; голый каталог `Docs/` ссылкой не считается: его называет сам закон.
 set(DOCS_CONTENT_RE "^(Docs/.|src/game/.*[.]md$|assets/.*[.]md$|tools/tts_voiceover/.|(markoaudit/plans/)?(marko-|khrushnet-|stealth[.]md))")
-set(DOCS_OUTSIDE "GEMINI.md" "LICENSE.md")
+set(DOCS_OUTSIDE "LICENSE.md")
 
 # Пути документа: цели ссылок `](путь)` и слова в обратных кавычках, похожие на путь дерева.
 # Слово со звёздочкой или пробелом путём не считается; голое `имя.csv` ищется в data/.

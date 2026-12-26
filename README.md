@@ -101,7 +101,7 @@
 ### 8. Render, 3D Assets, Acoustics & Visual QA
 - **Vulkan / MoltenVK Renderer & PBR Materials:** 37 2K PBR material sets (`data/textures.csv`, `tex_mip_skip` support for 2K/1K/512 VRAM profiles), 43 `.glb` prop/weapon models (CC0, `assets/models/props/PROVENANCE.csv`) + modular humanoid segment `.glb` meshes (`assets/models/`), Soviet CRT UI (`src/render/crt_style.h`, `assets/fonts/JetBrainsMono-Regular.ttf`), and in-world terminal network **ХРУЩНЕТ // БЛОК-БОРДА** (`assets/lore/bloknet_board.tsv`).
 - **Acoustics (`SoundField` & Data-Driven Cues):** 158 audio assets (`data/sounds/` — 138 WAV world cues + 20 OGG soundscapes) routed through `data/sounds.csv`, `data/sound_cues.csv`, per-material footsteps/impacts (`materials.csv`), speed-of-sound delay, wall/corner dB attenuation, and `absorb_e3` acoustic node decay.
-- **Automated Visual QA:** Multi-scene Vulkan showcase & telemetry harness (`tools/capture_showcase.py`, see [Docs/VISUAL_QA_SHOWCASE_PROTOCOL.md](Docs/VISUAL_QA_SHOWCASE_PROTOCOL.md)).
+- **Automated Visual QA:** Multi-scene Vulkan showcase & telemetry harness (`tools/capture_showcase.py`).
 
 ---
 

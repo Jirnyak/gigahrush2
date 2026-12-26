@@ -44,15 +44,6 @@ imgui.ini
 # save backups are regenerated output.
 !assets/models/*/*_atlas.png
 !assets/models/*/*_mask.png
-!Docs/staged/props_weapons/*_atlas.png
-!Docs/staged/2d_signs/*.png
-# STAGED-партии роя: атласы в Docs/staged/<слот>/ — активы, а не скриншоты
-# (слот A2 humans_3d: шапочные атласы до вливания Л1).
-!Docs/staged/humans_3d/**/*_atlas.png
-!Docs/staged/humans_3d/**/*_mask.png
-# W2A5 2d_outfits: атласы+маски костюмов по подпапкам тикетов
-!Docs/staged/2d_outfits/**/*_atlas.png
-!Docs/staged/2d_outfits/**/*_mask.png
 *.blend1
 /assets/models/showcase.blend
 

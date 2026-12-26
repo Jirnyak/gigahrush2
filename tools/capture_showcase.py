@@ -1132,8 +1132,8 @@ def write_reports(
         "## 2. Independent Visual Critic Inspection Packet",
         "",
         (
-            "Hand these clickable PNG paths to **fresh Independent Visual Critic subagents** "
-            "(see `Docs/VISUAL_QA_SHOWCASE_PROTOCOL.md`). Every critic MUST inspect each PNG "
+            "Hand these clickable PNG paths to **fresh Independent Visual Critic subagents**. "
+            "Every critic MUST inspect each PNG "
             "directly via `read_file` and score all 8 hard axes (`1..10`, minimum `7/10` + "
             "zero Sev-1/Sev-2 defects for `VISUAL_VERDICT = PASS`):"
         ),
