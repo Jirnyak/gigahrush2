@@ -63,6 +63,19 @@ constexpr int kPlaceTries = 3;
 // 3 с при 125 Гц: столько мозг помнит клетку врага, которого перестал видеть
 constexpr std::uint32_t kFoeMemoryTicks = static_cast<std::uint32_t>(kSimHz) * 3u;
 
+struct Target {
+    bool seen = false;
+    vec3 bearing{0.0f, 0.0f, 0.0f};
+    float dist = -1.0f;
+};
+
+Target target_of(const BrainSensed& sen) {
+    if (sen.foe) return Target{true, sen.foeBearing, sen.foeDist};
+    if (sen.debt > 0 && sen.hitAge <= kFoeMemoryTicks)
+        return Target{true, sen.debtorBearing, sen.debtorDist};
+    return Target{};
+}
+
 // FNV-1a 32
 constexpr std::uint32_t kFnvPrime = 16777619u;
 constexpr std::uint32_t kHashGolden = 0x9e3779b9u;
@@ -340,15 +353,15 @@ void sense(BrainCtx& c, BrainSelf& s) {
     if (sen.age != 0u) return;
     const vec3 pos = s.body.pos;
     const float speed = s.body.speed;
-    if (sen.foe) {
-        brain_aim(c, s, s.body.eye + sen.foeBearing);
-        const vec3 foeAt = wrap_pos(pos + sen.foeBearing, kWorldExtent);
+    if (const Target t = target_of(sen); t.seen) {
+        brain_aim(c, s, s.body.eye + t.bearing);
+        const vec3 foeAt = wrap_pos(pos + t.bearing, kWorldExtent);
         s.words.w[kResidentWordFoeCell] =
             1u + static_cast<std::uint32_t>(macro_index(cell_of_metres(foeAt.x),
                                                         cell_of_metres(foeAt.y),
                                                         cell_of_metres(foeAt.z)));
         s.words.w[kResidentWordFoeTick] = s.tick;
-        brain_go(c, s, SteerRank::Chase, go_toward(sen.foeBearing, sen.foeBearing, speed));
+        brain_go(c, s, SteerRank::Chase, go_toward(t.bearing, t.bearing, speed));
         return;
     }
     if (!sen.blind && sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod)) {
@@ -414,10 +427,11 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         const bool selfRanged =
             gun_ready(hand[0]) || gun_ready(hand[1]) || bag_gun_ready(c, s);
         p.armed = selfRanged || bag_melee_ready(c, s);
-        p.foeKnown = sen.foe || (words.w[kResidentWordFoeCell] != 0u &&
-                                 s.tick - words.w[kResidentWordFoeTick] <= kFoeMemoryTicks);
-        p.visibleHostiles = static_cast<float>(sen.foes);
-        p.threatDistance = sen.foeDist;
+        const Target t = target_of(sen);
+        p.foeKnown = t.seen || (words.w[kResidentWordFoeCell] != 0u &&
+                                s.tick - words.w[kResidentWordFoeTick] <= kFoeMemoryTicks);
+        p.visibleHostiles = sen.foe ? static_cast<float>(sen.foes) : t.seen ? 1.0f : 0.0f;
+        p.threatDistance = t.dist;
         if (sen.heardDb > 0u)
             p.gunfire = giga::clamp01((static_cast<float>(sen.heardDb) - kInvestigateDb) /
                                       (kPainDb - kInvestigateDb));
@@ -723,14 +737,15 @@ void fill_hands(BrainCtx& c, BrainSelf& s) {
 void fight(BrainCtx& c, BrainSelf& s) {
     const BrainSensed& sen = s.sensed;
     if (s.words.w[kResidentWordTask] != kTaskFight) return;
-    if (!sen.foe) return;
+    const Target t = target_of(sen);
+    if (!t.seen) return;
     vec3 aimed{0.0f, 0.0f, 0.0f};
     if (!brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed)) return;
     const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
 
     FightSense f;
     const float stateTimer = word_f32(s.words, kResidentWordStateTimer);
-    f.foePos = s.body.pos + sen.foeBearing;
+    f.foePos = s.body.pos + t.bearing;
     f.foeEye = aimed;
     f.stateTimer = stateTimer;
 

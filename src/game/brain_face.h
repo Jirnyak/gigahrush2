@@ -67,12 +67,15 @@ struct BrainSensed {
     vec3 heardAt{0.0f, 0.0f, 0.0f};
     vec3 heardSource{0.0f, 0.0f, 0.0f};
     vec3 hitFrom{0.0f, 0.0f, 0.0f};
+    vec3 debtorBearing{0.0f, 0.0f, 0.0f};
     Deed said{};
     ObjectRef saidBy{};
     float foeDist = -1.0f;
     // страх перед стороной врага, 0..1: число строки фракции
     float foeDread = 0.0f;
     float heardPathM = 0.0f;
+    float debtorDist = -1.0f;
+    std::int32_t debt = 0;
     std::uint32_t age = kBrainNever;
     std::uint32_t hitAge = kBrainNever;
     std::uint32_t foeValue = 0;

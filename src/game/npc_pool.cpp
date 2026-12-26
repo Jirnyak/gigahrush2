@@ -12,34 +12,8 @@ namespace giga::game {
 namespace {
 
 constexpr NpcId kFixedRecords = static_cast<NpcId>(kPersonaCount);
-
-template <class Row>
-auto place_of(Row& row, NpcId target) -> decltype(row.data()) {
-    for (auto& r : row)
-        if (r.target == target) return &r;
-    return nullptr;
-}
-
-Relationship* claim_place(const NpcPool& pool, std::array<Relationship, kRelSlots>& row,
-                          NpcId target, bool kin, std::uint32_t debt) {
-    if (Relationship* const own = place_of(row, target)) return own;
-    Relationship* at = place_of(row, kInvalidNpc);
-    if (at == nullptr)
-        for (Relationship& r : row) {
-            const bool yields = r.kind == RelKind::None ||
-                                (kin && r.kind != RelKind::Parent && r.kind != RelKind::Child);
-            if (!yields || pool.alive(r.target)) continue;
-            at = &r;
-            break;
-        }
-    if (at == nullptr) {
-        for (Relationship& r : row)
-            if (r.kind == RelKind::None && (at == nullptr || r.debt < at->debt)) at = &r;
-        if (at != nullptr && !kin && at->debt >= debt) at = nullptr;
-    }
-    if (at != nullptr) *at = Relationship{.target = target};
-    return at;
-}
+// пар башни вчетверо больше записей: размер книги задаёт родня, а не долг
+constexpr std::uint32_t kTowerPairBits = kNpcPoolBits + 2u;
 
 }
 
@@ -60,6 +34,7 @@ void NpcPool::init() {
         });
     }
 
+    pairs_init(pairs_, kTowerPairBits);
     count_ = 0;
     alive_ = 0;
     freeHead_ = kInvalidNpc;
@@ -113,7 +88,6 @@ void NpcPool::reset_row(NpcId id) {
     account_[id] = 0;
     name_[id].fill('\0');
     surname_[id].fill('\0');
-    rel_[id].fill(Relationship{});
 }
 
 NpcId NpcPool::spawn() {
@@ -132,7 +106,6 @@ NpcId NpcPool::spawn() {
     rpg_[id] = RpgStats{};
     inv_[id] = Inventory{};
     worn_[id] = Equipped{};
-    rel_[id].fill(Relationship{});
     flags_[id] = NpcAlive;
     ++alive_;
     // Нулевой хвост читался бы этажом 0 — настоящим; до set_floor() запись ни на каком этаже
@@ -150,6 +123,9 @@ void NpcPool::kill(NpcId id) {
     // ...and a corpse is on no floor: drop it from its bucket so a floor roster stays a
     // clean list of the living, which is what streaming enumerates.
     set_floor(id, kNoFloorLabel);
+
+    // до смены поколения: пары названы ручкой умершего, а счёт умершего пропадает
+    pairs_forget(pairs_, npc_handle(id, gen_[id]));
 
     const std::uint16_t next = static_cast<std::uint16_t>(gen_[id] + 1u);
     gen_[id] = next >= kInvalidGen ? static_cast<std::uint16_t>(0) : next;
@@ -193,51 +169,6 @@ const std::vector<NpcId>& NpcPool::floor_bucket(std::int16_t label) const {
     return floorBuckets_[slot];
 }
 
-const std::array<Relationship, kRelSlots>* NpcPool::relations_if_present(
-    NpcId id) const {
-    return valid(id) ? &rel_[id] : nullptr;
-}
-
-bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity, RelKind kind) {
-    if (!valid(a) || !valid(b) || a == b) return false;
-    Relationship* const r = claim_place(*this, rel_[a], b, kind != RelKind::None, 0u);
-    if (r == nullptr) return false;
-    r->affinity = affinity;
-    if (kind != RelKind::None) r->kind = kind;
-    return true;
-}
-
-std::uint32_t NpcPool::owed(NpcId creditor, NpcId debtor) const {
-    if (!valid(creditor) || !valid(debtor)) return 0u;
-    const Relationship* const r = place_of(rel_[creditor], debtor);
-    return r != nullptr ? r->debt : 0u;
-}
-
-void NpcPool::owe(NpcId creditor, NpcId debtor, std::uint32_t value, std::uint8_t drop) {
-    if (!alive(creditor) || !alive(debtor) || creditor == debtor) return;
-    if (value == 0u && drop == 0u) return;
-    Relationship* const r = claim_place(*this, rel_[creditor], debtor, false, value);
-    if (r == nullptr) return;
-    r->debt += std::min(value, std::numeric_limits<std::uint32_t>::max() - r->debt);
-    r->fallen = static_cast<std::uint8_t>(std::min(r->fallen + drop, 255));
-}
-
-std::uint32_t NpcPool::repay(NpcId creditor, NpcId debtor, std::uint32_t value) {
-    if (!valid(creditor) || !valid(debtor)) return 0u;
-    Relationship* const r = place_of(rel_[creditor], debtor);
-    return r != nullptr ? rel_repay(*r, value) : 0u;
-}
-
-NpcId NpcPool::find_relation(NpcId id, RelKind kind, bool requireAlive) const {
-    const auto* row = relations_if_present(id);
-    if (!row) return kInvalidNpc;
-    for (const Relationship& r : *row) {
-        if (r.target == kInvalidNpc || r.kind != kind) continue;
-        if (requireAlive && !alive(r.target)) continue;
-        return r.target;
-    }
-    return kInvalidNpc;
-}
 
 void NpcPool::set_name(NpcId id, const char* first, const char* last) {
     if (!valid(id)) return;

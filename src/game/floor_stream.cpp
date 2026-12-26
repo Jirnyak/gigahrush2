@@ -15,6 +15,7 @@
 #include "game/embody_player.h"
 #include "game/floor_gen.h"
 #include "game/mob_spawn.h"
+#include "game/prey.h"
 #include "game/save.h"
 #include "game/settle.h"
 #include "world/floor_awaken.h"
@@ -541,8 +542,12 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
         if (const Transform* t = ecs.try_get<const Transform>(e);
             t && t->layer != layer)
             continue;
-        if (auto* ref = ecs.try_get<const NpcRef>(e)) fold_back(ecs, pool, *ref, e);
-        else ecs.destroy(e);
+        if (auto* ref = ecs.try_get<const NpcRef>(e)) {
+            fold_back(ecs, pool, *ref, e);
+        } else {
+            pairs_fold(ecs, pool, e);
+            ecs.destroy(e);
+        }
     }
     bodies.clear();
 
@@ -560,8 +565,12 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     }
     for (Entity e : bodies) {
         if (!ecs.valid(e)) continue;
-        if (auto* ref = ecs.try_get<const NpcRef>(e)) fold_back(ecs, pool, *ref, e);
-        else ecs.destroy(e);
+        if (auto* ref = ecs.try_get<const NpcRef>(e)) {
+            fold_back(ecs, pool, *ref, e);
+        } else {
+            pairs_fold(ecs, pool, e);
+            ecs.destroy(e);
+        }
     }
     bodies.clear();
 

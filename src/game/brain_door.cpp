@@ -96,6 +96,12 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         n.heardAt = sen->heardAt;
         n.heardSource = sen->heardSource;
         n.heardPathM = sen->heardPathM;
+        // счёт читается сейчас, а не копией посещения: «квиты» останавливают взыскание в тот же тик
+        if (sen->debtor != entt::null && reg.valid(sen->debtor)) {
+            n.debt = std::max(pair_owed(reg, c.pool, {e, sheet.side.id}, {sen->debtor, kInvalidNpc}), 0);
+            n.debtorBearing = sen->debtorBearing;
+            n.debtorDist = n.debt > 0 ? sen->debtorDist : -1.0f;
+        }
         if (sen->speaker != entt::null && reg.valid(sen->speaker)) {
             const NpcRef* who = reg.try_get<const NpcRef>(sen->speaker);
             n.said = sen->phrase;
@@ -109,11 +115,10 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
                                 {e, sheet.side.id}, {sen->speaker, by.id}) <= kHostileRelation;
         }
     }
-    if (const BodyRelations* own = reg.try_get<const BodyRelations>(e);
-        own != nullptr && c.tick >= own->hitTick) {
-        const std::uint64_t ago = c.tick - own->hitTick;
+    if (const Struck* hit = reg.try_get<const Struck>(e); hit != nullptr && c.tick >= hit->tick) {
+        const std::uint64_t ago = c.tick - hit->tick;
         n.hitAge = ago < kBrainNever ? static_cast<std::uint32_t>(ago) : kBrainNever;
-        n.hitFrom = own->hitFrom;
+        n.hitFrom = hit->from;
     }
 }
 
@@ -271,12 +276,14 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
     const vec3 dir = toPoint * (1.0f / dist);
     const Senses* sen = reg.try_get<const Senses>(s.e);
     const Entity foe = sen != nullptr ? sen->foe : Entity{entt::null};
+    const Entity debtor = sen != nullptr ? sen->debtor : Entity{entt::null};
     const BodySide self = body_sheet(reg, c.pool, s.e).side;
     constexpr std::uint16_t kAllSides = static_cast<std::uint16_t>((1u << kFactionCount) - 1u);
     place_near(c.place, eye + toPoint * 0.5f, dist * 0.5f + kLaneFriendRadius, kAllSides,
                [&](std::uint32_t i) {
         const PlaceBody& other = c.place.bodies[i];
-        if (lane.what == Lane::Friend || other.e == s.e || other.e == foe) return;
+        if (lane.what == Lane::Friend || other.e == s.e || other.e == foe || other.e == debtor)
+            return;
         const vec3 points[2] = {other.pos, body_sight(reg, other.e).pos};
         vec3 off{0.0f, 0.0f, 0.0f};
         bool blocked = false;

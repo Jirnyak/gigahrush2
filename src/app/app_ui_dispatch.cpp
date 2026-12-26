@@ -44,7 +44,7 @@
 #include "game/condition.h"
 #include "game/item_charge.h"
 #include "game/item_need.h"
-#include "game/npc_ref.h"
+#include "game/prey.h"
 #include "game/perceive.h"
 #include "game/programs/dice.h"
 #include "game/prop_system.h"
@@ -379,7 +379,8 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
                       "Курс скупщика: приём %u%%  |  продажа %u%%",
                       static_cast<unsigned>(bterms.payMultE3 / 10u),
                       static_cast<unsigned>(bterms.chargeMultE3 / 10u));
-        barterCredit = ctx.pool.owed(nrInv->id, ctx.convNpc);
+        barterCredit = std::max(
+            game::pair_owed(ctx.reg, ctx.pool, {ctx.player, nrInv->id}, {entt::null, ctx.convNpc}), 0);
         bpv = game::barter_preview(pinv, &peq, *npcInv, npcEq, ctx.barterOffer,
                                    bterms, barterCredit);
         for (int i = 0; i < game::kInvSlots; ++i) {
@@ -678,13 +679,13 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
             r.amount = static_cast<std::uint16_t>(d.what.amount);
             ctx.journalRows.push_back(r);
         }
-        if (const auto* places = ctx.pool.relations_if_present(nrj->id))
-            for (const game::Relationship& p : *places) {
-                if (p.debt == 0 || !ctx.pool.alive(p.target)) continue;
-                JournalRow r = row_of(p.target);
-                r.debt = p.debt;
-                ctx.journalRows.push_back(r);
-            }
+        game::pair_debtors(ctx.reg, ctx.pool, game::PairEnd{ctx.player, nrj->id},
+                           [&](game::NpcId who, std::uint32_t debt) {
+                               if (!ctx.pool.alive(who)) return;
+                               JournalRow r = row_of(who);
+                               r.debt = debt;
+                               ctx.journalRows.push_back(r);
+                           });
     }
 
     constexpr std::size_t kMaxChron = 12;

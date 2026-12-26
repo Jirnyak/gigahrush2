@@ -10,6 +10,7 @@
 #include "game/brain_face.h"
 #include "game/effect.h"
 #include "game/object_ref.h"
+#include "game/pairs.h"
 #include "game/rpg.h"
 #include "game/sound_field.h"
 #include "game/verb_table.h"
@@ -75,6 +76,10 @@ struct Senses {
     Entity speaker = entt::null;
     std::uint32_t phraseSeq = 0;
     Deed phrase{};
+    Entity debtor = entt::null;
+    float debtorDist = -1.0f;
+    std::int32_t debt = 0;
+    vec3 debtorBearing{0.0f, 0.0f, 0.0f};
 };
 
 struct PerceiveBody {
@@ -100,10 +105,7 @@ struct PerceiveDeed {
     vec3 at;
     float db;
     float vis;
-    BodySide doer;
-    NpcId victim;
-    std::uint32_t loss;
-    bool touched;
+    Entity over;
 };
 
 struct PerceiveScratch {
@@ -115,8 +117,21 @@ struct PerceiveScratch {
     std::vector<PerceiveDeed> deeds;
 };
 
+struct PerceiveWorld {
+    const MacroGrid* grid = nullptr;
+    const SoundField* sound = nullptr;
+    const SubField<std::uint16_t>* subMat = nullptr;
+    const LightVisBake* lightVis = nullptr;
+    const LampTable* lamps = nullptr;
+};
+
+// видит ли тело who тело target сейчас: деятеля называет только зрение, слух даёт «что и откуда»
+bool body_seen(const Registry& reg, const NpcPool& pool, const PerceiveWorld& world, Entity who,
+               Entity target, std::uint64_t tick);
+
 void perceive_step(Registry& reg, const MacroGrid& grid,
-                   const NoiseField& noise, const EventBus& bus, NpcPool& pool,
+                   const NoiseField& noise, const EventBus& bus, const PairBook& pairs,
+                   NpcPool& pool,
                    const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
                    std::uint16_t* witnessed,
                    LayerId layer,

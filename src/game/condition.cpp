@@ -54,8 +54,9 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
     if (!cond_subject(v.body, who, mine) || !cond_subject(v.body, other, theirs)) return false;
     const NpcPool& pool = *v.body.pool;
     if (a.kind == CondAtomKind::Debt) {
-        constexpr std::uint32_t kMax = std::numeric_limits<std::int32_t>::max();
-        out = static_cast<std::int32_t>(std::min(pool.owed(mine, theirs), kMax));
+        out = std::max(pair_owed(*v.body.reg, pool, PairEnd{who.body, mine},
+                                 PairEnd{other.body, theirs}),
+                       0);
         return true;
     }
     if (a.kind != CondAtomKind::Relation || v.rel == nullptr || mine == kInvalidNpc ||

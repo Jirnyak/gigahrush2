@@ -74,6 +74,14 @@ float effective_fov_cos(float baseFovCos, float fovMult) {
     return std::cos(halfRad);
 }
 
+Body census_body(const Registry& reg, const NpcPool& pool, std::uint64_t tick, Entity e,
+                 const vec3& pos) {
+    const BodySheetView sheet = body_sheet(reg, pool, e);
+    const float vis = std::max(0.0f, sense_base_of(*sheet.row).vis *
+                                         body_quantity(reg, e, Quantity::Visibility, tick));
+    return Body{e, pos, sheet.row, sheet.side, body_sight(reg, e).pos, vis, -1.0f};
+}
+
 void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick, std::vector<Body>& out, FloorPlace& place,
                    float (&sideVis)[kFactionCount]) {
@@ -84,117 +92,46 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
     for (auto e : live) {
         const Transform& tr = live.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        const BodySheetView sheet = body_sheet(std::as_const(reg), pool, e);
-        const float vis = std::max(0.0f, sense_base_of(*sheet.row).vis *
-                                             body_quantity(reg, e, Quantity::Visibility, tick));
-        sideVis[sheet.side.row] = std::max(sideVis[sheet.side.row], vis);
-        out.push_back(Body{e, tr.pos, sheet.row, sheet.side, body_sight(reg, e).pos, vis,
-                           -1.0f});
-        place_put(place, e, tr.pos, sheet.side);
+        const Body body = census_body(reg, pool, tick, e, tr.pos);
+        sideVis[body.side.row] = std::max(sideVis[body.side.row], body.vis);
+        out.push_back(body);
+        place_put(place, e, tr.pos, body.side);
     }
 }
 
-// с запасом: судит relation_number, а здесь — в чьих блоках искать
-std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
-                        const Body& self) {
-    std::uint32_t sides = foes.of[self.side.row];
-    if (const auto* rels = pool.relations_if_present(self.side.id))
-        for (const Relationship& r : *rels)
-            if ((r.fallen != 0 || r.affinity < 0) && pool.valid(r.target))
-                sides |= 1u << pool.faction(r.target);
-    if (const BodyRelations* own = reg.try_get<const BodyRelations>(self.e))
-        for (const Relationship& r : own->rel)
-            if (const BodySheetView other = body_sheet(reg, pool, static_cast<Entity>(r.target));
-                other.row != nullptr)
-                sides |= 1u << other.side.row;
-    return static_cast<std::uint16_t>(sides);
+bool witness_deed(const Registry& reg, const NpcPool& pool, LayerId layer, std::uint64_t tick,
+                  const Fact& f, std::uint32_t seq, Entity who, Entity over, WitnessDeed& out) {
+    const VerbId verb = f.what.verb;
+    if (verb >= kVerbCount || f.value == 0u) return false;
+    if (who == entt::null || !reg.valid(who)) return false;
+    const BodySheetView doer = body_sheet(reg, pool, who);
+    if (doer.row == nullptr) return false;
+    const Transform* tr = reg.try_get<const Transform>(who);
+    if (tr == nullptr || tr->layer != layer) return false;
+    constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
+    const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
+                  (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
+                  (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
+    const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
+                                         body_quantity(reg, who, Quantity::Visibility, tick));
+    out = WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis,
+                      verb == kVerbStrike ? over : Entity{entt::null}};
+    return true;
 }
 
-// ответ начавшему долга не рождает: кто начал, должен бьющему
-bool answers(const Registry& reg, const NpcPool& pool, Entity doer, NpcId victim) {
-    const BodyRelations* own = reg.try_get<const BodyRelations>(doer);
-    if (own == nullptr) return false;
-    for (const Relationship& r : own->rel)
-        if (r.debt != 0u &&
-            body_sheet(reg, pool, static_cast<Entity>(r.target)).side.id == victim)
-            return true;
-    return false;
-}
-
-bool collect_witness_deeds(const Registry& reg, const NpcPool& pool, const EventBus& bus, LayerId layer,
+void collect_witness_deeds(const Registry& reg, const NpcPool& pool, const EventBus& bus, LayerId layer,
                            std::uint64_t tick, std::vector<WitnessDeed>& out) {
     out.clear();
-    bool harm = false;
     const std::uint32_t end = bus.deeds_end();
     for (std::uint32_t k = 1; k <= end && k <= EventBus::kDeedWindowCap; ++k) {
         const std::uint32_t seq = end - k;
         const Fact& f = bus.deed(seq);
         if (f.tick + 2u * kPerceivePeriod < tick) break;
         if (f.tick >= tick || f.tick + kPerceivePeriod < tick) continue;
-        const VerbId verb = f.what.verb;
-        if (verb >= kVerbCount || f.value == 0u) continue;
-        const Entity who = bus.deed_actor(seq);
-        if (who == entt::null || !reg.valid(who)) continue;
-        const BodySheetView doer = body_sheet(reg, pool, who);
-        if (doer.row == nullptr) continue;
-        const Transform* tr = reg.try_get<const Transform>(who);
-        if (tr == nullptr || tr->layer != layer) continue;
-        constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
-        const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
-                      (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
-                      (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
-        const NpcHandle victim = record_of(f.what.object);
-        const bool indebts = kVerbHarm[verb] && doer.rpg != nullptr && doer.side.id != kInvalidNpc &&
-                             pool.handle_owns_row(victim) && npc_handle_id(victim) != doer.side.id &&
-                             (verb != kVerbStrike || !answers(reg, pool, who, npc_handle_id(victim)));
-        harm = harm || indebts;
-        const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
-                                             body_quantity(reg, who, Quantity::Visibility, tick));
-        out.push_back(WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis, doer.side,
-                                  indebts ? npc_handle_id(victim) : kInvalidNpc,
-                                  indebts ? f.value : 0u, verb == kVerbStrike});
+        WitnessDeed d;
+        if (witness_deed(reg, pool, layer, tick, f, seq, bus.deed_actor(seq), bus.deed_over(seq), d))
+            out.push_back(d);
     }
-    return harm;
-}
-
-struct Dear {
-    NpcId who;
-    std::uint32_t weight;
-};
-
-std::size_t dear_to(const NpcPool& pool, NpcId self, Dear (&out)[kRelSlots + 1]) {
-    std::size_t n = 0;
-    out[n++] = Dear{self, kRelMax};
-    if (const auto* rels = pool.relations_if_present(self))
-        for (const Relationship& r : *rels)
-            if (r.affinity > r.fallen && pool.valid(r.target))
-                out[n++] = Dear{r.target,
-                                static_cast<std::uint32_t>(std::min<int>(r.affinity - r.fallen, kRelMax))};
-    return n;
-}
-
-// доля долга в 1/kRelMax: округлить её здесь — потерять падение отношения у малой раны
-std::uint64_t debt_share(const WitnessDeed& d, const Dear* dear, std::size_t n) {
-    if (d.loss == 0u) return 0u;
-    for (std::size_t i = 0; i < n; ++i)
-        if (dear[i].who == d.victim) return std::uint64_t{d.loss} * dear[i].weight;
-    return 0u;
-}
-
-// долг в половину цены кредитора роняет отношение ровно на порог вражды
-constexpr std::uint64_t kDropAtOwnPrice = 2u * static_cast<std::uint64_t>(-kHostileRelation);
-
-std::uint64_t div_near(std::uint64_t a, std::uint64_t b) { return (a + b / 2u) / b; }
-
-void owe_harm(NpcPool& pool, const BodySheetView& creditor, const BodySide& debtor,
-              std::uint64_t share) {
-    const std::uint64_t price = std::max(kill_price(creditor), std::uint32_t{1});
-    const std::uint64_t drop =
-        std::min(div_near(share * kDropAtOwnPrice, price * kRelMax), std::uint64_t{255});
-    // падение без долга вернуть нечем: выплата возвращает отношение долей погашенного
-    const std::uint64_t debt = std::max(div_near(share, kRelMax), std::uint64_t{drop != 0u});
-    pool.owe(creditor.side.id, debtor.id, static_cast<std::uint32_t>(debt),
-             static_cast<std::uint8_t>(drop));
 }
 
 // фраза слышна раз, в фазе слушателя: волна, не дошедшая к этому тику, пропала бы для него навсегда
@@ -317,6 +254,17 @@ float body_light(const LightVisBake* vis, const LampTable* lamps, const MacroGri
     return std::max(light_at(*vis, *lamps, grid, pos), light_at(*vis, *lamps, grid, eye));
 }
 
+bool deed_sensed(const PerceiveWorld& s, const Watcher& w, bool blind, Entity self,
+                 const WitnessDeed& d) {
+    if (d.over == self) return true;
+    for (std::uint8_t i = 0; i < w.ears; ++i)
+        if (sound_heard_point(s.sound, *s.grid, s.subMat, d.at, w.ear[i], d.db, w.hearing).audible)
+            return true;
+    return !blind && sight_law(*s.grid, s.subMat, w, d.at, d.at, d.vis, [&] {
+                         return body_light(s.lightVis, s.lamps, *s.grid, d.at, d.at);
+                     }) == SightCut::Seen;
+}
+
 static_assert(kAimFreshTicks == kPerceivePeriod,
               "заявка прицела живёт ровно период восприятия: мозг "
               "перезаявляет её на свежем восприятии ([look.h] Aim)");
@@ -324,7 +272,8 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 }
 
 void perceive_step(Registry& reg, const MacroGrid& grid,
-                   const NoiseField& noise, const EventBus& bus, NpcPool& pool,
+                   const NoiseField& noise, const EventBus& bus, const PairBook& pairs,
+                   NpcPool& pool,
                    const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
                    std::uint16_t* witnessed,
                    LayerId layer,
@@ -343,7 +292,8 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
     collect_said(reg, bus, layer, tick, scratch);
     collect_noises(noise, layer, scratch.noises);
     std::vector<WitnessDeed>& deeds = scratch.deeds;
-    const bool harm = collect_witness_deeds(reg, pool, bus, layer, tick, deeds);
+    collect_witness_deeds(reg, pool, bus, layer, tick, deeds);
+    const PerceiveWorld world{&grid, sound, subMat, lightVis, lamps};
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
         const Body& self = bodies[si];
@@ -393,38 +343,41 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
                 }
             };
 
-            const std::uint16_t sides = foe_sides(reg, pool, foes, self);
+            const std::uint16_t sides = foes.of[self.side.row];
             float sideMaxVis = 0.0f;
             for (std::size_t sd = 0; sd < kFactionCount; ++sd)
                 if (((sides >> sd) & 1u) != 0u) sideMaxVis = std::max(sideMaxVis, sideVis[sd]);
             place_near(place, pos, w.sightM * sideMaxVis, sides,
                        [&](std::uint32_t i) { check_candidate(bodies[i]); });
+
+            pairs_each(pairs, static_cast<std::uint32_t>(entt::to_integral(e)),
+                       [&](const PairView& v) {
+                               const Entity t = static_cast<Entity>(v.other);
+                               if (v.owed <= 0 || !reg.valid(t) || !reg.all_of<BodyKind>(t) ||
+                                   reg.all_of<Dead>(t))
+                                   return;
+                               const Transform& at = reg.get<const Transform>(t);
+                               if (at.layer != layer) return;
+                               Body other = census_body(std::as_const(reg), pool, tick, t, at.pos);
+                               if (sight_law(grid, subMat, w, other.pos, other.eye, other.vis, [&] {
+                                       return body_light(lightVis, lamps, grid, other.pos, other.eye);
+                                   }) != SightCut::Seen)
+                                   return;
+                               const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
+                               if (sen.debtor != entt::null && d2 >= sen.debtorDist * sen.debtorDist)
+                                   return;
+                               sen.debtor = t;
+                               sen.debtorDist = std::sqrt(d2);
+                               sen.debtorBearing = wrap_delta3(self.eye, other.eye, kWorldExtent);
+                               sen.debt = v.owed;
+                           });
         }
 
-        // метит только запись: иначе культист, убивший своего на глазах у твари, нажил бы её вражду
-        if (self.side.id != kInvalidNpc) {
-            // веса сняты до первой записи: новый долг вытесняет место, а с ним и вес следующего деяния
-            Dear dear[kRelSlots + 1];
-            const std::size_t dears = harm ? dear_to(pool, self.side.id, dear) : 0u;
+        if (self.side.id != kInvalidNpc)
             for (const WitnessDeed& d : deeds) {
-                if (d.actor == e) continue;
                 std::uint16_t& mark = witnessed[d.seq & (EventBus::kDeedWindowCap - 1u)];
-                const std::uint64_t share = debt_share(d, dear, dears);
-                if (mark != 0u && share == 0u) continue;
-                bool perceived = d.touched && d.victim == self.side.id;
-                for (std::uint8_t i = 0; i < w.ears && !perceived; ++i)
-                    perceived =
-                        sound_heard_point(sound, grid, subMat, d.at, w.ear[i], d.db, w.hearing).audible;
-                if (!perceived && !blind)
-                    perceived = sight_law(grid, subMat, w, d.at, d.at, d.vis, [&] {
-                                    return body_light(lightVis, lamps, grid, d.at, d.at);
-                                }) == SightCut::Seen;
-                if (!perceived) continue;
-                mark = 1u;
-                if (share != 0u)
-                    owe_harm(pool, body_sheet(std::as_const(reg), pool, e), d.doer, share);
+                if (d.actor != e && mark == 0u && deed_sensed(world, w, blind, e, d)) mark = 1u;
             }
-        }
 
         if (sen.foe != entt::null) {
             sen.foeBearing = bestBearing;
@@ -465,6 +418,23 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
         sen.heardSource = n->at;
         sen.heardPathM = se.pathM;
     }
+}
+
+bool body_seen(const Registry& reg, const NpcPool& pool, const PerceiveWorld& world, Entity who,
+               Entity target, std::uint64_t tick) {
+    if (!reg.valid(who) || !reg.valid(target)) return false;
+    const Transform* const tr = reg.try_get<const Transform>(who);
+    const Transform* const at = reg.try_get<const Transform>(target);
+    const MobDef* const row = kind_row(reg, who);
+    if (tr == nullptr || at == nullptr || row == nullptr || at->layer != tr->layer ||
+        kind_row(reg, target) == nullptr)
+        return false;
+    Watcher w;
+    if (!watcher_of(reg, who, *row, tr->pos, tick, w)) return false;
+    const Body other = census_body(reg, pool, tick, target, at->pos);
+    return sight_law(*world.grid, world.subMat, w, other.pos, other.eye, other.vis, [&] {
+               return body_light(world.lightVis, world.lamps, *world.grid, other.pos, other.eye);
+           }) == SightCut::Seen;
 }
 
 }

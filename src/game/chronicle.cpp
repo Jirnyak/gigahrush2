@@ -4,6 +4,7 @@
 #include <cinttypes>
 #include <cstdio>
 
+#include "core/cheapest.h"
 #include "core/tick.h"
 #include "game/faction.h"
 #include "game/mob_table.h"
@@ -18,12 +19,8 @@ constexpr std::size_t kRoom = 2u * Chronicle::kCapacity;
 void keep_dearest(std::vector<Fact>& facts, std::vector<std::uint64_t>& ranks) {
     if (facts.size() <= Chronicle::kCapacity) return;
     // цена в старших битах, номер записи в младших: среди равных по цене уходит старое
-    const auto rank = [](const Fact& f) { return (std::uint64_t{f.value} << 32) | f.seq; };
-    ranks.clear();
-    for (const Fact& f : facts) ranks.push_back(rank(f));
-    const auto least = ranks.end() - Chronicle::kCapacity;
-    std::nth_element(ranks.begin(), least, ranks.end());
-    std::erase_if(facts, [&](const Fact& f) { return rank(f) < *least; });
+    facts.resize(drop_cheapest(facts.data(), facts.size(), facts.size() - Chronicle::kCapacity, ranks,
+                               [](const Fact& f) { return (std::uint64_t{f.value} << 32) | f.seq; }));
 }
 
 }

@@ -63,24 +63,39 @@ void grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount, const Growth
                quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), lot);
 }
 
-void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse) {
-    pool.set_relation(parent, baby, kRelFriendly, RelKind::Child);
-    pool.set_relation(baby, parent, kRelFriendly, RelKind::Parent);
-    if (spouse != kInvalidNpc && spouse != parent && pool.alive(spouse)) {
-        pool.set_relation(spouse, baby, kRelFriendly, RelKind::Child);
-        pool.set_relation(baby, spouse, kRelFriendly, RelKind::Parent);
-    }
-    const auto* row = pool.relations_if_present(parent);
-    if (!row) return;
-    const std::array<Relationship, kRelSlots> parentRels = *row;
-    int linkedSibs = 0;
-    for (const Relationship& r : parentRels) {
-        if (r.target == kInvalidNpc || r.target == baby) continue;
-        if (r.kind != RelKind::Child || !pool.alive(r.target)) continue;
-        pool.set_relation(baby, r.target, kRelFriendly / 2, RelKind::Sibling);
-        pool.set_relation(r.target, baby, kRelFriendly / 2, RelKind::Sibling);
-        if (++linkedSibs >= 4) break;
-    }
+std::uint32_t handle_of(const NpcPool& pool, NpcId id) {
+    return npc_handle(id, pool.generation(id));
+}
+
+NpcId kin_of(const NpcPool& pool, NpcId id, RelKind kind, bool lead) {
+    NpcId found = kInvalidNpc;
+    pairs_each(pool.pairs(), handle_of(pool, id), [&](const PairView& v) {
+        const NpcId other = npc_handle_id(v.other);
+        if (found == kInvalidNpc && v.kind == kind && v.lead == lead && pool.alive(other))
+            found = other;
+    });
+    return found;
+}
+
+void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse,
+                         std::uint64_t tick) {
+    // братья — живые дети ведущего родителя, первые четыре; список снят до записи: запись двигает книгу
+    NpcId sibs[4];
+    int nSibs = 0;
+    pairs_each(pool.pairs(), handle_of(pool, parent), [&](const PairView& v) {
+        const NpcId other = npc_handle_id(v.other);
+        if (nSibs < 4 && v.kind == RelKind::Parent && v.lead && other != baby && pool.alive(other))
+            sibs[nSibs++] = other;
+    });
+    PairBook& book = pool.pairs();
+    const std::uint32_t child = handle_of(pool, baby);
+    pairs_near(book, handle_of(pool, parent), child, kRelFriendly, kRelFriendly, RelKind::Parent, tick);
+    if (spouse != kInvalidNpc && spouse != parent && pool.alive(spouse))
+        pairs_near(book, handle_of(pool, spouse), child, kRelFriendly, kRelFriendly, RelKind::Parent,
+                   tick);
+    for (int i = 0; i < nSibs; ++i)
+        pairs_near(book, child, handle_of(pool, sibs[i]), kRelFriendly / 2, kRelFriendly / 2,
+                   RelKind::Sibling, tick);
 }
 
 void reservoir_put(NpcId* slots, int cap, int& seen, NpcId id, std::uint32_t t32,
@@ -129,6 +144,7 @@ struct MacroStep {
     std::uint32_t target;
     const PerkMask& freePerks;
     NpcId seat;
+    std::uint64_t tick;
 
     std::uint32_t deaths = 0;
 
@@ -294,7 +310,8 @@ bool MacroStep::seek_spouse(MacroStep& s, Visit& v) {
     const MacroParams& p = s.params;
     if (v.age >= static_cast<int>(p.fertileLo) && v.age <= static_cast<int>(p.fertileHi) &&
         p.familyRatePerYear > 0.0f &&
-        s.pool.find_relation(v.id, RelKind::Spouse, true) == kInvalidNpc) {
+        kin_of(s.pool, v.id, RelKind::Spouse, true) == kInvalidNpc &&
+        kin_of(s.pool, v.id, RelKind::Spouse, false) == kInvalidNpc) {
         reservoir_put(s.singles, kSingleReservoir, s.singleCount, v.id, s.t32,
                       kSaltFamily ^ p.seed);
     }
@@ -329,8 +346,8 @@ void MacroStep::marry(MacroStep& s) {
         const NpcId b = s.singles[partnerIdx];
         paired[i] = true;
         paired[partnerIdx] = true;
-        pool.set_relation(a, b, kRelFriendly, RelKind::Spouse);
-        pool.set_relation(b, a, kRelFriendly, RelKind::Spouse);
+        pairs_near(pool.pairs(), handle_of(pool, a), handle_of(pool, b), kRelFriendly, kRelFriendly,
+                   RelKind::Spouse, s.tick);
     }
 }
 
@@ -377,7 +394,8 @@ void MacroStep::give_birth(MacroStep& s) {
         const std::uint32_t pick =
             hash3(s.t32, k + 1u, sParent) % static_cast<std::uint32_t>(nRes);
         const NpcId parent = s.parents[pick];
-        const NpcId spouse = pool.find_relation(parent, RelKind::Spouse, true);
+        NpcId spouse = kin_of(pool, parent, RelKind::Spouse, true);
+        if (spouse == kInvalidNpc) spouse = kin_of(pool, parent, RelKind::Spouse, false);
         const NpcId baby = pool.spawn();
         if (baby == kInvalidNpc) break;
         if (m.rows_ < baby + 1u) m.rows_ = baby + 1u;
@@ -403,7 +421,7 @@ void MacroStep::give_birth(MacroStep& s) {
         b.surname = nm.surname;
         birth_record(pool, baby, b);
         if (p.familyRatePerYear > 0.0f) {
-            link_newborn_family(pool, baby, parent, spouse);
+            link_newborn_family(pool, baby, parent, spouse, s.tick);
         }
     }
 }
@@ -427,6 +445,7 @@ void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParam
            .target = latchedTarget_,
            .freePerks = freePerks,
            .seat = seat,
+           .tick = simTick,
            .parents = parents,
            .singles = singles};
     MacroStep::records(s);
@@ -445,6 +464,7 @@ struct DumpHead {
     std::uint32_t freeCount;
     std::uint32_t demoCursor;
     std::uint32_t latchedTarget;
+    std::uint32_t pairs;
 };
 static_assert(std::has_unique_object_representations_v<DumpHead>);
 
@@ -461,6 +481,7 @@ std::uint32_t MacroSim::dump_layout(const NpcPool& pool, std::size_t& rowBytes) 
     NpcPool::for_each_record_column(pool, measure);
     for_each_column(*this, measure);
     layout = (layout ^ static_cast<std::uint32_t>(sizeof(FloorColumn))) * 16777619u;
+    layout = (layout ^ static_cast<std::uint32_t>(sizeof(PairWire))) * 16777619u;
     return (layout ^ kPersonaPrint) * 16777619u;
 }
 
@@ -479,8 +500,9 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
     h.freeCount = pool.freeCount_;
     h.demoCursor = demoCursor_;
     h.latchedTarget = latchedTarget_;
+    h.pairs = pool.pairs().count;
 
-    out.resize(sizeof(DumpHead) + rowBytes * rows + sizeof(FloorColumn));
+    out.resize(sizeof(DumpHead) + rowBytes * rows + sizeof(FloorColumn) + sizeof(PairWire) * h.pairs);
     std::uint8_t* at = out.data();
     std::memcpy(at, &h, sizeof h);
     at += sizeof h;
@@ -494,6 +516,10 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
         flags[i] &= static_cast<std::uint8_t>(~NpcEmbodied);
     for_each_column(*this, put);
     std::memcpy(at, &floors, sizeof(FloorColumn));
+    at += sizeof(FloorColumn);
+    std::vector<PairWire> wire(h.pairs);
+    pairs_dump(pool.pairs(), wire.data());
+    std::memcpy(at, wire.data(), sizeof(PairWire) * h.pairs);
 }
 
 bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes,
@@ -505,7 +531,8 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     const std::uint32_t layout = dump_layout(pool, rowBytes);
     if (h.magic != kMacroDumpMagic || h.layout != layout || h.rows > kNpcPoolSize)
         return false;
-    if (n != sizeof(DumpHead) + rowBytes * h.rows + sizeof(FloorColumn)) return false;
+    if (n != sizeof(DumpHead) + rowBytes * h.rows + sizeof(FloorColumn) + sizeof(PairWire) * h.pairs)
+        return false;
 
     pool.init();
     init();
@@ -519,6 +546,10 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
         if (pool.brain(i) >= kBrainCount || pool.hair(i) > kBodyAtlasLayers) return false;
     for_each_column(*this, take);
     std::memcpy(&floors, at, sizeof(FloorColumn));
+    at += sizeof(FloorColumn);
+    std::vector<PairWire> wire(h.pairs);
+    std::memcpy(wire.data(), at, sizeof(PairWire) * h.pairs);
+    if (!pairs_raise(pool.pairs(), wire.data(), h.pairs)) return false;
 
     pool.count_ = h.rows;
     pool.freeHead_ = h.freeHead;

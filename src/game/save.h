@@ -46,7 +46,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 101u;
+inline constexpr std::uint32_t kSaveVersion = 102u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -123,7 +123,7 @@ static_assert(kSaveFixedWire == 60 + kCraftingWire,
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
 // объектов на этаж — до 2^20, номер строки 32-битный
 inline constexpr std::uint32_t kMaxSolidRows = 1u << 20;
-// 2^20 строк × (1028 Б записи + 8 Б макропопа) = 1036 МиБ; 2048 — степень двойки выше
+// 2^20 строк × (828 Б записи + 8 Б макропопа) и 2^22 пар по 16 Б = 900 МиБ; 2048 — степень двойки выше
 inline constexpr std::uint32_t kMaxMacroBytes = 2048u * 1024u * 1024u;
 
 // 1 ГиБ: битая шапка с гигабайтами отвергается, а сильно разрушенный этаж законно растёт

@@ -25,7 +25,7 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                      const vec3& at, float chargeKg, float blastMps,
                      Entity source, DamageChannel channel, std::uint64_t tick,
                      std::uint32_t seedSalt, CarveProposalQueue* carves,
-                     ParticleBurstQueue* particles);
+                     ParticleBurstQueue* particles, EventBus* bus);
 
 // Фитили. Сбор — потом взрыв: detonate() зовёт apply_damage, а тот
 // emplace'ит Dead и может переаллоцировать пулы под view.
@@ -79,7 +79,7 @@ void charge_step(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
         if (explosive) {
             const std::uint8_t carvesBefore = carves->count;
             detonate(reg, pool, stack, layer, b.at, b.fillKg, b.blastMps, b.src,
-                     static_cast<DamageChannel>(b.ch), tick, seed, carves, particles);
+                     static_cast<DamageChannel>(b.ch), tick, seed, carves, particles, bus);
             const std::uint32_t actorTok = noise_actor_token(
                 static_cast<std::uint32_t>(entt::to_integral(b.src)));
             if (b.fillMatId < kMaterialStepCount)
@@ -123,7 +123,7 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
               const vec3& at, float chargeKg, float blastMps,
               Entity source, DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves,
-              ParticleBurstQueue* particles) {
+              ParticleBurstQueue* particles, EventBus* bus) {
     const float energy = 0.5f * chargeKg * blastMps * blastMps;
     if (!stack.valid(layer) || !(energy > 0.0f)) return;
     const MacroGrid& grid = stack.layer(layer).grid();
@@ -285,9 +285,7 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         const DamageResult r =
             apply_damage(reg, pool, c.e, c.hp, channel, source, particles,
                          &stack.layer(layer).gravity(), 0u, nullptr, &c.pos, c.part);
-        harm_land(reg, c.e, source, r,
-                  wound_price(reg, body_sheet(std::as_const(reg), pool, c.e), c.e, r.applied, tick),
-                  tick);
+        harm_land(reg, pool, *bus, c.e, source, r, c.pos, tick);
         if (r.lethal && reg.valid(source))
             if (auto* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
     }

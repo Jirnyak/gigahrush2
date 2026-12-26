@@ -9,6 +9,7 @@ void EventBus::init() {
     dropped_ = 0;
     deeds_.assign(kDeedWindowCap, Fact{});
     deedActors_.assign(kDeedWindowCap, Entity{entt::null});
+    deedOver_.assign(kDeedWindowCap, Entity{entt::null});
     deeds_forget();
 }
 

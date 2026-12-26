@@ -47,13 +47,15 @@ public:
         deedRead_ = deedNext_;
     }
 
-    void deed_put(const Fact& f, Entity actor) {
+    // over — тело, над которым совершено: у твари адреса-записи нет, а долг и свидетель судят тела
+    void deed_put(const Fact& f, Entity actor, Entity over = entt::null) {
         if (deeds_.empty()) return;
         const std::uint32_t seq = deedNext_++;
         Fact& slot = deeds_[seq & (kDeedWindowCap - 1u)];
         slot = f;
         slot.seq = seq;
         deedActors_[seq & (kDeedWindowCap - 1u)] = actor;
+        deedOver_[seq & (kDeedWindowCap - 1u)] = over;
     }
     std::uint32_t deeds_begin() const {
         return deedNext_ - deedRead_ > kDeedWindowCap ? deedNext_ - kDeedWindowCap : deedRead_;
@@ -63,6 +65,7 @@ public:
     Entity deed_actor(std::uint32_t seq) const {
         return deedActors_[seq & (kDeedWindowCap - 1u)];
     }
+    Entity deed_over(std::uint32_t seq) const { return deedOver_[seq & (kDeedWindowCap - 1u)]; }
     const Fact* deed_of(Entity who, std::uint32_t& at) const;
     void deeds_forget() {
         deedNext_ = 0;
@@ -75,6 +78,7 @@ public:
             const std::uint32_t at = f[i].seq & (kDeedWindowCap - 1u);
             deeds_[at] = f[i];
             deedActors_[at] = Entity{entt::null};
+            deedOver_[at] = Entity{entt::null};
         }
         deedNext_ = f[n - 1].seq + 1u;
         deedRead_ = deedNext_ - unread;
@@ -92,6 +96,7 @@ private:
     std::uint32_t epoch_ = 0;
     std::vector<Fact> deeds_;
     std::vector<Entity> deedActors_;
+    std::vector<Entity> deedOver_;
     std::uint32_t deedNext_ = 0;
     std::uint32_t deedRead_ = 0;
 };

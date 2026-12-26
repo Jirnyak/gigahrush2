@@ -143,11 +143,8 @@ void land_thing(Registry& reg, const HitSinks& s, Entity e, Entity owner, const 
 void land_matter(const HitSinks& s, const MatterHit& h, std::uint32_t carveSeed,
                  Entity source);
 
-std::uint32_t wound_price(const Registry& reg, const BodySheetView& s, Entity target,
-                          std::int16_t applied, std::uint64_t tick);
-
-void harm_land(Registry& reg, Entity target, Entity source, const DamageResult& dmg,
-               std::uint32_t price, std::uint64_t tick);
+void harm_land(Registry& reg, NpcPool& pool, EventBus& bus, Entity target, Entity source,
+               const DamageResult& dmg, const vec3& at, std::uint64_t tick);
 
 DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                       std::int16_t raw, Entity source, const LandCtx& c);

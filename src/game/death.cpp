@@ -47,7 +47,8 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
         }
 
         if (const Transform* vt = reg.try_get<Transform>(e))
-            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price);
+            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price, 0,
+                         DeedRefusal::None, e);
 
         reg.remove<GodMode>(e);
         reg.remove<NoClip>(e);

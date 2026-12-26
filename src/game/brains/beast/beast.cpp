@@ -24,6 +24,18 @@ constexpr float kWanderLegSeconds = 15.0f;
 // 16 посещений по kWanderPeriod = 8 при 125 Гц ≈ 1 с
 constexpr std::uint8_t kRepathCooldown = 16;
 
+struct Target {
+    bool seen = false;
+    vec3 bearing{0.0f, 0.0f, 0.0f};
+};
+
+Target target_of(const BrainSensed& sen) {
+    if (sen.foe) return Target{true, sen.foeBearing};
+    if (sen.debt > 0 && sen.hitAge <= static_cast<std::uint32_t>(kWanderLegSeconds * kSimHz))
+        return Target{true, sen.debtorBearing};
+    return Target{};
+}
+
 bool finite3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -46,15 +58,16 @@ vec3 word_cell_centre(std::uint32_t w) {
 void sense(BrainCtx& c, BrainSelf& s) {
     const BrainSensed& sen = s.sensed;
     if (sen.age != 0u) return;
-    claim_do(s.claim, sen.foe ? kVerbStrike : kVerbNone, kNoRoom);
+    const Target t = target_of(sen);
+    claim_do(s.claim, t.seen ? kVerbStrike : kVerbNone, kNoRoom);
     const vec3 pos = s.body.pos;
     const float speed = s.body.speed;
-    if (sen.foe) {
-        brain_aim(c, s, s.body.eye + sen.foeBearing);
-        s.words.w[kBeastWordFoeCell] = cell_word(pos + sen.foeBearing);
+    if (t.seen) {
+        brain_aim(c, s, s.body.eye + t.bearing);
+        s.words.w[kBeastWordFoeCell] = cell_word(pos + t.bearing);
         s.words.w[kBeastWordFoeTick] = s.tick;
         if (s.body.rooted) return;
-        brain_go(c, s, SteerRank::Chase, go_toward(sen.foeBearing, sen.foeBearing, speed));
+        brain_go(c, s, SteerRank::Chase, go_toward(t.bearing, t.bearing, speed));
         return;
     }
     if (sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod) && !sen.blind) {

@@ -15,7 +15,7 @@ const char* deed_refusal_text(DeedRefusal r) {
 
 void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,
                   std::uint64_t tick, std::uint32_t value, std::uint8_t flags,
-                  DeedRefusal outcome) {
+                  DeedRefusal outcome, Entity over) {
     if (what.verb >= kVerbCount) return;
     const int cx = wrap_macro(static_cast<int>(std::floor(pos.x / kCellSize)));
     const int cy = wrap_macro(static_cast<int>(std::floor(pos.y / kCellSize)));
@@ -27,7 +27,7 @@ void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos
     f.flags = flags;
     f.outcome = outcome;
     f.cell = static_cast<std::uint32_t>(macro_index(cx, cy, cz));
-    bus.deed_put(f, actor);
+    bus.deed_put(f, actor, over);
 }
 
 }

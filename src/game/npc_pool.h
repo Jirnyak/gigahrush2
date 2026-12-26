@@ -14,6 +14,7 @@
 #include "game/effect_slots.h"
 #include "game/equip.h"
 #include "game/object_ref.h"
+#include "game/pairs.h"
 #include "game/faction.h"
 #include "game/rpg.h"
 #include "game/floor_registry.h"
@@ -53,44 +54,6 @@ static_assert(record_of(record_ref(kInvalidHandle)) == kInvalidHandle);
 inline constexpr std::int16_t kNoFloorLabel = -32768;
 
 inline constexpr int kNameLen = 24;
-inline constexpr int kRelSlots = 16;
-
-enum class RelKind : std::uint8_t {
-    None = 0,
-    Spouse = 2,
-    Parent = 3,
-    Child = 4,
-    Sibling = 5,
-};
-
-struct Relationship {
-    NpcId target = kInvalidNpc;
-    // сколько target должен хозяину ряда, в единицах стоимости: цена тела и вещи — u32
-    std::uint32_t debt = 0;
-    std::int16_t affinity = 0;
-    // падение за неоплаченный вред, u8: глубже размаха шкалы −127…127 упасть нельзя
-    std::uint8_t fallen = 0;
-    RelKind kind = RelKind::None;
-};
-static_assert(sizeof(Relationship) == 12, "Relationship must stay a tight 12-byte edge");
-static_assert(alignof(Relationship) == 4);
-
-// личное число перебивает фракционное; снимок фракционного в месте не хранят — он застыл бы
-inline int rel_number(const Relationship& r, int faction) {
-    return (r.affinity != 0 ? r.affinity : faction) - r.fallen;
-}
-
-// выплата возвращает упавшее долей погашенного; место, где не осталось ничего, свободно
-inline std::uint32_t rel_repay(Relationship& r, std::uint32_t value) {
-    const std::uint32_t paid = value < r.debt ? value : r.debt;
-    if (paid == 0u) return 0u;
-    const int back = static_cast<int>(std::uint64_t{r.fallen} * paid / r.debt);
-    r.debt -= paid;
-    r.fallen = static_cast<std::uint8_t>(r.fallen - back);
-    if (r.debt == 0u && r.fallen == 0u && r.affinity == 0 && r.kind == RelKind::None)
-        r = Relationship{};
-    return paid;
-}
 
 // Масштаб фикспоинта: 65535 = 100% = kNeedMax (demand.h static_assert ниже)
 inline constexpr std::uint32_t kNeedsFixedMax = 65535;
@@ -311,12 +274,13 @@ public:
     const EffectSlots& effects(NpcId id) const { return effects_[id]; }
     BrainWords&    words(NpcId id)     { return words_[id]; }
     const BrainWords& words(NpcId id) const { return words_[id]; }
-    const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
-    bool set_relation(NpcId a, NpcId b, std::int16_t affinity, RelKind kind = RelKind::None);
-    std::uint32_t owed(NpcId creditor, NpcId debtor) const;
-    void owe(NpcId creditor, NpcId debtor, std::uint32_t value, std::uint8_t drop);
-    std::uint32_t repay(NpcId creditor, NpcId debtor, std::uint32_t value);
-    NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
+    PairBook& pairs() { return pairs_; }
+    const PairBook& pairs() const { return pairs_; }
+    // тело записи на этаже — только пока она воплощена: ноль столбца — законный номер тела
+    std::uint32_t body_no(NpcId id) const {
+        return valid(id) && (flags_[id] & NpcEmbodied) != 0 ? body_[id] : kPairNobody;
+    }
+    void set_body_no(NpcId id, std::uint32_t body) { body_[id] = body; }
     const std::array<char, kNameLen>& name(NpcId id) const;
     const std::array<char, kNameLen>& surname(NpcId id) const;
 
@@ -340,7 +304,6 @@ private:
         f(p.account_);
         f(p.name_);
         f(p.surname_);
-        f(p.rel_);
         f(p.inv_);
         f(p.needs_);
         f(p.worn_);
@@ -353,6 +316,7 @@ private:
     void for_each_column(F&& f) {
         for_each_record_column(*this, f);
         f(slotInBucket_);
+        f(body_);
     }
     void rebuild_derived() {
         alive_ = 0;
@@ -403,7 +367,6 @@ private:
     NpcColumn<std::int32_t>  account_;
     NpcColumn<std::array<char, kNameLen>> name_;
     NpcColumn<std::array<char, kNameLen>> surname_;
-    NpcColumn<std::array<Relationship, kRelSlots>> rel_;
     NpcColumn<Inventory> inv_;
     NpcColumn<Needs> needs_;
     NpcColumn<Equipped> worn_;
@@ -422,6 +385,8 @@ private:
     std::vector<std::vector<NpcId>> floorBuckets_;
     std::array<std::array<std::uint16_t, kFactionCount>, kFloorSlots> floorFaction_{};
     NpcColumn<std::uint32_t> slotInBucket_;
+    NpcColumn<std::uint32_t> body_;
+    PairBook pairs_;
 
     static constexpr std::size_t kInvalidBucketSlot = static_cast<std::size_t>(kFloorSlots);
 

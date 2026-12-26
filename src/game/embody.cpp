@@ -12,6 +12,7 @@
 #include "game/effect.h"
 #include "world/gravity.h"
 #include "game/faction.h"
+#include "game/prey.h"
 #include "game/prop_system.h"
 #include "game/room.h"
 #include "game/rpg.h"
@@ -101,6 +102,8 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Interactable>(e, Interactable{interact_row("npc")});
 
     pool.set_embodied(id, true);
+    pool.set_body_no(id, static_cast<std::uint32_t>(entt::to_integral(e)));
+    pairs_embody(reg, pool, id, e);
     sync_armour(reg, pool, e);
     return e;
 }
@@ -128,6 +131,7 @@ void sheets_to_rows(const Registry& reg, NpcPool& pool) {
 
 void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
     const NpcId id = ref.id;
+    if (reg.valid(e)) pairs_fold(reg, pool, e);
     if (npc_ref_current(pool, ref) && reg.valid(e)) {
         body_to_row(reg, pool, id, e);
         pool.set_embodied(id, false);

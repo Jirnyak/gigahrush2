@@ -26,6 +26,7 @@
 #include "game/condition.h"
 #include "game/container.h"
 #include "game/deal.h"
+#include "game/debt.h"
 #include "game/deed.h"
 #include "game/effect.h"
 #include "game/elevator.h"
@@ -243,6 +244,17 @@ void step_deed_xp(Core& c) {
     deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.player);
 }
 
+PerceiveWorld perceive_world(Core& c) {
+    World& w = world_of(c);
+    return PerceiveWorld{&w.grid(), &c.floor.nav.sound_field(),
+                         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
+                         &c.floor.lights.table};
+}
+
+void step_debts(Core& c) {
+    debt_step(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.pairs, perceive_world(c), tick_of(c));
+}
+
 void step_supply(Core& c) {
     (void)supply_cells_follow(c.floor.reg, c.floor.layer, c.floor.bus);
     rooms_supply_step(c.floor.rooms, c.floor.bus);
@@ -388,7 +400,7 @@ void step_big_judge_debt(Core& c) {
 void step_perceive(Core& c) {
     World& w = world_of(c);
     perceive_step(
-        c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.tower.pool,
+        c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.floor.pairs, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.place, c.floor.perceiveScratch,
         c.floor.witnessed.data(), c.floor.layer,
         tick_of(c),
@@ -913,6 +925,7 @@ struct FloorStepRow {
 constexpr FloorStepRow kFloorSteps[] = {
     {"nav", step_nav},
     {"deed_xp", step_deed_xp},
+    {"debts", step_debts},
     {"supply", step_supply},
     {"triggers", step_triggers},
     {"bus_clear", step_bus_clear},
@@ -1081,6 +1094,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     craft_init(t.crafting);
     t.fastTravel = FastTravelState{};
     t.pool.init();
+    pairs_init(c.floor.pairs, kFloorPairBits);
     t.sim.init();
     t.params.seed = world_macro_seed(worldSeed);
     t.registry = FloorRegistry{};
@@ -1203,7 +1217,10 @@ bool core_world_fold(Core& c, SaveState& out) {
     out.passport.seat = t.pool.handle(seat->id);
     out.fastTravel = t.fastTravel;
     sheets_to_rows(f.reg, t.pool);
+    // запись мира несёт и пары тех, кто сейчас на этаже: мир пишется и без слепка этажа
+    pairs_lend(f.reg, t.pool, true);
     t.sim.dump(t.pool, t.floors, out.macroBlob);
+    pairs_lend(f.reg, t.pool, false);
     t.chron.save_facts(out.facts);
     std::size_t journal = 0;
     out.triggerJournal.resize(kTriggerJournalMax);

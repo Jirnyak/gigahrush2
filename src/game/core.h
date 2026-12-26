@@ -131,6 +131,7 @@ struct ActiveFloor {
     Registry reg;
     EventBus& bus = reg.ctx().emplace<EventBus>();
     FloorRooms& rooms = reg.ctx().emplace<FloorRooms>();
+    PairBook& pairs = reg.ctx().emplace<PairBook>();
     TriggerSystem triggers;
     NoiseField noise;
     FloorPlace place;

@@ -1,5 +1,7 @@
 #include "game/desire.h"
 
+#include <algorithm>
+
 #include "core/lot.h"
 #include "core/rng.h"
 #include "ecs/components.h"
@@ -9,6 +11,7 @@
 #include "game/floor_column.h"
 #include "game/item_table.h"
 #include "game/npc_ref.h"
+#include "game/prey.h"
 #include "game/quest_table.h"
 #include "game/tier.h"
 #include "game/verb_table.h"
@@ -180,6 +183,12 @@ void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
     t.rows.resize(w);
 }
 
+static std::uint32_t customer_owes(const DesireCtx& c, NpcId mine) {
+    return static_cast<std::uint32_t>(std::max(
+        pair_owed(*c.reg, *c.pool, PairEnd{c.executor, mine}, PairEnd{c.customerBody, c.customer}),
+        0));
+}
+
 DesireTalk desire_talk(const DesireCtx& c) {
     DesireTalk out;
     if (!customer_live(c)) return out;
@@ -189,7 +198,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
     if (me == kInvalidHandle || me == customer) return out;
     desire_sweep(*c.desires, pool, c.tick);
     const NpcId mine = npc_handle_id(me);
-    out.debt = pool.owed(mine, c.customer);
+    out.debt = customer_owes(c, mine);
 
     Desire* d = desire_row(*c.desires, record_ref(customer));
     if (d == nullptr) {
@@ -247,7 +256,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
         return out;
     }
     d->since = c.tick;
-    out.debt = pool.owed(mine, c.customer);
+    out.debt = customer_owes(c, mine);
     out.outcome = DesireOutcome::Done;
     return out;
 }
@@ -261,7 +270,7 @@ bool desire_marked(const DesireCtx& c) {
         return desire_need(*c.pool, c.floors, c.customer, 0).need != Urgent::None ||
                desire_stock(*c.pool, c.customer, 0).amount > 0;
     };
-    const bool owed = c.pool->owed(npc_handle_id(me), c.customer) > 0;
+    const bool owed = customer_owes(c, npc_handle_id(me)) > 0;
     for (const Desire& d : c.desires->rows) {
         if (d.customer != record_ref(customer)) continue;
         if (!is_row(d.what.object, RowTable::Items)) continue;

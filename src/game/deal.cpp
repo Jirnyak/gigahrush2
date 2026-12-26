@@ -156,8 +156,14 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
     const ObjectRef object = rob && owner.kind != ObjectKind::None ? owner
                              : all                                 ? ObjectRef{}
                                                                    : item_ref(what);
+    Entity robbed = entt::null;
+    if (rob && from.body) robbed = at;
+    else if (rob)
+        if (const std::uint32_t body = c.pool.body_no(npc_handle_id(record_of(owner)));
+            body != kPairNobody)
+            robbed = static_cast<Entity>(body);
     deed_publish(c.bus, Deed{object, moved, rob ? kVerbRob : kVerbTake}, e, pos, c.tick,
-                 rob ? static_cast<std::uint32_t>(taken) : 0u);
+                 rob ? static_cast<std::uint32_t>(taken) : 0u, 0, DeedRefusal::None, robbed);
     return DeedRefusal::None;
 }
 
@@ -205,8 +211,7 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         if (to.rec != kInvalidNpc) {
             given = static_cast<std::uint32_t>(held - stack_value(cell));
             flags = kFactKnown;
-            c.pool.owe(own.rec, to.rec,
-                       given - pair_repay(c.reg, c.pool, {at, to.rec}, {e, own.rec}, given), 0);
+            (void)pair_give(c.reg, c.pool, {e, own.rec}, {at, to.rec}, given, c.tick);
         }
         pos = c.reg.get<const Transform>(at).pos;
         if (!to.body) {
