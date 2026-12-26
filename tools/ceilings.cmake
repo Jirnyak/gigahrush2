@@ -7,10 +7,10 @@
 
 # Доска ядра — гейт ladder, tools/code_map.py --numbers. Дверь и писатель столбца считаются по системам
 # чертежа, а не по файлам; SPLIT — пары систем в одном модуле; TEST и ORPHAN — стены на нуле.
-set(GIGA_BOARD_DOORS_CEILING 438)
+set(GIGA_BOARD_DOORS_CEILING 420)
 set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
-set(GIGA_BOARD_WRITERS_CEILING 68)
+set(GIGA_BOARD_WRITERS_CEILING 67)
 set(GIGA_BOARD_SPLIT_CEILING 15)
 # Слово и дверь: глаголов verbs.csv без исполняющего места ядра; с двумя местами и больше — стена.
 set(GIGA_BOARD_WORDLESS_CEILING 7)
@@ -19,7 +19,7 @@ set(GIGA_BOARD_WORDMANY_CEILING 0)
 set(GIGA_BOARD_STATE_CEILING 9)
 set(GIGA_BOARD_SCRATCH_CEILING 37)
 # Заголовки ядра, которые клиенты включают мимо стыков.
-set(GIGA_BOARD_JOINTS_CEILING 301)
+set(GIGA_BOARD_JOINTS_CEILING 288)
 
 # Гейт source_rules. Комментарии: храповик числа строк в ядре и в оболочке; PER_1024 — доля «одна на 32
 # строки кода», она судит только рост сверх храповика.
