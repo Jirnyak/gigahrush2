@@ -14,7 +14,7 @@
 | Сессия | Вход | Первый срез |
 |---|---|---|
 | Брейншторм с владельцем | раздел «Брейнштормы» ниже | четыре темы закрыты решениями 396–439; дальше — строгий проход по системам |
-| «Объекты» | [markoaudit/plans/entry-objects.md](markoaudit/plans/entry-objects.md) | обвес кабины переживает подмену этажа; затем одна таблица вещей |
+| «Объекты» | [markoaudit/plans/entry-objects.md](markoaudit/plans/entry-objects.md) | сегмент тела — вещь; затем снос именных вещей и таблица состояния объектов |
 | «Отношения и фраза» | [markoaudit/plans/entry-relations.md](markoaudit/plans/entry-relations.md) | разрез `combat.cpp` и реестр пар легли (`91721217e`); дальше — пункт 4а входа, свежей сессией |
 | «Приборы» | [markoaudit/plans/entry-instruments.md](markoaudit/plans/entry-instruments.md) | приборы, которые меряют не то |
 | «Вещество» | [markoaudit/plans/entry-matter.md](markoaudit/plans/entry-matter.md) | слияние таблиц вещей легло (`d57f4a53a`): можно стартовать; первым — замер |
@@ -136,9 +136,10 @@
   (решение 431).
 - Запрет чтения доков контента — семь правил `Read(…)` в `.claude/settings.local.json` (решение 335):
   владелец ставит сам, когда сессии стоят.
-- Письмо marko о слиянии таблиц вещей и о вещах padic пишет сессия «объекты» до среза. Письмо
-  `markoaudit/plans/owner-request-marko-forms-2026-12-25.md` ушло ему с пушем 2026-12-26; по решению 348
-  правка коробок форм для массы тела больше не нужна.
+- Письмо marko о слиянии таблиц вещей, объёме, печати в модулях и о вещах padic ушло с пушем 2026-12-26 —
+  `markoaudit/plans/owner-request-marko-things-2026-12-26.md`; таблица вещей уже одна. Письмо
+  `markoaudit/plans/owner-request-marko-forms-2026-12-25.md` ушло тогда же; по решению 348 правка коробок
+  форм для массы тела больше не нужна.
 
 ## Ловушки
 
