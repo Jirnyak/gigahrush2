@@ -51,6 +51,7 @@ struct BrainBody {
     vec3 half{0.0f, 0.0f, 0.0f};
     float speed = 0.0f;
     float run = 0.0f;
+    float reach = 0.0f;
     float health = 1.0f;
     std::uint32_t zones = 0;
     std::uint32_t rooms = 0;

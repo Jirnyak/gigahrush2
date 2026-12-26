@@ -57,8 +57,6 @@ struct RoomRecord {
     std::uint16_t owner = 0;
     // слот в FloorRooms::supplies (0 = нулевой)
     std::uint16_t supplyIdx = 0;
-    // текущая занятость (живых тел внутри + в пути)
-    std::uint16_t occupants = 0;
 };
 
 // Ребро 8: (128/8)³ = 4096 бинов дёшево судятся потолками; ребро 4 дало бы ×8 бинов ради 4 клеток
@@ -181,12 +179,6 @@ void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id);
 
 RoomId room_at(const FloorRooms& fr, int x, int y, int z);
 
-// Текущая занятость комнаты `id` (тел внутри + нацеленных туда). 0 для kNoRoom
-// или вне диапазона.
-std::uint16_t room_occupants(const FloorRooms& fr, RoomId id);
-// Инкрементальное обновление занятости (с насыщением 0..0xFFFFu).
-void room_occupant_add(FloorRooms& fr, RoomId id, int delta);
-void rooms_occupants_clear(FloorRooms& fr);
 
 enum class SpawnWho : std::uint8_t {
     Mob,
@@ -264,7 +256,7 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
 
 GIGA_ROW_BYTES(giga::game::RoomBox, 6);
 GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
-GIGA_ROW_BYTES(giga::game::RoomRecord, 6);
+GIGA_ROW_BYTES(giga::game::RoomRecord, 4);
 GIGA_ROW_BYTES(giga::game::SpawnPoint, 8);
 
 GIGA_PO2(giga::game::kRoomBinDim);

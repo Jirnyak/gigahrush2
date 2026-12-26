@@ -20,6 +20,7 @@ inline constexpr std::size_t kResidentWordKit = 10;
 inline constexpr std::size_t kResidentWordServeHealth = 11;
 inline constexpr std::size_t kResidentWordQuietUntil = 12;
 inline constexpr std::size_t kResidentWordTask = 13;
+inline constexpr std::size_t kResidentWordPlaceRow = 14;
 
 void resident_think(BrainCtx& ctx, BrainSelf& self);
 

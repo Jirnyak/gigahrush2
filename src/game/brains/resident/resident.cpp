@@ -56,6 +56,10 @@ constexpr TaskRow kTasks[kTaskCount] = {
 
 constexpr VerbId kNeedVerbs[] = {kVerbSleep, kVerbEat, kVerbDrink, kVerbToilet, kVerbHeal};
 
+// 64 м — четверть тора: дальше место нужды не ищут, тело дойдёт до него прогулкой
+constexpr float kPlaceSeekM = 64.0f;
+constexpr int kPlaceTries = 3;
+
 // 3 с при 125 Гц: столько мозг помнит клетку врага, которого перестал видеть
 constexpr std::uint32_t kFoeMemoryTicks = static_cast<std::uint32_t>(kSimHz) * 3u;
 
@@ -827,17 +831,12 @@ struct Relief {
     std::uint8_t cell = kBagNone;
 };
 
-// Источник здесь: само место, затем своя сумка; вредная вещь — последней
+// Источник при себе — своя сумка; вредная вещь — последней
 Relief relief_here(BrainCtx& c, BrainSelf& s, VerbId verb) {
     Relief out;
     out.verb = verb;
     const float need = brain_need(c, s, verb);
     if (!(need > 0.0f)) return out;
-    // Лечит только вещь: у места лечения нет
-    if (const int place = verb != kVerbHeal ? brain_zone_offer(c, s, verb) : 0; place > 0) {
-        out.worth = need * static_cast<float>(place);
-        return out;
-    }
     BrainBag best;
     std::int16_t gives = 0;
     for (int i = 0; i < kInvSlots; ++i) {
@@ -856,6 +855,31 @@ Relief relief_here(BrainCtx& c, BrainSelf& s, VerbId verb) {
     return out;
 }
 
+struct Spot {
+    BrainNear at;
+    std::uint32_t row = 0;
+};
+
+// Ближайший достижимый навес, чья строка даёт нужду: по одной выборке на строку таблицы навесов
+Spot place_for(BrainCtx& c, BrainSelf& s, VerbId verb) {
+    Spot best;
+    for (std::uint32_t r = 0; r < kInteractCount; ++r) {
+        if (kInteractVerbs[r][verb] <= 0) continue;
+        BrainNear near[kPlaceTries];
+        const int n = brain_near(c, s, static_cast<InteractId>(r), kPlaceSeekM, near, kPlaceTries);
+        for (int i = 0; i < n; ++i) {
+            if (best.at.dist >= 0.0f && near[i].dist >= best.at.dist) break;
+            if (near[i].zone == kNoRoom) continue;
+            if (near[i].zone != s.body.zone &&
+                brain_zone_reach(c, s, near[i].zone) == SteerFail::NoRoute)
+                continue;
+            best = Spot{near[i], r};
+            break;
+        }
+    }
+    return best;
+}
+
 // Голод точит здоровье, не срывая занятия: сорвал вред, только если с убылью пропало и занятие
 bool harmed(const BrainCtx& c, BrainSelf& s) {
     BrainWords& words = s.words;
@@ -871,7 +895,6 @@ bool harmed(const BrainCtx& c, BrainSelf& s) {
 
 void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
     if (!s.body.map) return;
-    if (s.body.rooms == 0u) return;
     const BrainGoing going = brain_going(c, s);
     Claim& claim = s.claim;
     BrainWords& words = s.words;
@@ -881,11 +904,6 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
     const double now = s.now;
 
     const auto hold_still = [&] { brain_go(c, s, SteerRank::Errand, go_hold()); };
-    RoomId room = claim_zone(claim);
-    const auto set_room = [&](RoomId to) {
-        room = to;
-        claim_task(claim, task, to);
-    };
     const auto set_next_pick = [&words](float at) {
         word_f32_set(words, kResidentWordNextPick, at);
     };
@@ -897,24 +915,20 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
             static_cast<double>(rand01(channel_seed(idSeed, kPlaceRepickChannel))) *
                 static_cast<double>(kRethinkSpreadSec));
     };
+    const auto drop_place = [&] {
+        claim_task(claim, task, kNoRoom);
+        words.w[kResidentWordPlaceRow] = 0u;
+        set_next_pick(stagger());
+    };
 
-    bool goalValid = (room != kNoRoom && room <= s.body.rooms);
-    if (room != kNoRoom && !goalValid) set_room(kNoRoom);
-
-    if (room != kNoRoom && goalValid) {
-        const bool haveTarget = brain_zone_open(c, s, room);
-        if (s.body.room == room) {
-            set_room(kNoRoom);
-            set_next_pick(stagger());
-            goalValid = false;
-        } else if (!haveTarget) {
-            set_room(kNoRoom);
-            set_next_pick(stagger());
-            return;
-        }
+    const RoomId zone = claim_zone(claim);
+    const std::uint32_t placeRow = words.w[kResidentWordPlaceRow];
+    if (zone != kNoRoom && (placeRow == 0u || placeRow > kInteractCount || zone > s.body.zones)) {
+        drop_place();
+        return;
     }
 
-    if (room == kNoRoom) {
+    if (zone == kNoRoom) {
         // занятие бросают только ради нужды острее: долгий сон у бедного места не должен пережить жажду
         const VerbId busy = brain_serving(c, s);
         if (busy < kVerbCount &&
@@ -931,7 +945,7 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
         for (const VerbId v : kNeedVerbs) {
             const float need = brain_need(c, s, v);
             if (!(need > 0.0f)) continue;
-            // Намерение-нужда первым: и источник здесь, и комната под него; прочее — по выгоде
+            // Намерение-нужда первым: и вещь при себе, и место под него; прочее — по выгоде
             const bool own = v == mine;
             if (own || (!meant && need > sharpNeed)) {
                 sharpNeed = need;
@@ -953,32 +967,58 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
         }
         if (sharp < kVerbCount &&
             now >= static_cast<double>(word_f32(words, kResidentWordNextPick))) {
-            const RoomId pick = brain_zone_serve(c, s, sharp);
             set_next_pick(stagger());
-            if (pick != kNoRoom) {
-                set_room(pick);
-                goalValid = (room <= s.body.rooms);
+            const Spot spot = place_for(c, s, sharp);
+            if (spot.at.dist >= 0.0f) {
+                claim_task(claim, task, spot.at.zone);
+                words.w[kResidentWordPlaceRow] = spot.row + 1u;
+                return;
             }
         }
-        if (room == kNoRoom) {
-            // идти некуда — занятие остаётся: без «стоять» его сорвала бы прогулка этого же тика
-            if (busy < kVerbCount) hold_still();
-            return;
-        }
-    }
-    if (!goalValid) return;
-
-    if (s.body.zone == kNoRoom) return;
-    const SteerFail fail = brain_zone_reach(c, s, room);
-    if (fail == SteerFail::NoRoute || fail == SteerFail::Edge || fail == SteerFail::StepUp ||
-        going_stalled(going, room)) {
-        set_room(kNoRoom);
-        set_next_pick(stagger());
+        // идти некуда — занятие остаётся: без «стоять» его сорвала бы прогулка этого же тика
+        if (busy < kVerbCount) hold_still();
         return;
     }
-    if (fail == SteerFail::NoBearing) return;
 
-    brain_go(c, s, SteerRank::Errand, go_zone(room, s.body.speed));
+    if (s.body.zone == kNoRoom) return;
+    if (s.body.zone != zone) {
+        const SteerFail fail = brain_zone_reach(c, s, zone);
+        if (fail == SteerFail::NoRoute || fail == SteerFail::Edge || fail == SteerFail::StepUp ||
+            going_stalled(going, zone)) {
+            drop_place();
+            return;
+        }
+        if (fail == SteerFail::NoBearing) return;
+        brain_go(c, s, SteerRank::Errand, go_zone(zone, s.body.speed));
+        return;
+    }
+
+    BrainNear near;
+    if (brain_near(c, s, static_cast<InteractId>(placeRow - 1u), kPlaceSeekM, &near, 1) == 0) {
+        drop_place();
+        return;
+    }
+    if (near.dist > s.body.reach) {
+        if (!brain_go(c, s, SteerRank::Errand, go_toward(near.to, near.to, s.body.speed)))
+            drop_place();
+        return;
+    }
+    VerbId serve = kVerbCount;
+    float worth = 0.0f;
+    for (const VerbId v : kNeedVerbs) {
+        const float w =
+            brain_need(c, s, v) * static_cast<float>(kInteractVerbs[placeRow - 1u][v]);
+        if (w > worth) {
+            worth = w;
+            serve = v;
+        }
+    }
+    // отказ двери мозг не читает: место сброшено, новый выбор — через срок перевыбора
+    drop_place();
+    if (serve >= kVerbCount || s.claim.act.verb < kVerbCount) return;
+    claim_act(claim, deed_serve_at(serve, near.object));
+    word_f32_set(words, kResidentWordServeHealth, s.body.health);
+    hold_still();
 }
 
 void wander_walk(BrainCtx& c, BrainSelf& s, const BrainGoing& going, WordLeg& wt) {
@@ -1047,6 +1087,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
         s.words.w[kResidentWordWanderLeg] = leg_word(WordLeg{});
         s.words.w[kResidentWordKit] = 0u;
         s.words.w[kResidentWordTask] = kTaskNone;
+        s.words.w[kResidentWordPlaceRow] = 0u;
         word_f32_set(s.words, kResidentWordNextDecision, 0.0f);
         word_f32_set(s.words, kResidentWordServeHealth, 0.0f);
     }

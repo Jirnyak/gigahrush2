@@ -956,7 +956,8 @@ foreach(_bf IN LISTS _brain_module_files)
     endforeach()
 endforeach()
 set(_bwin_want_brain_window "bit" "cstdint" "core/math.h" "core/row_law.h" "game/brain_face.h"
-    "game/equip.h" "game/ranged_table.h" "game/steer_rank.h" "game/weapon_table.h")
+    "game/equip.h" "game/interact_table.h" "game/ranged_table.h" "game/steer_rank.h"
+    "game/weapon_table.h")
 foreach(_bw IN ITEMS brain_window)
     file(STRINGS "${GIGA_ROOT}/src/game/brains/${_bw}.h" _bwin_incs ENCODING UTF-8
          REGEX "^[ \t]*#[ \t]*include")

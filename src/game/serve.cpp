@@ -14,7 +14,6 @@
 #include "game/needs.h"
 #include "game/prop_system.h"
 #include "game/prop_verb.h"
-#include "game/room_supply.h"
 
 namespace giga::game {
 
@@ -34,8 +33,8 @@ struct ServePlan {
 };
 
 // Суд без записи: объект деяния называет источник — ячейку своей сумки или место
-DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                        const Deed& deed, ServePlan& plan) {
+DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const Deed& deed,
+                        ServePlan& plan) {
     const VerbId verb = deed.verb;
     if (verb >= kVerbCount) return DeedRefusal::NoRow;
     const ObjectRef& what = deed.object;
@@ -59,7 +58,6 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     }
 
     const Needs row = needs_row_for(ctx.pool, id);
-    const RoomId room = room_at_pos(ctx.fr, pos);
 
     Inventory& bag = ctx.pool.inventory(id);
     ItemId item = kInvalidItem;
@@ -74,7 +72,7 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
         if (from == nullptr || charge_of(*from) == 0) return DeedRefusal::NoItem;
     }
     if (verb == kVerbHeal && item == kInvalidItem) return DeedRefusal::NoPlace;
-    const ServeFlow flow = serve_flow(ctx.fr, room, a, item, place);
+    const ServeFlow flow = serve_flow(a, item, place);
     if (flow.rowTicks == 0) return DeedRefusal::NoRow;
     if (flow.points <= 0.0f) return DeedRefusal::NoPlace;
 
@@ -110,7 +108,7 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
 
 }
 
-ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item, InteractId place) {
+ServeFlow serve_flow(ActionId a, ItemId item, InteractId place) {
     ServeFlow f;
     if (a >= kActionCount) return f;
     const VerbId verb = kActionVerb[a];
@@ -125,8 +123,6 @@ ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item,
         return f;
     } else if (interact_valid(place)) {
         pts = kInteractVerbs[static_cast<std::size_t>(place)][verb];
-    } else if (room != kNoRoom && room <= fr.features.size()) {
-        pts = fr.room_declared(room)[verb];
     }
     f.points = pts > 0 ? static_cast<float>(pts) : 0.0f;
     return f;
@@ -137,10 +133,9 @@ VerbId serve_item_verb(ItemId item) {
     return a < kActionCount ? kActionVerb[a] : static_cast<VerbId>(kVerbCount);
 }
 
-DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                        const Deed& deed) {
+DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const Deed& deed) {
     ServePlan plan;
-    if (const DeedRefusal no = serve_judge(ctx, e, id, pos, deed, plan);
+    if (const DeedRefusal no = serve_judge(ctx, e, id, deed, plan);
         no != DeedRefusal::None)
         return no;
     Acting& acting = ctx.reg.get_or_emplace<Acting>(e);

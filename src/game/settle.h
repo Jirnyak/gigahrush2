@@ -15,9 +15,6 @@ enum class GravityRegime : std::uint8_t;
 
 namespace giga::game {
 
-bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
-                            int cx, int cy, int cz);
-
 void rooms_bake_anchors(FloorRooms& fr, const World& world);
 
 }

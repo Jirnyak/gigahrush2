@@ -70,10 +70,4 @@ inline float body_need_pressure(const Needs& n, float health01, VerbId verb) {
     return heal > need ? heal : need;
 }
 
-using DemandE3 = std::int16_t;
-
-inline constexpr DemandE3 kDemandFull = 1000;
-
-void body_demand(const Needs& n, float health01, DemandE3 out[kVerbCount]);
-
 }

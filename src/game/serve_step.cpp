@@ -15,7 +15,6 @@
 #include "game/needs_step.h"
 #include "game/npc_ref.h"
 #include "game/prop_system.h"
-#include "game/room_supply.h"
 
 namespace giga::game {
 
@@ -105,7 +104,7 @@ void serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos) {
     const bool wasDone = w.applied != 0;
     const ItemId item = act_item(w);
     const InteractId place = act_place(ctx.reg, w);
-    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, item, place);
+    const ServeFlow f = serve_flow(w.action, item, place);
     // судить до взятия кванта: последний квант закрыл бы окно свершившимся
     const bool gone =
         w.what.object.kind == ObjectKind::Interactor

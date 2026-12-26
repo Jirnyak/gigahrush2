@@ -398,22 +398,16 @@ void step_perceive(Core& c) {
         &c.floor.lights.table);
 }
 
-void step_occupancy(Core& c) {
+// раз в 128 тиков, около секунды: навес, сорванный между пересборками, читатель сверяет сам
+void step_objects(Core& c) {
     ActiveFloor& f = c.floor;
-    FloorRooms& fr = f.rooms;
-    rooms_occupants_clear(fr);
-    if (fr.empty()) return;
-    auto view = f.reg.view<const BodyKind, const Transform>(entt::exclude<Dead>);
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != f.layer) continue;
-        const RoomId at = room_at(fr, cell_of_metres(tr.pos.x), cell_of_metres(tr.pos.y),
-                                  cell_of_metres(tr.pos.z));
-        if (at != kNoRoom) room_occupant_add(fr, at, +1);
-        const Claim* claim = f.reg.try_get<const Claim>(e);
-        const RoomId want = claim != nullptr ? claim_zone(*claim) : kNoRoom;
-        if (want != kNoRoom && want != at) room_occupant_add(fr, want, +1);
-    }
+    if (f.objectsLayer == f.layer && (tick_of(c) & 127u) != 0u) return;
+    f.objectsLayer = f.layer;
+    place_clear(f.objects);
+    for (auto [e, ia, tr] :
+         f.reg.view<const Interactable, const Transform, const StaticPropTag>().each())
+        if (tr.layer == f.layer && interact_valid(ia.row))
+            place_put(f.objects, static_cast<std::size_t>(ia.row), PlaceSpot{e, tr.pos});
 }
 
 void claim_said(ActiveFloor& f, Entity e, Claim& claim, std::uint64_t tick) {
@@ -512,7 +506,7 @@ DeedRefusal deed_run(Core& c, Entity e, NpcId id, const vec3 pos, const Deed& ac
         case VerbDoor::Serve:
             // суд нужды читает запись жителя: телу без записи её глаголы не даны
             if (id == kInvalidNpc) return DeedRefusal::NoRow;
-            return serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, now}, e, id, pos, act);
+            return serve_start(ServeCtx{f.reg, pool, &f.bus, now}, e, id, act);
         case VerbDoor::Fill: return fill(f.reg, pool, e, id, act, now);
         case VerbDoor::Deal:
             return deal(DealCtx{f.reg, pool, f.bus, &f.noise, f.layer, now}, e, act);
@@ -582,6 +576,7 @@ void step_brains(Core& c) {
                  f.rooms,
                  f.nav.zones(),
                  f.place,
+                 f.objects,
                  foe_masks(c.tower.factionRel),
                  w.grid(),
                  &w.gravity(),
@@ -610,8 +605,8 @@ void step_brains(Core& c) {
 }
 
 void step_serve(Core& c) {
-    serve_step(ServeCtx{c.floor.reg, c.tower.pool, c.floor.rooms, &c.floor.bus,
-                        tick_of(c), &world_of(c), &c.floor.excretedCells},
+    serve_step(ServeCtx{c.floor.reg, c.tower.pool, &c.floor.bus, tick_of(c), &world_of(c),
+                        &c.floor.excretedCells},
                c.floor.layer);
 }
 
@@ -930,8 +925,8 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"equip_forget", step_equip_forget},
     {"big_judge", step_big_judge},
     {"big_judge_debt", step_big_judge_debt},
+    {"objects", step_objects},
     {"perceive", step_perceive},
-    {"occupancy", step_occupancy},
     {"brains", step_brains},
     {"serve", step_serve},
     {"guide", step_guide},
@@ -1010,6 +1005,7 @@ void floor_up_doors_nav(Core& c, LayerId layer, int floor, bool restored, bool l
     ActiveFloor& f = c.floor;
     World& w = f.stack.layer(layer);
     rooms_supply_rebuild(f.rooms, f.reg, layer);
+    f.objectsLayer = kInvalidLayer;
     if (!restored) f.doorDirtyBuiltLayer = layer;
     dress_lift_portals(f.reg, w, f.doors, layer, f.doorDirtyBuilt, !restored);
     f.nav.set_light_table(f.lights.table.lamps.data(), lamp_levels_of(f.lights.table),

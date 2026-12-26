@@ -27,17 +27,14 @@ class EventBus;
 struct ServeCtx {
     Registry& reg;
     NpcPool& pool;
-    // не const: расходуемая часть предложения падает
-    FloorRooms& fr;
     EventBus* bus = nullptr;
     std::uint64_t tick = 0;
     World* world = nullptr;
     std::vector<std::uint32_t>* excreted = nullptr;
 };
 
-// Объект деяния — источник: ячейка своей сумки или названное место; без объекта — место тела
-DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                        const Deed& deed);
+// Объект деяния — источник: ячейка своей сумки или названный навес; без объекта — само тело
+DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const Deed& deed);
 
 // Довести вещь ячейки своей сумки до полного тем, что называет её строка; полная — успех без окна
 DeedRefusal fill(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
@@ -50,8 +47,8 @@ struct ServeFlow {
     std::uint32_t rowTicks = 0;
 };
 
-// Очки источника за время строки: вещь, тело (облегчение), названный интерактор или объявленное комнатой
-ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item, InteractId place);
+// Очки источника за время строки: вещь, тело (облегчение) или названный навес
+ServeFlow serve_flow(ActionId a, ItemId item, InteractId place);
 
 // Глагол занятия, которое держит тело; kVerbCount — тело свободно
 VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick);

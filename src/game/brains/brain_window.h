@@ -7,6 +7,7 @@
 #include "core/row_law.h"
 #include "game/brain_face.h"
 #include "game/equip.h"
+#include "game/interact_table.h"
 #include "game/ranged_table.h"
 #include "game/steer_rank.h"
 #include "game/weapon_table.h"
@@ -164,6 +165,21 @@ inline Deed deed_serve(VerbId verb, std::uint8_t cell = kBagNone) {
     return d;
 }
 
+// Утолить нужду у названного навеса
+inline Deed deed_serve_at(VerbId verb, std::uint32_t object) {
+    Deed d;
+    d.object = ObjectRef{ObjectKind::Interactor, {}, 0, object};
+    d.verb = verb;
+    return d;
+}
+
+struct BrainNear {
+    vec3 to{0.0f, 0.0f, 0.0f};
+    float dist = -1.0f;
+    std::uint32_t object = 0;
+    RoomId zone = kNoRoom;
+};
+
 enum class Lane : std::uint8_t {
     Clear,
     Wall,
@@ -195,11 +211,9 @@ RoomId brain_zone_stroll(const BrainCtx& c, const BrainSelf& s, std::uint32_t sa
 
 SteerFail brain_zone_reach(const BrainCtx& c, const BrainSelf& s, RoomId target);
 
-RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s, VerbId verb);
-
-int brain_zone_offer(const BrainCtx& c, const BrainSelf& s, VerbId verb);
-
-bool brain_zone_open(BrainCtx& c, const BrainSelf& s, RoomId zone);
+// Объекты рядом: навесы строки row не дальше metres от глаза, от ближнего; ответ — сколько легло в out
+int brain_near(const BrainCtx& c, const BrainSelf& s, InteractId row, float metres,
+               BrainNear* out, int cap);
 
 bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go);
 

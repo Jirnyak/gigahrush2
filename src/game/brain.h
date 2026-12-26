@@ -26,6 +26,7 @@ class MacroGrid;
 namespace giga::game {
 
 struct FloorPlace;
+struct ObjectPlace;
 struct PlayerCommand;
 
 inline void claim_put(Registry& reg, Entity e) { reg.emplace_or_replace<Claim>(e); }
@@ -47,6 +48,7 @@ struct BrainCtx {
     FloorRooms& rooms;
     const ZoneNav& zones;
     const FloorPlace& place;
+    const ObjectPlace& objects;
     FoeMasks foes;
     const MacroGrid& grid;
     const GravityField* gravity;

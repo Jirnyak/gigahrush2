@@ -26,7 +26,6 @@ struct ZonePartition {
     std::uint32_t cells = 0;
 
     bool built() const { return zones != 0 && at.size() >= kMacroCells; }
-    RoomId cell(int x, int y, int z) const;
 };
 
 // Индекс зоны с нуля (RoomId − 1): ноль RoomId занят kNoRoom

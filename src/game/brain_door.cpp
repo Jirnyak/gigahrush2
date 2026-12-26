@@ -19,6 +19,7 @@
 #include "game/damage.h"
 #include "game/demand.h"
 #include "game/effect_table.h"
+#include "game/embody.h"
 #include "game/equip.h"
 #include "game/floor_place.h"
 #include "game/guide.h"
@@ -29,6 +30,7 @@
 #include "game/npc_pool.h"
 #include "game/perceive.h"
 #include "game/prey.h"
+#include "game/prop_system.h"
 #include "game/room.h"
 #include "game/serve.h"
 #include "game/zone_nav.h"
@@ -67,6 +69,7 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     if (sheet.row != nullptr) {
         b.speed = static_cast<float>(sheet.row->speedMmps) * 0.001f;
         b.run = static_cast<float>(sheet.row->runMmps) * 0.001f;
+        b.reach = body_reach(reg, e);
         b.rooted = has_flag(sheet.row->aiFlags, AiFlag::Immobile);
     }
     if (sheet.rpg != nullptr) b.tier = sheet.rpg->level;
@@ -192,6 +195,34 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
     }
     if (h.verb == HandVerb::Swing) h.reach = body_blow(*kind_row(reg, s.e), socket, &inv, eq).reach;
     return h;
+}
+
+int brain_near(const BrainCtx& c, const BrainSelf& s, InteractId row, float metres,
+               BrainNear* out, int cap) {
+    if (!interact_valid(row) || out == nullptr || cap <= 0) return 0;
+    const Registry& reg = c.reg;
+    int n = 0;
+    place_near(c.objects, s.body.eye, metres, std::uint64_t{1} << static_cast<unsigned>(row),
+               [&](std::uint32_t i) {
+        const PlaceSpot& spot = c.objects.bodies[i];
+        if (!reg.valid(spot.e) || !reg.all_of<Interactable, StaticPropTag>(spot.e)) return;
+        if (reg.get<const Interactable>(spot.e).row != row) return;
+        const vec3 to = wrap_delta3(s.body.eye, spot.pos, kWorldExtent);
+        const float d = length(to);
+        if (d > metres) return;
+        int at = n;
+        if (n == cap) {
+            if (out[cap - 1].dist <= d) return;
+            at = cap - 1;
+        } else {
+            ++n;
+        }
+        for (; at > 0 && out[at - 1].dist > d; --at) out[at] = out[at - 1];
+        out[at] = BrainNear{to, d, static_cast<std::uint32_t>(entt::to_integral(spot.e)),
+                            zone_of_body(c.zones, cell_of_metres(spot.pos.x),
+                                         cell_of_metres(spot.pos.y), cell_of_metres(spot.pos.z))};
+    });
+    return n;
 }
 
 VerbId brain_serving(const BrainCtx& c, const BrainSelf& s) {

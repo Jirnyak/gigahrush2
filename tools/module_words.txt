@@ -68,6 +68,7 @@ BrainGo                      # мозг: resident
 BrainGoing                   # мозг: beast,resident
 BrainHand                    # мозг: beast,input,resident
 BrainLane                    # мозг: resident
+BrainNear                    # мозг: resident
 Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
 brain_aim                    # мозг: beast,input,resident
@@ -78,16 +79,15 @@ brain_going                  # мозг: beast,resident
 brain_hand                   # мозг: beast,input,resident
 brain_hands                  # мозг: beast,input,resident
 brain_lane                   # мозг: resident
+brain_near                   # мозг: resident
 brain_looking                # мозг: resident
 brain_need                   # мозг: resident
 brain_serving                # мозг: input,resident
-brain_zone_offer             # мозг: resident
-brain_zone_open              # мозг: resident
 brain_zone_reach             # мозг: beast,resident
-brain_zone_serve             # мозг: resident
 brain_zone_stroll            # мозг: beast,resident
 deed_fill                    # мозг: input,resident
 deed_serve                   # мозг: resident
+deed_serve_at                # мозг: resident
 deed_wear                    # мозг: resident
 go_along                     # мозг: resident
 go_away                      # мозг: resident
@@ -133,6 +133,7 @@ SteerRank                    # мозг: beast,input,resident
 # --- game/interact_table.h
 interact_row                 # blame,khrushi,padic
 InteractId                   # все модули: носитель значения interact_row
+kInteractCount               # мозг: resident
 kNoInteract                  # blame,khrushi,padic
 
 # --- game/inventory.h

@@ -156,7 +156,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
     RoomRecord rec{};
     rec.owner = owner;
     rec.supplyIdx = 0;
-    rec.occupants = 0;
     fr.records.push_back(rec);
     rooms_bin_ceil_raise(fr, id);
     return id;
@@ -165,27 +164,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
 RoomId room_at(const FloorRooms& fr, int x, int y, int z) {
     if (fr.roomAt.empty()) return kNoRoom;
     return fr.roomAt[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
-}
-
-std::uint16_t room_occupants(const FloorRooms& fr, RoomId id) {
-    if (id == kNoRoom || id > fr.records.size()) return 0;
-    return fr.records[id - 1].occupants;
-}
-
-void room_occupant_add(FloorRooms& fr, RoomId id, int delta) {
-    if (id == kNoRoom || id > fr.records.size() || delta == 0) return;
-    const std::int32_t next =
-        static_cast<std::int32_t>(fr.records[id - 1].occupants) + delta;
-    if (next <= 0)
-        fr.records[id - 1].occupants = 0;
-    else if (next >= 0xFFFF)
-        fr.records[id - 1].occupants = 0xFFFFu;
-    else
-        fr.records[id - 1].occupants = static_cast<std::uint16_t>(next);
-}
-
-void rooms_occupants_clear(FloorRooms& fr) {
-    for (auto& rec : fr.records) rec.occupants = 0;
 }
 
 }

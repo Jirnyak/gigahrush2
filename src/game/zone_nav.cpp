@@ -543,9 +543,9 @@ void bake_zone_home(const FloorRooms& fr, const ZonePartition& part,
 
 }
 
-RoomId ZonePartition::cell(int x, int y, int z) const {
-    if (at.size() < kMacroCells) return kNoRoom;
-    return at[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
+static RoomId part_cell(const ZonePartition& part, int x, int y, int z) {
+    if (part.at.size() < kMacroCells) return kNoRoom;
+    return part.at[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
 }
 
 static void bake_zone_partition(const FloorRooms& fr, const StandField& stand,
@@ -1150,7 +1150,7 @@ static bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
     y = wrap_macro(y);
     z = wrap_macro(z);
     if (!zn.part.built()) return false;
-    if (zn.part.cell(x, y, z) != kNoRoom) return true;
+    if (part_cell(zn.part, x, y, z) != kNoRoom) return true;
     const GravityFrame gf = regime_frame(zn.stand.regime);
     const int down = gf.pull ? 2 * gf.axis + (gf.upSign > 0 ? 0 : 1) : 0;
     for (int k = 0; k < 6; ++k) {
@@ -1158,7 +1158,7 @@ static bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
         const int nx = wrap_macro(x + nav::kNavDir[d][0]);
         const int ny = wrap_macro(y + nav::kNavDir[d][1]);
         const int nz = wrap_macro(z + nav::kNavDir[d][2]);
-        if (zn.part.cell(nx, ny, nz) == kNoRoom) continue;
+        if (part_cell(zn.part, nx, ny, nz) == kNoRoom) continue;
         x = nx;
         y = ny;
         z = nz;
@@ -1169,7 +1169,7 @@ static bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
 
 RoomId zone_of_body(const ZoneNav& zn, int cx, int cy, int cz) {
     if (!zone_body_cell(zn, cx, cy, cz)) return kNoRoom;
-    return zn.part.cell(cx, cy, cz);
+    return part_cell(zn.part, cx, cy, cz);
 }
 
 std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres) {
@@ -1247,7 +1247,7 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
         const int nx = wrap_macro(x + nav::kNavDir[d][0]);
         const int ny = wrap_macro(y + nav::kNavDir[d][1]);
         const int nz = wrap_macro(z + nav::kNavDir[d][2]);
-        const RoomId steppedZone = zn.part.cell(nx, ny, nz);
+        const RoomId steppedZone = part_cell(zn.part, nx, ny, nz);
         if (steppedZone == kNoRoom || steppedZone > zn.graph.zones) return step(d);
         if (steppedZone != curZone) {
             curZone = steppedZone;

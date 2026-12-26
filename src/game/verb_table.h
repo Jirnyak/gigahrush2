@@ -95,7 +95,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // go
 };
 
-// СПРОС ОТ НУЖД (У1.9): какая нужда и вес питают глагол в data/verbs.csv.
+// СПРОС ОТ НУЖД (У1.9): какая нужда питает глагол в data/verbs.csv.
 // Битовая маска NeedBit (lockstep с src/game/needs.h).
 inline constexpr std::uint8_t kVerbNeedFood = 0x01u;
 inline constexpr std::uint8_t kVerbNeedWater = 0x02u;
@@ -131,36 +131,6 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // take (none)
     0x00u,  // arrive (none)
     0x00u,  // go (none)
-};
-
-inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
-    1000,  // sleep
-    1000,  // eat
-    1000,  // drink
-    1000,  // toilet
-    0,  // work
-    1000,  // heal
-    0,  // trade
-    0,  // store
-    0,  // social
-    0,  // shelter
-    0,  // patrol
-    0,  // wander
-    0,  // strike
-    0,  // kill
-    0,  // rob
-    0,  // craft
-    0,  // give
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-    0,  // arrive
-    0,  // go
 };
 
 // Колонка harm: стоимость деяния (Fact.value) отнята у другого и ложится долгом деятеля;

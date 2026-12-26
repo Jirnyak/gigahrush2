@@ -37,8 +37,7 @@ REFUSALS_CSV = os.path.join(REPO, "data", "refusals.csv")
 FACT_H = os.path.join(REPO, "src", "game", "fact.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
-EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
-                 "harm", "sound", "note", "door"]
+EXPECTED_COLS = ["id", "name", "patience_e3", "need", "harm", "sound", "note", "door"]
 
 # Дверь исполнения глагола (BASIS 23: дверь у глагола одна). Двери мира исполняет запись
 # плана: none — запись только ложится фактом; anomaly — идущая запись каждый тик зовёт
@@ -143,7 +142,7 @@ def main():
             die("%r: patience_e3 %r is not an integer" % (vid, row["patience_e3"]))
         if not (0 <= p <= 1000):
             die("%r: patience_e3 %d out of [0, 1000]" % (vid, p))
-        # СПРОС ОТ НУЖД (У1.9): маска NeedBit и вес (x1000).
+        # СПРОС ОТ НУЖД (У1.9): маска NeedBit.
         # Новая строка глагола с нуждой получает спрос без правки C++.
         row["_need_mask"] = parse_need_mask(vid, row["need"])
         # ЗВУК ДЕЯНИЯ: имя строки sounds.csv; свидетель слышит её судьёй слуха. Пусто — деяние беззвучно.
@@ -153,8 +152,7 @@ def main():
         row["_sound"] = "SoundRow::%s" % camel(snd) if snd else "SoundRow::Count"
         # ЦЕНЫ ДЕЯНИЙ (S19.2): новая механика с ценой = правка данных,
         # ноль веток. Диапазоны — узкие рамки от здравого смысла.
-        for col, lo, hi in (("demand_weight_e3", 0, 4000),
-                            ("harm", 0, 1)):
+        for col, lo, hi in (("harm", 0, 1),):
             try:
                 val = int(row[col])
             except ValueError:
@@ -209,7 +207,7 @@ def main():
         w("    %s,  // %s" % (row["patience_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
-    w("// СПРОС ОТ НУЖД (У1.9): какая нужда и вес питают глагол в data/verbs.csv.")
+    w("// СПРОС ОТ НУЖД (У1.9): какая нужда питает глагол в data/verbs.csv.")
     w("// Битовая маска NeedBit (lockstep с src/game/needs.h).")
     for name, bit in (("Food", 1 << 0), ("Water", 1 << 1), ("Sleep", 1 << 2),
                       ("Pee", 1 << 3), ("Poo", 1 << 4)):
@@ -218,11 +216,6 @@ def main():
     w("inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {")
     for row in rows:
         w("    0x%02Xu,  // %s (%s)" % (row["_need_mask"], row["id"].strip(), (row["need"] or "none").strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["demand_weight_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
     w("// Колонка harm: стоимость деяния (Fact.value) отнята у другого и ложится долгом деятеля;")

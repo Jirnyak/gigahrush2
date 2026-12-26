@@ -69,41 +69,6 @@ int layer_solid_columns(const SubMask& m, int axis, int layer) {
     return cols;
 }
 
-bool sub_cell_clear_at(const MacroGrid& g, int x, int y, int z, int axis,
-                       int layer, int u, int v) {
-    const SubMask& m = g.mask(x, y, z);
-    const int bit = axis == 0   ? sub_bit(layer, u, v)
-                    : axis == 1 ? sub_bit(u, layer, v)
-                                : sub_bit(u, v, layer);
-    return !m.test(bit);
-}
-
-bool has_stand_headroom(const MacroGrid& grid, const GravityFrame& gf,
-                        int wx, int wy, int wz, int kFromFloor) {
-    // >= 1.5 м, тело 1.75 м = 7 субвокселей
-    constexpr int kHeadHeightSub = 6;
-    const CellStep d = regime_down(
-        gf.axis == 0 ? (gf.upSign > 0 ? GravityRegime::NegX : GravityRegime::PosX)
-        : gf.axis == 1 ? (gf.upSign > 0 ? GravityRegime::NegY : GravityRegime::PosY)
-                       : (gf.upSign > 0 ? GravityRegime::NegZ : GravityRegime::PosZ));
-    const int ax = wrap_macro(wx - d.x), ay = wrap_macro(wy - d.y),
-              az = wrap_macro(wz - d.z);
-    for (int h = 0; h < kHeadHeightSub; ++h) {
-        const int pos = kFromFloor + h;
-        const bool inOwn = pos < kSubDim;
-        const int inCell = inOwn ? pos : (pos - kSubDim);
-        const int layer = gf.upSign > 0 ? inCell : (kSubDim - 1 - inCell);
-        const int cx = inOwn ? wx : ax;
-        const int cy = inOwn ? wy : ay;
-        const int cz = inOwn ? wz : az;
-        for (int v = 3; v <= 4; ++v)
-            for (int u = 3; u <= 4; ++u)
-                if (!sub_cell_clear_at(grid, cx, cy, cz, gf.axis, layer, u, v))
-                    return false;
-    }
-    return true;
-}
-
 bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
                              int cx, int cy, int cz) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
@@ -121,41 +86,6 @@ bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
     return false;
 }
 
-}
-
-bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
-                            int cx, int cy, int cz) {
-    const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
-    const SubMask& own = grid.mask(wx, wy, wz);
-    if (own.full()) return false;
-    const GravityFrame gf = regime_frame(regime);
-    if (!cell_has_exit_clearance(grid, regime, wx, wy, wz)) return false;
-    // невесомость: опора не нужна
-    if (!gf.pull) return true;
-
-    const CellStep d = regime_down(regime);
-    const int sx = wrap_macro(wx + d.x), sy = wrap_macro(wy + d.y),
-              sz = wrap_macro(wz + d.z);
-    const SubMask& below = grid.mask(sx, sy, sz);
-    if (own.empty() && below.empty()) return false;
-
-    const std::uint8_t upFace = anchor_face_pack(gf.axis, gf.upSign);
-    const int belowTop = gf.upSign > 0 ? (kSubDim - 1) : 0;
-    if (layer_solid_columns(below, gf.axis, belowTop) >= kMinStandSupportCols &&
-        surface_face_at(grid, sx, sy, sz, upFace).columns >= kMinStandSupportCols &&
-        has_stand_headroom(grid, gf, wx, wy, wz, 0)) {
-        return true;
-    }
-    if (!own.empty()) {
-        for (int k = 1; k < kSubDim; ++k) {
-            const int supLayer = gf.upSign > 0 ? (k - 1) : (kSubDim - k);
-            if (layer_solid_columns(own, gf.axis, supLayer) >= kMinStandSupportCols &&
-                has_stand_headroom(grid, gf, wx, wy, wz, k)) {
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 static int cell_stand_slot_eval(const World& world, vec3 half, int cx, int cy, int cz) {
