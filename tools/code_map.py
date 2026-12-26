@@ -37,6 +37,9 @@ CLASS_HEAD = re.compile(r"\b(class|struct)\s+(?:alignas\s*\([^)]*\)\s*)?([A-Za-z
 NAMESPACE = re.compile(r"\bnamespace\s+([A-Za-z_][\w:]*)\s*\{")
 WORD = re.compile(r"[A-Za-z_]\w*")
 MODULE_DIRS = ("game/floors/", "game/anomalies/", "game/programs/", "game/brains/")
+# Стыки (BASIS, раздел 1): клиенту открыты заголовки стыков «вид» и «ввод»; src/core — общий язык, не мир.
+CLIENT_DIRS = ("render/", "app/", "audio/", "input/")
+JOINT_HEADERS = {"game/player_command.h"}
 MODULE_FOLDERS = ("game/floors/", "game/anomalies/")
 DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/basis-cut-2026-12-17.md",
              "markoaudit/plans/module-language.md", "markoaudit/plans/ladder.md",
@@ -670,11 +673,29 @@ def core_board(files, rung_of):
     link_board(files, rung_of)
 
 
+def joint_includes(files):
+    """Включения заголовков ядра клиентами мимо стыков: «каталог клиента -> число»; GPU-ядро — не клиент."""
+    rows, clients = collections.Counter(), 0
+    for rel, text in files.items():
+        if not rel.startswith(CLIENT_DIRS) or rel.startswith("render/gpu_medium_pass"):
+            continue
+        clients += 1
+        for m in INCLUDE.finditer(text):
+            inc = m.group(1)
+            if inc in files and inc.split("/", 1)[0] in DIR_ORDER[1:5] and inc not in JOINT_HEADERS:
+                rows["input/text" if rel.startswith("input/text/") else rel.split("/", 1)[0]] += 1
+    # Меньше полусотни файлов клиентов — обход ослеп: числа нет, гейт краснеет на его отсутствии.
+    return rows if clients >= 50 else None
+
+
 def board_numbers(files, rung_of, build):
     nums = link_board(files, rung_of, build, quiet=True)
     nums["writers"] = writer_board(files, quiet=True)
     nums["nosys"] = len(system_map(files)[3])
-    keys = ["link", "up", "cycles", "doors", "test_doors", "orphan_doors", "writers", "nosys"]
+    joints = joint_includes(files)
+    if joints is not None:
+        nums["joints"] = sum(joints.values())
+    keys = ["link", "up", "cycles", "doors", "test_doors", "orphan_doors", "writers", "nosys", "joints"]
     print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
 
 
@@ -758,6 +779,10 @@ def system_board(files, rung_of, build):
     for name, who in sorted(hands.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         if len(who) > 1:
             print("  %s: %s" % (name, ", ".join(label(n) for n in sorted(who, key=order))))
+    joints = joint_includes(files) or {}
+    print("СТЫКИ — заголовков ядра клиенты включают мимо стыков %d: %s; стыки: %s" % (
+        sum(joints.values()), ", ".join("%s %d" % kv for kv in sorted(joints.items(), key=lambda kv: -kv[1])),
+        ", ".join(sorted(JOINT_HEADERS))))
     print("МОДУЛИ НА ДВУХ СИСТЕМАХ — %d: режутся по шву, на доске стоят за первой" % len(split))
     for mod, num in split:
         print("  %s: %s" % (mod, " и ".join(label(n) for n in num.split("/"))))

@@ -29,6 +29,7 @@
 #      мерится по объектным файлам сборки GIGA_BUILD через nm; без GIGA_BUILD (копия
 #      дерева, MSVC) — только писатели, строка PASS печатает board=off.
 #      nosys — модуль ядра без номера системы чертежа и слоя в манифесте: стена на нуле.
+#      joints — заголовки ядра, которые клиенты включают мимо стыков «вид» и «ввод»: храповик.
 #
 # «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
 # поле верхней ступени нельзя, не включив её заголовок прямо или через цепочку.
@@ -418,7 +419,7 @@ else()
     else()
         string(REGEX MATCH "link=([a-z-]+)" _m "${_board_line}")
         set(_board "${CMAKE_MATCH_1}")
-        foreach(_k up cycles doors test_doors orphan_doors writers nosys)
+        foreach(_k up cycles doors test_doors orphan_doors writers nosys joints)
             set(_b_${_k} "")
             if(_board_line MATCHES " ${_k}=([0-9]+)")
                 set(_b_${_k} "${CMAKE_MATCH_1}")
@@ -432,7 +433,7 @@ else()
                 set(_cap_${_ck} "${CMAKE_MATCH_2}")
             endif()
         endforeach()
-        set(_board_keys writers)
+        set(_board_keys writers joints)
         if(_board STREQUAL "on")
             list(APPEND _board_keys doors test_doors orphan_doors)
             if(NOT _b_up STREQUAL "0")
@@ -452,15 +453,15 @@ else()
                 list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/check_source_rules.cmake)")
             elseif(_b_${_k} GREATER _cap_${_k})
                 string(TOUPPER "${_k}" _ku)
-                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
+                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца, новое включение ядра клиентом мимо стыков — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
             endif()
         endforeach()
     endif()
 endif()
 if(_board STREQUAL "on")
-    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys}")
+    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys} joints=${_b_joints}/${_cap_joints}")
 else()
-    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys}")
+    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys} joints=${_b_joints}/${_cap_joints}")
 endif()
 
 # ---- вердикт -----------------------------------------------------------------------

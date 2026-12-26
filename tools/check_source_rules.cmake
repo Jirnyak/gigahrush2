@@ -1552,6 +1552,7 @@ set(GIGA_BOARD_DOORS_CEILING 481)
 set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
 set(GIGA_BOARD_WRITERS_CEILING 79)
+set(GIGA_BOARD_JOINTS_CEILING 304)
 # 32 строки-комментария на 1024 строки кода = одна на 32.
 set(GIGA_COMMENTS_PER_1024_CEILING 32)
 # Векторы {0,0,±1} в роли вертикали в ядре и оболочке: судит tools/check_isotropy.py, число только вниз.
