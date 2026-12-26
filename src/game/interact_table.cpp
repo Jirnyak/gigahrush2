@@ -55,6 +55,8 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     InteractDef{"locked", "ОТКРЫТЬ ЗАМОК", "", InteractKind::Crate, 0u, 0, 202u},
     // [24] door_switch
     InteractDef{"door_switch", "ПРИВОД ДВЕРИ", "", InteractKind::Switch, 0u, kNoCond, 0u},
+    // [25] span_switch
+    InteractDef{"span_switch", "ПРИВОД МОСТА", "", InteractKind::Switch, 0u, kNoCond, 0u},
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
@@ -83,6 +85,7 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked_locker
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // door_switch
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // span_switch
 }};
 
 const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kInteractActs = {{
@@ -111,6 +114,7 @@ const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kIntera
     {{kNoInteractAct, kNoInteractAct}},  // locked_locker
     {{kNoInteractAct, kNoInteractAct}},  // locked
     {{kNoInteractAct, kNoInteractAct}},  // door_switch
+    {{kNoInteractAct, kNoInteractAct}},  // span_switch
 }};
 
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{

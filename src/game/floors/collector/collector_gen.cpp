@@ -90,6 +90,7 @@ inline constexpr int kMainAxis[2] = {48, 112};
 inline constexpr int kLiftAxis[2] = {16, 80};
 inline constexpr int kMainHalfW = 6;
 inline constexpr int kRotundaR = 10;
+inline constexpr int kDrawSpanY = 72;
 
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kGrateBars = 0xFF81A58181A581FFull;
@@ -1356,6 +1357,21 @@ std::uint32_t collector_doorways(int, std::uint32_t,
             const std::uint8_t axis = sc.doorDirX != 0 ? 0u : 1u;
             out.push_back(Doorway{w8(sc.cx + dx), w8(sc.cy + dy), cz, 2u, axis,
                                   axis == 0u ? leafX : leafY});
+            ++n;
+        }
+    }
+
+    SubMask deck;
+    deck.words[kSubDim - 1] = kAllBits;
+    const std::uint32_t span = n;
+    for (int row = 0; row < 2; ++row) {
+        for (int dx = -3; dx <= 3; ++dx) {
+            const std::uint8_t sx = w8(kMainAxis[0] + dx);
+            const std::uint8_t sy = w8(kDrawSpanY + row);
+            if (n == span)
+                out.push_back(Doorway{sx, sy, 2u, 1u, 2u, deck, mats().tread});
+            else
+                out.push_back(Doorway{sx, sy, 2u, 1u, 2u, deck, mats().tread, span});
             ++n;
         }
     }

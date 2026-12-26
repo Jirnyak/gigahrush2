@@ -317,7 +317,7 @@ std::uint32_t co_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
     std::vector<Doorway> doorways;
     collector_doorways(ctx.number, ctx.seed, doorways);
     for (const Doorway& dw : doorways) {
-        if (dw.leaf.empty() || dw.h == 0u) continue;
+        if (dw.leaf.empty() || dw.h == 0u || dw.axis == 2u) continue;
         for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
             co_bit_set(doorGuard, co_ci(dw.cx, dw.cy, dw.cz + dh));
         if (dw.axis < 2u) {
@@ -331,7 +331,7 @@ std::uint32_t co_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
     std::vector<std::size_t> missed;
     std::uint32_t put = 0u;
     for (std::size_t i = 0; i < doorways.size(); ++i) {
-        if (doorways[i].leaf.empty()) continue;
+        if (doorways[i].leaf.empty() || doorways[i].axis == 2u) continue;
         for (int side : {+1, -1}) {
             if (co_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
                                    doorways[i], upAxis, side,
@@ -345,6 +345,54 @@ std::uint32_t co_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
                  missed.size());
     for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
     std::fprintf(stderr, "\n");
+    return put;
+}
+
+std::uint32_t co_place_span_switches(const FloorPlaceCtx& ctx,
+                                     std::vector<std::uint64_t>& occupied) {
+    std::vector<Doorway> ways;
+    collector_doorways(ctx.number, ctx.seed, ways);
+    std::size_t head = ways.size();
+    for (std::size_t i = 0; i < ways.size() && head == ways.size(); ++i)
+        if (ways[i].axis == 2u) head = i;
+    if (head == ways.size()) return 0u;
+    int lo = ways[head].cx;
+    int hi = ways[head].cx;
+    for (std::size_t i = head; i < ways.size(); ++i) {
+        if (ways[i].axis != 2u) continue;
+        lo = std::min(lo, static_cast<int>(ways[i].cx));
+        hi = std::max(hi, static_cast<int>(ways[i].cx));
+    }
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    const int walkZ = ways[head].cz + 1;
+    std::uint32_t put = 0u;
+    std::fprintf(stderr, "[collector] span switches:");
+    for (int side : {+1, -1}) {
+        const int edge = side > 0 ? hi : lo;
+        bool done = false;
+        for (int d = 2; d <= 6 && !done; ++d) {
+            for (int row = 0; row < 2 && !done; ++row) {
+                const int wx = edge + side * d;
+                const int wy = ways[head].cy + row;
+                const std::uint32_t airCi = co_ci(wx - side, wy, walkZ);
+                if (co_bit_get(occupied, airCi)) continue;
+                const Entity e = co_place_wall_fixture(
+                    ctx.reg, ctx.world, ctx.layer, wx, wy, walkZ,
+                    anchor_face_pack(0, -side), kSwitch, depthM,
+                    kHandM - 0.5f * kCellSize, true);
+                if (e == entt::null) continue;
+                attach_prop_interact(ctx.reg, e, interact_row("span_switch"),
+                                     static_cast<std::uint32_t>(head));
+                co_bit_set(occupied, airCi);
+                std::fprintf(stderr, " wall %d %d %d", wx, wy, walkZ);
+                ++put;
+                done = true;
+            }
+        }
+    }
+    std::fprintf(stderr, " — %u placed of 2\n", put);
     return put;
 }
 
@@ -579,6 +627,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed =
         co_place_door_switches(ctx, gf.axis, occupied, doorGuard);
+    placed += co_place_span_switches(ctx, occupied);
     for (std::size_t i = 0; i < doorGuard.size(); ++i)
         occupied[i] |= doorGuard[i];
 
