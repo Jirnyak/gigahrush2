@@ -28,7 +28,14 @@
 #      tools/check_source_rules.cmake (их рост тем же шагом краснит ceilings). Линкер
 #      мерится по объектным файлам сборки GIGA_BUILD через nm; без GIGA_BUILD (копия
 #      дерева, MSVC) — только писатели, строка PASS печатает board=off.
+#      Дверь и писатель судятся по системе чертежа, а не по файлу (BASIS, раздел 1, «дверь
+#      ядра»): дверь — внешняя функция, которую зовёт другая система, модуль вне систем,
+#      тело модуля контента или клиент; писатель столбца — система. Функции, которых зовут
+#      только модули своей же системы, — проводка: печать inner, без суда. pairs — пар
+#      «система зовёт систему», печать. Сторожа слепоты: дверей и столбцов не меньше 64 и 32.
 #      nosys — модуль ядра без номера системы чертежа и слоя в манифесте: стена на нуле.
+#      split — пар систем чертежа, не разведённых по модулям («A/B» в манифесте): храповик; судится
+#      пара, а не файл — разрез модуля на той же паре числа не меняет. split_mods — таких модулей, печать.
 #      joints — заголовки ядра, которые клиенты включают мимо стыков «вид» и «ввод»: храповик.
 #
 # «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
@@ -419,7 +426,7 @@ else()
     else()
         string(REGEX MATCH "link=([a-z-]+)" _m "${_board_line}")
         set(_board "${CMAKE_MATCH_1}")
-        foreach(_k up cycles doors test_doors orphan_doors writers nosys joints)
+        foreach(_k up cycles doors inner test_doors orphan_doors pairs writers columns nosys split split_mods joints)
             set(_b_${_k} "")
             if(_board_line MATCHES " ${_k}=([0-9]+)")
                 set(_b_${_k} "${CMAKE_MATCH_1}")
@@ -433,9 +440,15 @@ else()
                 set(_cap_${_ck} "${CMAKE_MATCH_2}")
             endif()
         endforeach()
-        set(_board_keys writers joints)
+        set(_board_keys writers split joints)
+        if(_b_columns STREQUAL "" OR _b_columns LESS 32)
+            list(APPEND LADDER_FAILURES "доска ядра ослепла: столбцов реестра в обращениях найдено «${_b_columns}» — разбор писателей ничего не видит, число writers не судится")
+        endif()
         if(_board STREQUAL "on")
             list(APPEND _board_keys doors test_doors orphan_doors)
+            if(_b_doors STREQUAL "" OR _b_doors LESS 64)
+                list(APPEND LADDER_FAILURES "доска ядра ослепла: дверей найдено «${_b_doors}» — разбор объектных файлов ничего не видит")
+            endif()
             if(NOT _b_up STREQUAL "0")
                 list(APPEND LADDER_FAILURES "ЛЕСТНИЦА НА ЛИНКЕРЕ: вызовов вверх ${_b_up} — стена на нуле, пары печатает python3 tools/code_map.py --core")
             endif()
@@ -453,15 +466,15 @@ else()
                 list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/check_source_rules.cmake)")
             elseif(_b_${_k} GREATER _cap_${_k})
                 string(TOUPPER "${_k}" _ku)
-                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца, новое включение ядра клиентом мимо стыков — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
+                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца, новая пара систем в одном модуле, новое включение ядра клиентом мимо стыков — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
             endif()
         endforeach()
     endif()
 endif()
 if(_board STREQUAL "on")
-    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys} joints=${_b_joints}/${_cap_joints}")
+    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} inner=${_b_inner} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} pairs=${_b_pairs} writers=${_b_writers}/${_cap_writers} columns=${_b_columns} nosys=${_b_nosys} split=${_b_split}/${_cap_split} split_mods=${_b_split_mods} joints=${_b_joints}/${_cap_joints}")
 else()
-    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} nosys=${_b_nosys} joints=${_b_joints}/${_cap_joints}")
+    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} columns=${_b_columns} nosys=${_b_nosys} split=${_b_split}/${_cap_split} split_mods=${_b_split_mods} joints=${_b_joints}/${_cap_joints}")
 endif()
 
 # ---- вердикт -----------------------------------------------------------------------

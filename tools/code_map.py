@@ -481,17 +481,19 @@ def column_writers(files):
 
 
 def writer_board(files, quiet=False):
-    writers = column_writers(files)
+    """Писатель столбца — сторона (система чертежа), а не файл: разрез модуля внутри системы числа не меняет."""
+    side = system_map(files)[5]
+    writers = {name: {side(u) for u in units} for name, units in column_writers(files).items()}
     pairs = sum(len(w) for w in writers.values())
     excess = sum(max(0, len(w) - 1) for w in writers.values())
     single = sum(1 for w in writers.values() if len(w) <= 1)
     if quiet:
-        return excess
-    print("ХОЗЯИН СОСТОЯНИЯ — типов в обращениях к реестру %d, с одним писателем %d; пар «тип — модуль с изменяемым доступом» %d, избыток над одним хозяином %d." % (
+        return excess, len(writers)
+    print("ХОЗЯИН СОСТОЯНИЯ — типов в обращениях к реестру %d, с одним писателем %d; пар «тип — система с изменяемым доступом» %d, избыток над одним хозяином %d." % (
         len(writers), single, pairs, excess))
     top = sorted(writers, key=lambda n: (-len(writers[n]), n))[:12]
     print("  больше всех писателей: " + ", ".join("%s×%d" % (n, len(writers[n])) for n in top))
-    return excess
+    return excess, len(writers)
 
 
 def symbols(obj, flags):
@@ -630,6 +632,8 @@ def link_board(files, rung_of, build=None, quiet=False):
     cache = {}
     kinds = collections.Counter()
     rows = []
+    side = system_map(files)[5]
+    linked = set()
     for sym, unit in home.items():
         users = {u for u in game_use.get(sym, ()) if u != unit}
         for user in users:
@@ -645,15 +649,22 @@ def link_board(files, rung_of, build=None, quiet=False):
         if kind in ("ctor", "private"):
             continue
         rows.append((unit, plain[sym].split("(")[0].replace("giga::", "").replace("game::", ""), users))
-        tally["зовёт игра" if users else "только тесты" if sym in test_use else "никто снаружи своего файла"] += 1
+        # Дверь — вход в систему снаружи: зовёт другая сторона. Вызов внутри стороны — проводка, не дверь.
+        alien = {side(u) for u in users} - {side(unit)}
+        linked.update((a, side(unit)) for a in alien if a.isdigit() and side(unit).isdigit())
+        tally["зовёт чужая сторона" if alien else "проводка системы" if users
+              else "только тесты" if sym in test_use else "никто снаружи своего файла"] += 1
     cyc = [c for c in sccs(sorted(set(graph) | {v for vs in graph.values() for v in vs}), graph) if len(c) > 1]
-    out = {"link": "on", "up": len(up), "cycles": len(cyc), "doors": sum(tally.values()),
+    out = {"link": "on", "up": len(up), "cycles": len(cyc),
+           "doors": sum(tally.values()) - tally["проводка системы"], "inner": tally["проводка системы"],
            "test_doors": tally["только тесты"], "orphan_doors": tally["никто снаружи своего файла"],
-           "rows": rows}
+           "pairs": len(linked), "rows": rows}
     if quiet:
         return out
-    print("ДВЕРИ — внешних функций ядра (core, world, ecs, sim, game без тел модулей) %d: зовёт игра %d, только тесты %d, никто снаружи своего файла %d." % (
-        sum(tally.values()), tally["зовёт игра"], tally["только тесты"], tally["никто снаружи своего файла"]))
+    print("ДВЕРИ — входов в систему ядра снаружи %d: зовёт другая система, сборщик, тело модуля или клиент %d, только тесты %d, никто снаружи своего файла %d." % (
+        out["doors"], tally["зовёт чужая сторона"], tally["только тесты"], tally["никто снаружи своего файла"]))
+    print("  не двери: проводка внутри системы — внешних функций, которых зовут только модули своей же системы, %d; пар «система зовёт систему» %d." % (
+        out["inner"], out["pairs"]))
     print("  не двери: конструкторов и деструкторов %d, приватных методов без вызова снаружи %d; остались дверями: приватных, которых зовут снаружи, %d, методов, чью секцию разбор не определил, %d (классов разобрано %d)." % (
         kinds["ctor"], kinds["private"], kinds["private-reached"], kinds["unparsed"], len(cache)))
     print("ЛЕСТНИЦА НА ЛИНКЕРЕ — вызовов вверх (пар модулей) %d, циклов вызовов между модулями %d." % (len(up), len(cyc)))
@@ -690,12 +701,16 @@ def joint_includes(files):
 
 def board_numbers(files, rung_of, build):
     nums = link_board(files, rung_of, build, quiet=True)
-    nums["writers"] = writer_board(files, quiet=True)
-    nums["nosys"] = len(system_map(files)[3])
+    nums["writers"], nums["columns"] = writer_board(files, quiet=True)
+    holes, split = system_map(files)[3:5]
+    nums["nosys"], nums["split"], nums["split_mods"] = len(holes), len(split_pairs(split)), len(split)
     joints = joint_includes(files)
     if joints is not None:
         nums["joints"] = sum(joints.values())
-    keys = ["link", "up", "cycles", "doors", "test_doors", "orphan_doors", "writers", "nosys", "joints"]
+    # inner, pairs, columns и split_mods — печать без потолка: проводка внутри систем, связность систем,
+    # сторож слепоты счёта писателей, число модулей на двух системах
+    keys = ["link", "up", "cycles", "doors", "inner", "test_doors", "orphan_doors", "pairs", "writers", "columns",
+            "nosys", "split", "split_mods", "joints"]
     print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
 
 
@@ -725,6 +740,16 @@ def system_map(files):
         row = system_of.get(mod) or system_of.get(mod + "/" + mod.split("/")[-1])
         return row[0].split("/")[0] if row else "?"
 
+    def side(unit):
+        """Сторона суда «вход в систему снаружи» (BASIS, раздел 1, «дверь ядра»): номер системы чертежа;
+        тела модулей контента — одна сторона, клиенты — одна; модуль вне систем — сам себе сторона."""
+        mod = unit[5:] if unit.startswith("game/") else unit
+        row = system_of.get(mod) or system_of.get(mod + "/" + mod.split("/")[-1])
+        num = at(unit)
+        if num == "модули этажа" or (row and row[1] == "контент"):
+            return "контент"
+        return unit if num in ("-", "?") else num
+
     core = {u for u in {unit_of(rel) for rel in files}
             if u.split("/", 1)[0] in DIR_ORDER[:5] and not u.startswith("game/floors/")}
     holes = ["%s: строки с системой и слоем нет" % u for u in sorted(core) if at(u) == "?"]
@@ -736,17 +761,25 @@ def system_map(files):
     if len(names) < 30:
         holes.append("BASIS.md: строк систем в таблицах %d — чертёж не прочитан" % len(names))
     split = sorted((m, num) for m, (num, _) in system_of.items() if "/" in num)
-    return at, names, core, holes, split
+    return at, names, core, holes, split, side
+
+
+def split_pairs(split):
+    """Пары систем, не разведённые по модулям: судится пара, а не файл — разрез модуля на той же паре числа не меняет."""
+    return {tuple(sorted(num.split("/"), key=int)) for _, num in split}
 
 
 def system_board(files, rung_of, build):
-    at, names, core, holes, split = system_map(files)
+    at, names, core, holes, split, side = system_map(files)
 
     def label(num):
         return "%s %s" % (num, names[num]) if num in names else {"-": "вне систем", "?": "без номера"}.get(num, num)
 
     def order(num):
         return (0, int(num)) if num.isdigit() else (1, num)
+
+    def group(unit):
+        return "контент" if side(unit) == "контент" else at(unit)
 
     link = link_board(files, rung_of, build, quiet=True)
     linked = link["link"] == "on"
@@ -756,25 +789,27 @@ def system_board(files, rung_of, build):
     for _, unit in word_units():
         words[at(unit)] += 1
     cell = collections.defaultdict(set)
+    inner = collections.Counter()
     for unit, name, users in link.get("rows", ()):
-        doors[at(unit)] += 1
-        for user in users:
-            cell[(at(user), at(unit))].add(name)
-    hands = {name: {at(u) for u in who} for name, who in column_writers(files).items()}
-    columns = collections.Counter(num for who in hands.values() for num in who)
+        alien = {u for u in users if side(u) != side(unit)}
+        doors[at(unit)] += bool(alien) or not users
+        inner[at(unit)] += bool(users) and not alien
+        for user in alien:
+            cell[(group(user), at(unit))].add(name)
+    raw = column_writers(files)
+    hands = {name: {side(u) for u in who} for name, who in raw.items()}
+    columns = collections.Counter(g for who in raw.values() for g in {group(u) for u in who})
     print("ДОСКА ПО СИСТЕМАМ — модулей ядра %d, дверей %s, слов %d; столбцов, которые пишут две системы и больше, %d из %d."
-          % (len(core), sum(doors.values()) if linked else "нет (объектных файлов нет: %s)" % link["link"],
+          % (len(core), link["doors"] if linked else "нет (объектных файлов нет: %s)" % link["link"],
              sum(words.values()), sum(len(w) > 1 for w in hands.values()), len(hands)))
-    print("  № система — модулей, дверей, из них зовут чужие, слов, столбцов пишет: модули")
+    print("  № система — модулей, дверей, проводки внутри системы, слов, столбцов пишет: модули")
     for num in sorted(set(mods) | set(names), key=order):
-        alien = set().union(*(syms for (a, b), syms in cell.items() if b == num and a != num), set())
-        print("  %s — %d, %d, %d, %d, %d: %s" % (label(num), len(mods[num]), doors[num], len(alien), words[num],
+        print("  %s — %d, %d, %d, %d, %d: %s" % (label(num), len(mods[num]), doors[num], inner[num], words[num],
                                                columns[num], ", ".join(mods[num]) or "—"))
     if linked:
-        print("СИСТЕМА × СИСТЕМА — кто зовёт → чьи двери (число): имена")
+        print("СИСТЕМА × СИСТЕМА — кто зовёт → чьи двери (число): имена; пар «система зовёт систему» %d" % link["pairs"])
         for (a, b), syms in sorted(cell.items(), key=lambda kv: (order(kv[0][0]), order(kv[0][1]))):
-            if a != b:
-                print("  %s → %s (%d): %s" % (label(a), label(b), len(syms), ", ".join(sorted(syms))))
+            print("  %s → %s (%d): %s" % (label(a), label(b), len(syms), ", ".join(sorted(syms))))
     print("СТОЛБЦЫ ДВУХ СИСТЕМ И БОЛЬШЕ — тип: системы-писатели")
     for name, who in sorted(hands.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         if len(who) > 1:
@@ -783,13 +818,14 @@ def system_board(files, rung_of, build):
     print("СТЫКИ — заголовков ядра клиенты включают мимо стыков %d: %s; стыки: %s" % (
         sum(joints.values()), ", ".join("%s %d" % kv for kv in sorted(joints.items(), key=lambda kv: -kv[1])),
         ", ".join(sorted(JOINT_HEADERS))))
-    print("МОДУЛИ НА ДВУХ СИСТЕМАХ — %d: режутся по шву, на доске стоят за первой" % len(split))
+    print("МОДУЛИ НА ДВУХ СИСТЕМАХ — %d, пар систем, не разведённых по модулям, %d: режутся по шву, на доске стоят за первой"
+          % (len(split), len(split_pairs(split))))
     for mod, num in split:
         print("  %s: %s" % (mod, " и ".join(label(n) for n in num.split("/"))))
     for hole in holes:
         print("- " + hole)
-    print("GIGA_SYSTEMS=%s modules=%d systems=%d nosys=%d split=%d" % (
-        "FAIL" if holes else "PASS", len(core), len(names), len(holes), len(split)))
+    print("GIGA_SYSTEMS=%s modules=%d systems=%d nosys=%d split=%d split_mods=%d" % (
+        "FAIL" if holes else "PASS", len(core), len(names), len(holes), len(split_pairs(split)), len(split)))
     return 1 if holes else 0
 
 
