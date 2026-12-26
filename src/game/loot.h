@@ -16,7 +16,6 @@
 namespace giga::game {
 
 struct FloorRow;
-struct ItemInstances;
 
 struct LootPending {
     std::uint32_t seed = 0;
@@ -24,9 +23,8 @@ struct LootPending {
 
 void loot_request(Registry& reg, Entity holder, std::uint32_t seed);
 
-void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
-               int floor, InteractId lock, std::uint32_t anomaly, Place near,
-               std::uint32_t reach, std::uint32_t seed);
+void loot_lock(Registry& reg, const World& world, LayerId layer, int floor, InteractId lock,
+               Place near, std::uint32_t reach, std::uint32_t seed);
 
 void loot_direct(Registry& reg, NpcPool& pool, LayerId layer, const FloorRow& row);
 

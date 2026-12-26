@@ -19,7 +19,6 @@
 #include "game/equip.h"
 #include "game/floor_column.h"
 #include "game/item_charge.h"
-#include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/loot_profile_table.h"
 #include "game/mob_table.h"
@@ -263,9 +262,8 @@ void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
 // проб клетки под ключ: куб вокруг ящика наполовину твёрд, восемь проб находят воздух 255 раз из 256
 constexpr std::uint32_t kKeyTries = 8;
 
-void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
-               int floor, InteractId lock, std::uint32_t anomaly, Place near,
-               std::uint32_t reach, std::uint32_t seed) {
+void loot_lock(Registry& reg, const World& world, LayerId layer, int floor, InteractId lock,
+               Place near, std::uint32_t reach, std::uint32_t seed) {
     if (!interact_valid(lock) || interact_def(lock).needItem == 0) return;
     const auto metres = [](int c, int a) {
         return (static_cast<float>(c) + (static_cast<float>(a) + 0.5f) / kSubDim) * kCellSize;
@@ -278,8 +276,8 @@ void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
     Entity box = entt::null;
     float best = 0.0f;
     for (auto [e, c, t] :
-         reg.view<const Container, const Transform>(entt::exclude<Corpse, NeedItem>).each()) {
-        if (t.layer != layer) continue;
+         reg.view<const Container, const Transform>(entt::exclude<Corpse>).each()) {
+        if (t.layer != layer || need_item_of(reg, e) != kInvalidItem) continue;
         const float d2 = wrap_dist2(from, t.pos, kWorldExtent);
         if (box == entt::null || d2 < best) {
             box = e;
@@ -287,10 +285,7 @@ void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
         }
     }
     if (box == entt::null) return;
-    const ItemId item =
-        item_born(inst, item_of_row(interact_def(lock).needItem),
-                  row_ref(RowTable::Anomalies, anomaly, static_cast<std::int16_t>(floor)));
-    if (item == kInvalidItem) return;
+    const ItemId item = item_of_row(interact_def(lock).needItem);
     const vec3 home = reg.get<const Transform>(box).pos;
     vec3 at = home;
     const int span = 2 * static_cast<int>(reach) + 1;
@@ -311,13 +306,12 @@ void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
             if (item_valid(s.item) && s.count > 0)
                 publish_item_supply(reg, box, s.item, -static_cast<std::int32_t>(s.count));
     attach_prop_interact(reg, box, lock);
-    reg.emplace_or_replace<NeedItem>(box, NeedItem{item});
     spawn_pickup(reg, layer, BodyState{.pos = at}, item);
     std::fprintf(stderr,
-                 "[замок] этаж %d: ящик заперт в клетке %d %d %d, ключ № %u в клетке %d %d %d, "
+                 "[замок] этаж %d: ящик заперт в клетке %d %d %d, ключ в клетке %d %d %d, "
                  "%.1f м от ящика\n",
                  floor, wrap_macro(cell_coord(home.x)), wrap_macro(cell_coord(home.y)),
-                 wrap_macro(cell_coord(home.z)), static_cast<unsigned>(item_inst(item)),
+                 wrap_macro(cell_coord(home.z)),
                  wrap_macro(cell_coord(at.x)), wrap_macro(cell_coord(at.y)),
                  wrap_macro(cell_coord(at.z)),
                  static_cast<double>(std::sqrt(wrap_dist2(at, home, kWorldExtent))));

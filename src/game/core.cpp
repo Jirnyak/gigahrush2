@@ -370,8 +370,8 @@ void step_anomalies(Core& c) {
         (void)c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
                                      sp.at, sp.count, now);
     for (std::uint32_t i = 0; i < lk.count; ++i)
-        loot_lock(f.reg, c.tower.itemInstances, w, f.layer, f.number,
-                  static_cast<InteractId>(kAnomalies[lk.row[i]].interact), lk.row[i],
+        loot_lock(f.reg, w, f.layer, f.number,
+                  static_cast<InteractId>(kAnomalies[lk.row[i]].interact),
                   lk.near[i], lk.reach[i], lk.seed[i]);
     anomaly_pay_debt(c, seed);
 }
@@ -1090,7 +1090,6 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     t.passport.seed = worldSeed;
     t.chron.init();
     t.factionRel = kBaseFactionMatrix;
-    t.itemInstances.rows.clear();
     t.fastTravel = FastTravelState{};
     t.pool.init();
     pairs_init(c.floor.pairs, kFloorPairBits);
@@ -1223,7 +1222,6 @@ bool core_world_fold(Core& c, SaveState& out) {
     out.triggerJournal.resize(kTriggerJournalMax);
     f.triggers.save_journal(out.triggerJournal.data(), kTriggerJournalMax, journal);
     out.triggerJournal.resize(journal);
-    out.instances = t.itemInstances.rows;
     return true;
 }
 
@@ -1238,7 +1236,6 @@ FloorUp core_world_up(Core& c, const SaveState& in) {
     if (in.passport.seed != t.passport.seed) born(in.passport.seed);
     if (t.sim.raise(t.pool, t.floors, in.macroBlob.data(), in.macroBlob.size())) {
         t.factionRel = kBaseFactionMatrix;
-        t.itemInstances.rows = in.instances;
     } else {
         std::fprintf(stderr, "[load] pool blob refused; reseeding society\n");
         born(in.passport.seed);

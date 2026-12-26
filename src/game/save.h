@@ -27,7 +27,6 @@
 #include "game/rpg.h"
 #include "game/fast_travel.h"
 #include "game/floor_column.h"
-#include "game/item_instance.h"
 #include "game/world_passport.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
@@ -44,7 +43,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 105u;
+inline constexpr std::uint32_t kSaveVersion = 106u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -98,13 +97,12 @@ struct SaveHeader {
     // 44  effects/perks/actions/verbs ids
     std::uint32_t rowFingerprint = 0;
     std::uint32_t macroBytes = 0;
-    std::uint32_t instanceCount = 0;
-    // 56 — строк журнала повторов триггеров
+    // 52 — строк журнала повторов триггеров
     std::uint32_t journalCount = 0;
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 60;
+inline constexpr std::size_t kSaveHeaderWire = 56;
 inline constexpr std::size_t kLedgerWire = 4;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kFastTravelWire = 32;
@@ -126,16 +124,11 @@ inline constexpr std::uint32_t kMaxMacroBytes = 2048u * 1024u * 1024u;
 // 1 ГиБ: битая шапка с гигабайтами отвергается, а сильно разрушенный этаж законно растёт
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
-// строка; привязка: род, таблица, этаж, номер
-inline constexpr std::size_t kItemInstanceWire = 2 + (1 + 1 + 2 + 4);
-
 inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t factCount = 0,
-                                  std::size_t instanceCount = 0,
                                   std::size_t journalCount = 0) {
     return kSaveHeaderWire + kSaveFixedWire +
-           macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
-           journalCount * (4 + 8);
+           macroBytes + factCount * kFactWire + journalCount * (4 + 8);
 }
 
 inline constexpr std::uint8_t kPropRecDetached = 1u << 0;
@@ -160,7 +153,6 @@ struct PropRecord {
     std::uint16_t lightId = kNoLightId;
     // строка interactables.csv (v11, kNoInteractId = нет)
     std::uint16_t interactId = kNoInteractId;
-    ItemId needItem = kInvalidItem;
     // осмыслен только под kPropRecHasContainer
     Container box{};
     std::uint32_t lootSeed = 0;
@@ -243,7 +235,7 @@ struct FloorEntityState {
 inline constexpr std::size_t kPropRecAnchoredWire = 2 + 12 + 16 + 7;
 inline constexpr std::size_t kPropRecDetachedWire = 4;
 // флаги и навесы — у обоих состояний пропа
-inline constexpr std::size_t kPropRecCommonWire = 1 + 4 + 2 + 2 + 4;
+inline constexpr std::size_t kPropRecCommonWire = 1 + 4 + 2 + 2;
 inline constexpr std::size_t kPropRecContainerWire = 1 + kInventoryWire;
 inline constexpr std::size_t kPropRecTermWire = 1 + 2;
 
@@ -279,7 +271,6 @@ struct SaveState {
     FastTravelState fastTravel{};
     std::vector<std::uint8_t> macroBlob;
     std::vector<Fact> facts;
-    std::vector<ItemInstance> instances;
     std::vector<TriggerJournalEntry> triggerJournal;
 };
 

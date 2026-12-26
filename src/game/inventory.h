@@ -19,9 +19,6 @@ inline constexpr std::uint32_t kItemRowBits = 16;
 constexpr std::uint16_t item_row(ItemId id) {
     return static_cast<std::uint16_t>(static_cast<std::uint32_t>(id) & 0xFFFFu);
 }
-constexpr std::uint16_t item_inst(ItemId id) {
-    return static_cast<std::uint16_t>(static_cast<std::uint32_t>(id) >> kItemRowBits);
-}
 constexpr ItemId item_of_row(std::uint32_t row) {
     return static_cast<ItemId>(row & 0xFFFFu);
 }

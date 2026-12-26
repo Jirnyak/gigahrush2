@@ -18,7 +18,6 @@
 #include "game/floor_stream.h"
 #include "game/geom_writer.h"
 #include "game/guide_step.h"
-#include "game/item_instance.h"
 #include "game/macro_sim.h"
 #include "game/needs.h"
 #include "game/noise.h"
@@ -42,7 +41,6 @@ struct Tower {
     WorldPassport passport{};
     Chronicle chron;
     FactionRelations factionRel = kBaseFactionMatrix;
-    ItemInstances itemInstances;
     FastTravelState fastTravel;
     NpcPool pool;
     MacroSim sim;

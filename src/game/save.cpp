@@ -20,8 +20,6 @@
 #include "game/container_kind.h"
 #include "game/event_bus.h"
 #include "game/floor_gen.h"
-#include "game/item_instance.h"
-#include "game/item_need.h"
 #include "game/item_table.h"
 #include "game/mob_table.h"
 #include "game/npc_ref.h"
@@ -201,7 +199,6 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.factCount);
     ar.u32(h.rowFingerprint);
     ar.u32(h.macroBytes);
-    ar.u32(h.instanceCount);
     ar.u32(h.journalCount);
 }
 
@@ -301,7 +298,6 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u32(rec.doorGroup);
     ar.u16(rec.lightId);
     ar.u16(rec.interactId);
-    ar.item(rec.needItem);
     if (rec.flags & kPropRecHasContainer) {
         ar.u8(rec.box.kind);
         visit_inventory(ar, rec.box.inv);
@@ -513,16 +509,15 @@ static_assert(kFastTravelWire == 32);
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveHeaderWire + kSaveFixedWire ==
-              // 60 + 60
-              120);
+              // 56 + 60
+              116);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.macroBlob.size(),
-                                st.facts.size(), st.instances.size(),
-                                st.triggerJournal.size()) -
+                                st.facts.size(), st.triggerJournal.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
     bw.u32(st.passport.seed);
@@ -534,10 +529,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
     body.insert(body.end(), st.macroBlob.begin(), st.macroBlob.end());
     for (const Fact& f : st.facts) visit_fact(bw, f);
-    for (const ItemInstance& r : st.instances) {
-        bw.u16(r.row);
-        visit_ref(bw, r.bound);
-    }
     // Журнал повторов триггеров — последняя секция payload: читается с конца,
     // ничто в середине layout не съезжает (В1: вторая правда в сейве).
     for (const TriggerJournalEntry& e : st.triggerJournal) {
@@ -555,7 +546,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.rowFingerprint = row_table_fingerprint();
     h.factCount = static_cast<std::uint32_t>(st.facts.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
-    h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
     h.journalCount = static_cast<std::uint32_t>(st.triggerJournal.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
     h.runMeta = pack_run_meta_u16(st.passport.ledger);
@@ -606,7 +596,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
     if (h.factCount > Chronicle::kCapacity + Chronicle::kPlanCapacity)
         return fail(SaveError::SizeMismatch);
-    if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
     if (h.journalCount > kTriggerJournalMax) return fail(SaveError::SizeMismatch);
 
     const std::size_t journalWire =
@@ -614,8 +603,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     const std::size_t baseFixed =
         kSaveFixedWire +
         static_cast<std::size_t>(h.macroBytes) +
-        static_cast<std::size_t>(h.factCount) * kFactWire +
-        static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire;
+        static_cast<std::size_t>(h.factCount) * kFactWire;
     if (static_cast<std::size_t>(h.payloadBytes) !=
         baseFixed + journalWire)
         return fail(SaveError::SizeMismatch);
@@ -671,19 +659,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
                          static_cast<unsigned>(tmp.facts[i].what.object.kind),
                          static_cast<unsigned>(tmp.facts[i].what.object.table),
                          static_cast<unsigned>(tmp.facts[i].outcome));
-            return fail(SaveError::SizeMismatch);
-        }
-    }
-    tmp.instances.resize(h.instanceCount);
-    for (ItemInstance& row : tmp.instances) {
-        r.u16(row.row);
-        visit_ref(r, row.bound);
-        if (!ref_valid(row.bound) || row.row == 0 || row.row > h.itemCount) {
-            std::fprintf(stderr,
-                         "[save] invalid item instance (kind=%u table=%u row=%u)\n",
-                         static_cast<unsigned>(row.bound.kind),
-                         static_cast<unsigned>(row.bound.table),
-                         static_cast<unsigned>(row.row));
             return fail(SaveError::SizeMismatch);
         }
     }
@@ -848,7 +823,6 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             rec.flags |= kPropRecLootPending;
             rec.lootSeed = want->seed;
         }
-        rec.needItem = need_item_of(reg, e);
         if (const PropLight* pl = reg.try_get<const PropLight>(e))
             rec.lightId = pl->lightId;
         out.props.push_back(rec);
@@ -913,8 +887,6 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
         if (rec.interactId != kNoInteractId)
             attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId),
                                  rec.doorGroup);
-        if (rec.needItem != kInvalidItem)
-            reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
         if (rec.lightId != kNoLightId)
             attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
         if (rec.flags & kPropRecHasContainer)
