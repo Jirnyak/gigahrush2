@@ -813,4 +813,15 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(isotropy PROPERTIES
         PASS_REGULAR_EXPRESSION
         "GIGA_ISOTROPY=PASS files=[0-9][0-9][0-9]+ neighbor_z=0 point_z=0 literals=[0-9]+/[0-9]+")
+
+    # Цепочки стендов: строку запуска каждой записи STANDS.md исполняет без окна текстовый клиент этой
+    # сборки. На Windows гейта нет: один ли этаж по сиду на обеих платформах, не сверено (решение 17).
+    if(NOT WIN32)
+        add_test(NAME stands
+            COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_stands.py
+                    $<TARGET_FILE:giga_headless> ${CMAKE_CURRENT_SOURCE_DIR}/STANDS.md)
+        set_tests_properties(stands PROPERTIES
+            PASS_REGULAR_EXPRESSION
+            "GIGA_STANDS=PASS stands=[0-9]+ commands=[0-9]+ refused=0 fold=[0-9]+/[0-9]+")
+    endif()
 endif()
