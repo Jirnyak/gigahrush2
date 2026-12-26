@@ -278,13 +278,15 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true) ||
                     ImGui::IsKeyPressed(ImGuiKey_W, true) ||
                     ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp, true)) {
-                    curIdx = (curIdx == 0u) ? (listedCount - 1u) : (curIdx - 1u);
+                    curIdx = static_cast<std::size_t>(grid_step(
+                        static_cast<int>(curIdx), 0, -1, 1, static_cast<int>(listedCount)));
                     s_previewFloor = sortedFloors[curIdx];
                     keyNavMoved = true;
                 } else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true) ||
                            ImGui::IsKeyPressed(ImGuiKey_S, true) ||
                            ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown, true)) {
-                    curIdx = (curIdx + 1u) % listedCount;
+                    curIdx = static_cast<std::size_t>(grid_step(
+                        static_cast<int>(curIdx), 0, 1, 1, static_cast<int>(listedCount)));
                     s_previewFloor = sortedFloors[curIdx];
                     keyNavMoved = true;
                 } else if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||

@@ -129,7 +129,7 @@ void inventory_ui_draw(InvUiState& st, const BagSide* sides, int count,
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::Begin("##bag", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_AlwaysAutoResize);
+                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNavInputs);
     int clicked = st.focus;
     for (int i = 0; i < count; ++i) {
         if (i > 0) ImGui::SameLine();

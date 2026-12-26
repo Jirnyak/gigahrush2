@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include "core/wrap.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
 
@@ -35,10 +36,11 @@ std::vector<int> shown_order(const GridView& v, int order) {
 bool pressed(ImGuiKey k) { return !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(k); }
 
 void step_cursor(const GridView& v, int& place) {
-    if (pressed(ImGuiKey_LeftArrow) && place % v.cols > 0) --place;
-    if (pressed(ImGuiKey_RightArrow) && place % v.cols < v.cols - 1 && place + 1 < v.count) ++place;
-    if (pressed(ImGuiKey_UpArrow) && place >= v.cols) place -= v.cols;
-    if (pressed(ImGuiKey_DownArrow) && place + v.cols < v.count) place += v.cols;
+    const int dx = static_cast<int>(pressed(ImGuiKey_RightArrow)) -
+                   static_cast<int>(pressed(ImGuiKey_LeftArrow));
+    const int dy = static_cast<int>(pressed(ImGuiKey_DownArrow)) -
+                   static_cast<int>(pressed(ImGuiKey_UpArrow));
+    place = grid_step(grid_step(place, dx, 0, v.cols, v.count), 0, dy, v.cols, v.count);
 }
 
 void order_line(const GridView& v, bool focused, GridState& st) {
@@ -96,6 +98,18 @@ void drag_cell(const GridState& st, const GridCell& c, int cell, GridHit& hit) {
     ImGui::EndDragDropTarget();
 }
 
+}
+
+int grid_step(int place, int dx, int dy, int cols, int count) {
+    const int rows = (count + cols - 1) / cols;
+    int x = place % cols;
+    int y = place / cols;
+    // Последний ряд неполон: шаг идёт дальше тем же ходом, иначе курсор встал бы за концом массива
+    do {
+        x = wrapi(x + dx, cols);
+        y = wrapi(y + dy, rows);
+    } while (y * cols + x >= count);
+    return y * cols + x;
 }
 
 GridHit grid_draw(const GridView& v, float cellPx, bool focused, GridState& st) {

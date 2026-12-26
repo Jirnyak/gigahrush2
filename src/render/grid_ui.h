@@ -39,4 +39,7 @@ struct GridHit {
 
 GridHit grid_draw(const GridView& v, float cellPx, bool focused, GridState& st);
 
+// Сетка — тор: ход за край выходит с другого края; список — сетка в один столбец
+int grid_step(int place, int dx, int dy, int cols, int count);
+
 }
