@@ -16,6 +16,11 @@
         после зелёной проверки положить в каталог giga_headless этого дерева, пока копия занята
         нами: брать его из копии самому нельзя — её тут же перезаписывает следующая сессия.
         Дерево с отметкой проверяется заново: в копии может лежать чужая сборка
+  python3 tools/green_stamp.py --no-prints [-- <пути>]
+        не снимать отпечатки сцен. Без ключа после зелёной проверки прибор снимает отпечатки семи
+        сцен (tools/scene_prints.py: материя, запись этажа, запись мира) и говорит, равны ли они
+        отпечаткам головы: довод «срез игру не изменил». Срез, не трогающий src/, data/ и
+        генераторы, отпечатки наследует без прогона
   python3 tools/green_stamp.py --mark-built
         отметить HEAD без своей сборки: только сразу после зелёной полной сборки и ctest этого
         же дерева (так делает tools\\win\\green.bat после build.bat); при несохранённых правках
@@ -42,10 +47,14 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import git_tree_guard as guard  # noqa: E402
+import scene_prints  # noqa: E402
 
 REPO = guard.GUARD_ROOT
 QUEUE_WAIT_SEC = 20 * 60
 KEEP_STAMPS = 50
+KEEP_PRINTS = 200
+# что меняет игру без окна: остальное (приборы, документы, оболочка — нет, но src/ берётся целиком) отпечатков не трогает
+GAME_PATHS = ("src/", "data/", "tools/gen_", "tools/giga_headless.cpp", "CMakeLists.txt")
 # прежний хозяин очереди коммитит сразу после отметки: закрепить голову раньше него — проверить старое дерево
 SETTLE_SEC = 12
 
@@ -238,6 +247,51 @@ def head_moved(head, paths):
         print("green_stamp: %s больше не предок головы — отметка осталась у него, пушить нечего" % head[:9])
 
 
+def prints_step(cache, build, head, tree, sliced):
+    """Отпечатки сцен проверенного дерева против ближайшего предка, у которого они сняты."""
+    store = os.path.join(cache, "prints")
+    os.makedirs(store, exist_ok=True)
+
+    def at(t):
+        return os.path.join(store, t + ".json")
+
+    def load(t):
+        return json.load(open(at(t), encoding="utf-8"))
+
+    base = None
+    for behind, commit in enumerate(git("rev-list", "-n", "40", head).split("\n")):
+        t = git("rev-parse", commit + "^{tree}")
+        if behind >= (0 if sliced else 1) and t != tree and os.path.exists(at(t)):
+            base = (commit[:9], t, behind)
+            break
+    if os.path.exists(at(tree)):
+        new = load(tree)
+    elif base and not any(n.startswith(GAME_PATHS) for n in git("diff", "--name-only", base[1], tree).split("\n")):
+        shutil.copyfile(at(base[1]), at(tree))
+        print("green_stamp: отпечатки сцен те же, что у %s: в разнице нет ни src/, ни data/, ни генераторов" % base[0])
+        return
+    else:
+        new = scene_prints.take(os.path.join(build, "giga_headless" + (".exe" if os.name == "nt" else "")))
+        json.dump(new, open(at(tree), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        old = sorted((os.path.join(store, f) for f in os.listdir(store)), key=os.path.getmtime)
+        for path in old[:-KEEP_PRINTS]:
+            drop(path)
+    broken = [scene for scene, row in new.items() if row["свернуть и поднять"] != "сошлось"]
+    if broken:
+        print("green_stamp: «свернуть и поднять» не сошлось в сценах: %s" % "; ".join(broken))
+    if base is None:
+        print("green_stamp: отпечатки сцен сняты, сцен %d; сравнить не с чем: у последних сорока коммитов их нет" % len(new))
+        return
+    whom = "голове %s" % base[0] if base[2] == 0 else "родителю %s" % base[0] if base[2] == 1 and not sliced \
+        else "%s — он на %d коммит(ов) раньше головы, в разницу входят и они" % (base[0], base[2])
+    diff = scene_prints.compare(load(base[1]), new)
+    if diff:
+        print("green_stamp: отпечатки сцен: %d из %d равны %s; изменились: %s"
+              % (len(new) - len(diff), len(new), whom, "; ".join(diff)))
+    else:
+        print("green_stamp: отпечатки сцен: %d из %d равны %s" % (len(new), len(new), whom))
+
+
 def keep_binary(build, dest):
     name = "giga_headless" + (".exe" if os.name == "nt" else "")
     target = os.path.join(dest, name)
@@ -245,7 +299,7 @@ def keep_binary(build, dest):
     print("green_stamp: прибор без окна этого дерева — %s" % target)
 
 
-def check(cache, head, tree, what):
+def check(cache, head, tree, what, sliced=False, prints=True):
     """Сборка и гейты копии дерева tree; 0 — зелёное."""
     log = os.path.join(cache, "last.log")
     open(log, "w").close()
@@ -286,6 +340,12 @@ def check(cache, head, tree, what):
                   "--no-tests=error", "-E", "ceilings"], log) != 0:
         return failed(step, log)
     print("green_stamp: доска ядра, число/потолок: %s" % board_line(build))
+    if prints:
+        try:
+            prints_step(cache, build, head, tree, sliced)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            # Отпечатки — довод, а не гейт: не снялись — отметка всё равно ставится, но об этом сказано.
+            print("green_stamp: отпечатки сцен снять не удалось — %s" % error)
     return 0
 
 
@@ -346,7 +406,7 @@ def main():
         if tree in guard.stamped_trees(REPO) and "--force" not in flags:
             print("green_stamp: у %s отметка уже есть — её поставили, пока шла очередь" % what)
             return 0
-        if check(cache, head, tree, what) != 0:
+        if check(cache, head, tree, what, bool(paths), "--no-prints" not in flags) != 0:
             return 1
         if keep:
             keep_binary(os.path.join(cache, "build"), keep)
