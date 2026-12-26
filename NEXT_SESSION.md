@@ -2,7 +2,7 @@
 
 Читать по порядку: [AGENTS.md](AGENTS.md), [BASIS.md](BASIS.md), этот файл, затем вход своей сессии и
 решения владельца, которые он называет, в плане линий
-[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) — решения 1–439. Прежние
+[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) — решения 1–443. Прежние
 входы — [history/NEXT_SESSION-2026-12-26.md](history/NEXT_SESSION-2026-12-26.md),
 [history/NEXT_SESSION-2026-12-25.md](history/NEXT_SESSION-2026-12-25.md) и более ранние в `history/`.
 
@@ -68,7 +68,7 @@
 | `core.*`, `combat.*`, `land.*`, `blast.*`, `death.*`, `deal.cpp` | «отношения и фраза» |
 | `projectile.*` | «объекты» |
 | `medium_harm.*` | «отношения и фраза» до старта сессии «вещество», затем она |
-| `tools/**` кроме названного выше, `CMakeLists.txt`, потолки в `tools/check_source_rules.cmake` | «приборы» |
+| `tools/**` кроме названного выше, `CMakeLists.txt`, потолки — файл `tools/ceilings.cmake` | «приборы» |
 | `tools/ladder_rungs.txt` | «приборы» первым коммитом, затем «объекты» |
 | `door.*`, `materials.csv`, `tools/gen_material_table.py` | «объекты» до старта сессии «вещество», затем она |
 | `BASIS.md`, план линий, этот файл | сессия, которая ведёт решения с владельцем |
