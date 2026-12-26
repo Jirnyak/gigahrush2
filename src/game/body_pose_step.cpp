@@ -115,9 +115,9 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
             if (held[r] == kInvalidItem) continue;
             if (socket < kMaxFormSockets) {
                 const bool reloading = aps.hand[socket].active &&
-                                       aps.hand[socket].action == kActReload;
+                                       kActionCost[aps.hand[socket].action] == ActCost::Fill;
                 if (aimFresh && !reloading && hand_verb(held[r]) == HandVerb::Shoot)
-                    aps.hold[socket] = &action_pose_def(kActShoot);
+                    aps.hold[socket] = &action_pose_def(ranged_for_item(held[r])->action);
                 else
                     aps.hold[socket] = &carry_pose_def(item_carry(held[r]));
             }

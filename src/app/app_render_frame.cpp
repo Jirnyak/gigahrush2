@@ -308,8 +308,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                     const game::ActSlot hs =
                         h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR;
                     const game::ActWindow& w = game::act_slot(*act, hs);
-                    if (game::act_busy(w, ctx.simTick) &&
-                        w.action == game::kActShoot &&
+                    if (game::act_busy(w, ctx.simTick) && w.action < game::kActionCount &&
+                        game::kActionDelivery[w.action] == game::ActDelivery::Projectile &&
                         w.startTick != g_combatPulse.lastShootStart[h] &&
                         game::act_elapsed(w, ctx.simTick) <= 6u) {
                         g_combatPulse.lastShootStart[h] = w.startTick;
@@ -343,7 +343,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                     for (int h = 0; h < 2; ++h) {
                         const game::ActWindow& w = game::act_slot(
                             act, h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR);
-                        if (!game::act_busy(w, ctx.simTick) || w.action != game::kActShoot)
+                        if (!game::act_busy(w, ctx.simTick) || w.action >= game::kActionCount ||
+                            game::kActionDelivery[w.action] != game::ActDelivery::Projectile)
                             continue;
                         if (game::act_elapsed(w, ctx.simTick) > 2u) continue;
                         if (!muzzle_stamp_claim(g_combatPulse, se, w.startTick)) continue;

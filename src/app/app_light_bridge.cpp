@@ -21,16 +21,6 @@ namespace giga::app {
 
 namespace {
 
-bool is_priority_beacon(std::uint16_t lightId) noexcept {
-    static const std::uint16_t kLiftRed =
-        static_cast<std::uint16_t>(game::light_row("lift_beacon_red"));
-    static const std::uint16_t kLiftCyan =
-        static_cast<std::uint16_t>(game::light_row("lift_beacon_cyan"));
-    static const std::uint16_t kEmergRed =
-        static_cast<std::uint16_t>(game::light_row("emergency_red_plafon"));
-    return lightId == kLiftRed || lightId == kLiftCyan || lightId == kEmergRed;
-}
-
 static_assert(gpu::kGridDimX == game::kLightVisDim &&
                   gpu::kGridDimY == game::kLightVisDim &&
                   gpu::kGridDimZ == game::kLightVisDim,
@@ -154,7 +144,9 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             for (int h = 0; h < 2; ++h) {
                 const game::ActWindow& w =
                     game::act_slot(act, h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR);
-                if (!game::act_busy(w, simTick) || w.action != game::kActShoot) continue;
+                if (!game::act_busy(w, simTick) || w.action >= game::kActionCount ||
+                    game::kActionDelivery[w.action] != game::ActDelivery::Projectile)
+                    continue;
                 const std::uint64_t el = game::act_elapsed(w, simTick);
                 if (el > 6u) continue;
                 const float f = 1.0f - static_cast<float>(el) / 7.0f;
@@ -229,8 +221,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                     : game::flicker_factor(
                           static_cast<game::FlickerProfile>(pl.flicker),
                           static_cast<std::uint32_t>(entt::to_integral(e)), timeSec);
-            const std::uint8_t tier =
-                is_priority_beacon(pl.lightId) ? 1u : 2u;
+            const std::uint8_t tier = 2u;
             const std::uint64_t key =
                 (static_cast<std::uint64_t>(tier) << 56u) |
                 static_cast<std::uint64_t>(entt::to_integral(e));

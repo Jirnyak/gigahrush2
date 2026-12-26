@@ -186,7 +186,9 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
         const ActSlot hs = hand_act(right);
         // открыто, а не занято: в тик контакта рука уже свободна, а патроны ещё не легли
         h.busy = act != nullptr && act_open(act_slot(*act, hs), c.tick);
-        h.reloading = act != nullptr && acting_what(*act, hs, c.tick) == kActReload;
+        const ActionId doing =
+            act != nullptr ? acting_what(*act, hs, c.tick) : static_cast<ActionId>(kActionCount);
+        h.reloading = doing < kActionCount && kActionCost[doing] == ActCost::Fill;
     }
     if (h.verb == HandVerb::Swing) h.reach = body_blow(*kind_row(reg, s.e), socket, &inv, eq).reach;
     return h;
