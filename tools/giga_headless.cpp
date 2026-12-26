@@ -14,6 +14,18 @@
 #include "game/world_passport.h"
 #include "input/text/console.h"
 
+#ifdef GIGA_PROBE
+#include "game/body_kind.h"
+#include "game/damage.h"
+#include "game/floor_kind.h"
+#include "game/population.h"
+
+namespace giga::probe {
+void price_bodies(double bodies, double rigids);
+void price_print(double ticks);
+}
+#endif
+
 using namespace giga;
 
 namespace {
@@ -122,9 +134,14 @@ int main(int argc, char** argv) {
     const char* place[3] = {};
     int places = 0;
     game::ExecScript script;
+    [[maybe_unused]] std::uint32_t crowd = 0;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--exec") == 0 && i + 1 < argc) {
             script.rest = argv[++i];
+#ifdef GIGA_PROBE
+        } else if (std::strcmp(argv[i], "--price") == 0 && i + 1 < argc) {
+            crowd = static_cast<std::uint32_t>(std::atoi(argv[++i]));
+#endif
         } else if (std::strncmp(argv[i], "--", 2) == 0 || places == 3) {
             std::fprintf(stderr,
                          "[headless] не разобрано: '%s' | giga_headless [этаж] [тиков] [сид] "
@@ -149,6 +166,15 @@ int main(int argc, char** argv) {
     core.navLockstep = true;
     game::ActiveFloor& f = core.floor;
     game::world_birth(core, seed);
+#ifdef GIGA_PROBE
+    // кратность тел цены: жителей этажа досевает та же дверь, что при рождении мира, тварей множит число столба
+    if (const game::FloorClaimRow* claim = game::floor_claim(floor); claim != nullptr && crowd > 1) {
+        game::FloorClaimRow more = *claim;
+        more.population *= crowd - 1;
+        (void)game::seed_floor(core.tower.pool, more, hash2(seed, crowd));
+        core.tower.floors.rows[floor - game::kMinFloor].mobs *= crowd;
+    }
+#endif
     const auto t0 = std::chrono::steady_clock::now();
     const game::FloorUp up = game::core_floor_up(core, floor, game::kInvalidNpc);
     const double upMs =
@@ -184,6 +210,16 @@ int main(int argc, char** argv) {
             (void)game::script_step(console, say, script, line, sizeof line, msg, sizeof msg);
             seat_say(core, say);
         }
+#ifdef GIGA_PROBE
+        if (crowd != 0) {
+            double bodies = 0.0;
+            double rigids = 0.0;
+            for ([[maybe_unused]] const Entity e : f.reg.view<const game::BodyKind>(entt::exclude<game::Dead>))
+                bodies += 1.0;
+            for (auto [e, rb] : f.reg.view<const RigidBody>().each()) rigids += rb.asleep ? 0.0 : 1.0;
+            probe::price_bodies(bodies, rigids);
+        }
+#endif
         game::core_tick(core);
         game::seat_print(core, say);
         f.particleBursts.clear();
@@ -195,6 +231,9 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "[headless] тик %llu, тики %.0f ms (%.3f ms на тик)\n",
                  static_cast<unsigned long long>(tick), tickMs,
                  done > 0 ? tickMs / static_cast<double>(done) : 0.0);
+#ifdef GIGA_PROBE
+    if (crowd != 0) probe::price_print(static_cast<double>(done));
+#endif
     if (scripted)
         std::fprintf(stderr, "[headless] сценарий исполнен: команд %u, отказов %u\n", script.said,
                      script.refused);

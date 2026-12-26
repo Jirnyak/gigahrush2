@@ -10,6 +10,7 @@
 
 #include "core/calendar.h"
 #include "core/rng.h"
+#include "core/row_pass.h"
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -1257,7 +1258,7 @@ FloorUp core_world_up(Core& c, const SaveState& in) {
 }
 
 void core_tick(Core& core) {
-    for (const FloorStepRow& row : kFloorSteps) row.run(core);
+    row_pass("tick", kFloorSteps, core);
 }
 
 }

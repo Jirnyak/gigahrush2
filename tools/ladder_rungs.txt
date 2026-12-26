@@ -249,6 +249,7 @@ core/lot            -    -      этаж
 core/math           -    -      этаж
 core/po2            -    -      прибор
 core/rng            -    -      этаж
+core/row_pass       -    -      этаж
 core/row_law        -    -      прибор
 core/table_guard    -    -      прибор
 core/text           -    -      этаж

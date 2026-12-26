@@ -16,6 +16,9 @@
         после зелёной проверки положить в каталог giga_headless этого дерева, пока копия занята
         нами: брать его из копии самому нельзя — её тут же перезаписывает следующая сессия.
         Дерево с отметкой проверяется заново: в копии может лежать чужая сборка
+  python3 tools/green_stamp.py --probe <каталог> [-- <пути>]
+        после зелёной проверки собрать из той же копии дерево ядра с флагом шва наблюдения
+        (GIGA_PROBE) и положить в каталог giga_headless_probe — его гонит tools/tick_price.py
   python3 tools/green_stamp.py --no-prints [-- <пути>]
         не снимать отпечатки сцен. Без ключа после зелёной проверки прибор снимает отпечатки семи
         сцен (tools/scene_prints.py: материя, запись этажа, запись мира) и говорит, равны ли они
@@ -282,7 +285,11 @@ def prints_step(cache, build, head, tree, sliced):
     if base is None:
         print("green_stamp: отпечатки сцен сняты, сцен %d; сравнить не с чем: у последних сорока коммитов их нет" % len(new))
         return
-    whom = "голове %s" % base[0] if base[2] == 0 else "родителю %s" % base[0] if base[2] == 1 and not sliced \
+    # с кем хотели сравнить: срез — с головой, проверка головы — с её родителем
+    goal = head if sliced else head + "~1"
+    same_game = not any(n.startswith(GAME_PATHS)
+                        for n in git("diff", "--name-only", base[1], goal + "^{tree}").split("\n"))
+    whom = ("голове %s" if sliced else "родителю %s") % git("rev-parse", "--short=9", goal) if same_game \
         else "%s — он на %d коммит(ов) раньше головы, в разницу входят и они" % (base[0], base[2])
     diff = scene_prints.compare(load(base[1]), new)
     if diff:
@@ -297,6 +304,26 @@ def keep_binary(build, dest):
     target = os.path.join(dest, name)
     shutil.copy2(os.path.join(build, name), target)
     print("green_stamp: прибор без окна этого дерева — %s" % target)
+
+
+def probe_binary(cache, dest):
+    """giga_headless сборки с флагом шва наблюдения — из той же копии, вторым каталогом сборки."""
+    log = os.path.join(cache, "last.log")
+    build = os.path.join(cache, "build-probe")
+    name = "giga_headless" + (".exe" if os.name == "nt" else "")
+    configure = ["cmake", "-S", os.path.join(cache, "src"), "-B", build, "-DCMAKE_BUILD_TYPE=Release",
+                 "-DGIGA_CORE_ONLY=ON", "-DGIGA_PROBE=ON", "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"]
+    if os.name == "nt":
+        configure += ["-G", "Ninja"]
+    for step, cmd in (("конфигурация сборки с флагом шва", configure),
+                      ("сборка прибора без окна с приборами шва",
+                       ["cmake", "--build", build, "--target", "giga_headless", "-j", str(jobs())])):
+        if run(step, cmd, log) != 0:
+            return failed(step, log)
+    target = os.path.join(dest, "giga_headless_probe" + (".exe" if os.name == "nt" else ""))
+    shutil.copy2(os.path.join(build, name), target)
+    print("green_stamp: прибор без окна с приборами шва — %s" % target)
+    return 0
 
 
 def check(cache, head, tree, what, sliced=False, prints=True):
@@ -353,18 +380,20 @@ def main():
     args = sys.argv[1:]
     cut = args.index("--") if "--" in args else len(args)
     opts, paths = args[:cut], args[cut + 1:]
-    keep = None
-    if "--keep" in opts:
-        at = opts.index("--keep")
-        if at + 1 >= len(opts) or opts[at + 1].startswith("--"):
-            sys.exit("green_stamp: у --keep нет каталога")
-        keep = os.path.abspath(opts[at + 1])
-        del opts[at:at + 2]
-        if "--status" in opts or "--mark-built" in opts:
-            sys.exit("green_stamp: --keep идёт только с проверкой копии")
-        os.makedirs(keep, exist_ok=True)
+    keep = probe = None
+    for key in ("--keep", "--probe"):
+        if key in opts:
+            at = opts.index(key)
+            if at + 1 >= len(opts) or opts[at + 1].startswith("--"):
+                sys.exit("green_stamp: у %s нет каталога" % key)
+            where = os.path.abspath(opts[at + 1])
+            del opts[at:at + 2]
+            if "--status" in opts or "--mark-built" in opts:
+                sys.exit("green_stamp: %s идёт только с проверкой копии" % key)
+            os.makedirs(where, exist_ok=True)
+            keep, probe = (where, probe) if key == "--keep" else (keep, where)
     flags = set(opts)
-    if keep:
+    if keep or probe:
         flags.add("--force")
     key = hashlib.sha1(REPO.encode("utf-8")).hexdigest()[:8]
     cache = os.path.join(os.path.expanduser("~"), ".cache", "giga-green",
@@ -410,6 +439,8 @@ def main():
             return 1
         if keep:
             keep_binary(os.path.join(cache, "build"), keep)
+        if probe and probe_binary(cache, probe) != 0:
+            return 1
         write_stamp(stamps, tree, head[:9], "slice" if paths else "copy")
         print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
         if paths:
