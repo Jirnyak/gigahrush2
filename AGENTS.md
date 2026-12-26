@@ -217,7 +217,7 @@
    генератор **[гейт tables_fresh]**. Границу ядра показывают `tools/code_map.py`, дерево ядра и
    гейт `ladder`.
 2. **Открыто** (формы стоят): строки `perks.csv` (первым), `effects.csv`, `conditions.csv`,
-   `quests.csv`, `dialogue_*.csv`, `speech_lines.csv`, `loot_profiles.csv`, `containers.csv`,
+   `loot_profiles.csv`, `containers.csv`,
    `transitions.csv`, `craft_*.csv`, места нужды и станции в `interactables.csv`, предметы, мобы и
    вещества (`materials.csv`) числами существующих колонок; модули этажей — словами
    `tools/module_words.txt`.

@@ -9,7 +9,6 @@
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/craft.h"
-#include "game/desire.h"
 #include "game/door.h"
 #include "game/event_bus.h"
 #include "game/floor_place.h"
@@ -45,7 +44,6 @@ struct Tower {
     Chronicle chron;
     FactionRelations factionRel = kBaseFactionMatrix;
     ItemInstances itemInstances;
-    Desires desires;
     CraftingState crafting{};
     FastTravelState fastTravel;
     NpcPool pool;

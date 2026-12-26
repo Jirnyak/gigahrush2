@@ -25,15 +25,10 @@ enum : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
 enum class UiWindow : std::uint8_t {
     None = 0,
     Inventory,
-    // меню взаимодействия с NPC ([conversation.md]) — сменило
-    Conversation,
-                   // окно Vendor: торговец больше не окно, а опция «Торг»
-    // верстак — то же
     Craft,
     // меню кабины лифта
     Elevator,
     Journal,
-    Teller,
 };
 
 inline const char* death_cause_label_ru(game::DeathCause cause) {

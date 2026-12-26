@@ -43,9 +43,6 @@
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/trigger.h"
-#include "game/barter.h"
-#include "game/conversation.h"
-#include "game/desire.h"
 #include "game/economy.h"
 #include "game/craft.h"
 #include "game/condition.h"
@@ -76,7 +73,6 @@
 #include "audio/audio_system.h"
 #include "render/imgui_layer.h"
 #include "render/intro_ui.h"
-#include "render/conversation_ui.h"
 #include "render/journal_ui.h"
 #include "render/inventory_ui.h"
 #include "render/vk_device.h"
@@ -384,7 +380,6 @@ int main(int argc, char** argv) {
     game::FloorRegistry& registry = core.tower.registry;
     game::FloorStreamer& streamer = core.streamer;
     game::RebakeScheduler& nav = core.floor.nav;
-    game::Desires& g_desires = core.tower.desires;
     core.floor.geomEcho = true;
     giga::app::LightBridgeState g_lightBridge{core.floor.lights};
     nav.set_light_cache(
@@ -429,7 +424,6 @@ int main(int argc, char** argv) {
     if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
     std::uint64_t& simTick = passport.tick;
     game::SaveState runState;
-    HudNotes hudNotes;
     game::RunLedger& ledger = passport.ledger;
     bool saveWanted = false;
     bool loadWanted = false;
@@ -446,9 +440,6 @@ int main(int argc, char** argv) {
     bool rmbHeld = false;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     CraftUiRequest pendingCraftReq{};
-    using giga::app::BarterUiPending;
-    BarterUiPending pendingBarter{};
-    TellerUiRequest pendingTeller{};
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
@@ -458,19 +449,9 @@ int main(int argc, char** argv) {
     InvUiState invUi;
     Entity lootEntity = entt::null;
     bool lootIsCorpse = false;
-    bool lootIsBarter = false;
-    game::NpcId convNpc = game::kInvalidNpc;
-    Entity convEntity = entt::null;
-    char convLine[512] = {};
-    game::ConvState convState;
-    int convAnswerWanted = -1;
     std::vector<JournalRow> journalRows;
-    ConvUiState convUi{};
-    game::BarterOffer barterOffer{};
     giga::app::WindowConsole consoleCtx;
     std::vector<game::Deed>& seatDeeds = consoleCtx.deeds;
-    char dealLine[160] = {};
-    Entity tellerEntity = entt::null;
     char consoleInput[256] = {};
     std::vector<std::string> consoleLog;
     std::vector<std::string> consoleHistory;
@@ -532,20 +513,11 @@ int main(int argc, char** argv) {
         .kills = kills,
         .wireClockReset = wireClockReset,
         .showConsole = showConsole,
-        .tellerEntity = tellerEntity,
-        .convState = convState,
         .lootEntity = lootEntity,
         .lootIsCorpse = lootIsCorpse,
-        .lootIsBarter = lootIsBarter,
-        .convNpc = convNpc,
-        .convAnswerWanted = convAnswerWanted,
-        .convEntity = convEntity,
-        .barterOffer = barterOffer,
         .attackHeld = attackHeld,
         .rmbHeld = rmbHeld,
         .pendingCraftReq = pendingCraftReq,
-        .pendingBarter = pendingBarter,
-        .pendingTeller = pendingTeller,
         .seatButtons = consoleCtx.buttons,
         .deeds = seatDeeds,
         .saveWanted = saveWanted,
@@ -762,7 +734,6 @@ int main(int argc, char** argv) {
         .noiseField = noiseField,
         .doors = doors,
         .crafting = crafting,
-        .desires = g_desires,
         .floors = core.tower.floors,
         .condView = condView,
         .focus = g_focus,
@@ -794,19 +765,7 @@ int main(int argc, char** argv) {
         .interactWanted = interactWanted,
         .lootEntity = lootEntity,
         .lootIsCorpse = lootIsCorpse,
-        .lootIsBarter = lootIsBarter,
-        .tellerEntity = tellerEntity,
-        .convNpc = convNpc,
-        .convEntity = convEntity,
-        .convLine = convLine,
-        .convLineCap = sizeof convLine,
-        .convState = convState,
-        .convAnswerWanted = convAnswerWanted,
-        .convUi = convUi,
-        .barterOffer = barterOffer,
         .pendingCraftReq = pendingCraftReq,
-        .pendingBarter = pendingBarter,
-        .pendingTeller = pendingTeller,
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
         .deedNoteAt = deedNoteAt};
@@ -1279,7 +1238,6 @@ int main(int argc, char** argv) {
                 .rebindCapture = rebindCapture,
                 .condView = condView,
                 .bus = bus,
-                .desires = g_desires,
                 .fastTravel = fastTravel,
                 .console = console,
                 .consoleCtx = consoleCtx,
@@ -1293,29 +1251,14 @@ int main(int argc, char** argv) {
                 .invUi = invUi,
                 .lootEntity = lootEntity,
                 .lootIsCorpse = lootIsCorpse,
-                .lootIsBarter = lootIsBarter,
-                .convNpc = convNpc,
-                .convEntity = convEntity,
-                .convLine = convLine,
-                .convLineCap = sizeof convLine,
-                .convState = convState,
-                .convAnswerWanted = convAnswerWanted,
-                .convUi = convUi,
-                .notes = hudNotes,
                 .camera = camera,
                 .camMat = camMat,
                 .journalRows = journalRows,
-                .barterOffer = barterOffer,
                 .deeds = seatDeeds,
-                .dealLine = dealLine,
-                .dealLineCap = sizeof dealLine,
-                .tellerEntity = tellerEntity,
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
                 .saveLine = saveLine,
                 .pendingCraftReq = pendingCraftReq,
-                .pendingBarter = pendingBarter,
-                .pendingTeller = pendingTeller,
                 .saveSlot = floorIo.saveSlot,
                 .loadWanted = loadWanted,
                 .newRunWanted = newRunWanted,

@@ -40,9 +40,6 @@ std::int32_t pair_owed(const Registry& reg, const NpcPool& pool, const PairEnd& 
 std::int32_t pair_give(Registry& reg, NpcPool& pool, const PairEnd& giver, const PairEnd& taker,
                        std::uint32_t value, std::uint64_t tick);
 
-std::uint32_t pair_repay(Registry& reg, NpcPool& pool, const PairEnd& creditor,
-                         const PairEnd& debtor, std::uint32_t value);
-
 void pairs_embody(Registry& reg, NpcPool& pool, NpcId id, Entity body);
 
 void pairs_fold(Registry& reg, NpcPool& pool, Entity body);

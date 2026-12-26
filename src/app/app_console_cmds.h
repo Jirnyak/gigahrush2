@@ -18,16 +18,13 @@
 struct SDL_Window;
 
 namespace giga {
-struct ConvUiState;
 class InputState;
 struct UiShell;
 namespace game {
 struct BarterOffer;
 struct CondView;
 class Console;
-struct ConvState;
 struct CraftingState;
-struct Desires;
 struct Doors;
 class EventBus;
 struct ExecScript;
@@ -61,7 +58,6 @@ enum class ConsoleRequest : std::uint32_t {
 // команды окна получают этот же объект по ссылке на основу: иного контекста у консоли окна нет
 struct WindowConsole : game::ConsoleContext {
     std::uint32_t requestBits = 0;
-    int convAnswer = -1;
 };
 
 struct ConsoleShellCtx {
@@ -72,7 +68,6 @@ struct ConsoleShellCtx {
     game::NoiseField& noiseField;
     game::Doors& doors;
     game::CraftingState& crafting;
-    game::Desires& desires;
     const game::FloorColumn& floors;
     game::CondView& condView;
     game::Focus& focus;
@@ -112,20 +107,8 @@ struct ConsoleShellCtx {
 
     Entity& lootEntity;
     bool& lootIsCorpse;
-    bool& lootIsBarter;
-    Entity& tellerEntity;
-    game::NpcId& convNpc;
-    Entity& convEntity;
-    char* convLine = nullptr;
-    std::size_t convLineCap = 0;
-    game::ConvState& convState;
-    int& convAnswerWanted;
-    ConvUiState& convUi;
-    game::BarterOffer& barterOffer;
 
     CraftUiRequest& pendingCraftReq;
-    BarterUiPending& pendingBarter;
-    TellerUiRequest& pendingTeller;
 
     char* deedNote = nullptr;
     std::size_t deedNoteCap = 0;

@@ -11,13 +11,10 @@
 #include "core/rng.h"
 #include "core/text.h"
 #include "ecs/registry.h"
-#include "game/barter.h"
-#include "game/conversation.h"
 #include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "input/text/console.h"
-#include "render/conversation_ui.h"
 #include "sim/camera.h"
 #include "world/level_stack.h"
 
@@ -33,7 +30,6 @@ namespace game {
 class Chronicle;
 struct CondView;
 struct CraftingState;
-struct Desires;
 class EventBus;
 struct FastTravelState;
 struct FloorColumn;
@@ -49,15 +45,6 @@ struct VulkanRenderer;
 }
 
 namespace giga::app {
-
-struct BarterUiPending {
-    game::BarterOffer offer{};
-    game::BarterTerms terms{};
-    std::int64_t credit = 0;
-    Entity partner = entt::null;
-    game::NpcId theirId = game::kInvalidNpc;
-    bool armed = false;
-};
 
 struct GameUiDispatchCtx {
     Registry& reg;
@@ -90,7 +77,6 @@ struct GameUiDispatchCtx {
     int& rebindCapture;
     const game::CondView& condView;
     game::EventBus& bus;
-    game::Desires& desires;
     game::FastTravelState& fastTravel;
 
     game::Console& console;
@@ -106,31 +92,16 @@ struct GameUiDispatchCtx {
     InvUiState& invUi;
     Entity& lootEntity;
     bool& lootIsCorpse;
-    bool& lootIsBarter;
-    game::NpcId convNpc = game::kInvalidNpc;
-    Entity convEntity = entt::null;
-    char* convLine = nullptr;
-    std::size_t convLineCap = 0;
-    game::ConvState& convState;
-    int& convAnswerWanted;
-    ConvUiState& convUi;
-    HudNotes& notes;
     const CameraSeat& camera;
     const CameraMatrices& camMat;
     std::vector<JournalRow>& journalRows;
-    game::BarterOffer& barterOffer;
     std::vector<game::Deed>& deeds;
-    char* dealLine = nullptr;
-    std::size_t dealLineCap = 0;
-    Entity& tellerEntity;
 
     const char* deedNote = nullptr;
     std::uint64_t deedNoteAt = 0;
     const char* saveLine = nullptr;
 
     CraftUiRequest& pendingCraftReq;
-    BarterUiPending& pendingBarter;
-    TellerUiRequest& pendingTeller;
 
     int& saveSlot;
     bool& loadWanted;
@@ -155,25 +126,6 @@ void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
              std::uint32_t amount = 0, std::uint8_t slot = 0);
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus);
-
-template <class Ctx>
-game::ConvContext make_conv_ctx(const Ctx& ctx) {
-    game::ConvContext c;
-    c.cond = &ctx.condView;
-    c.reg = &ctx.reg;
-    c.pool = &ctx.pool;
-    c.player = ctx.player;
-    c.npcBody = ctx.convEntity;
-    c.npc = ctx.convNpc;
-    c.seed = hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick));
-    c.desires = &ctx.desires;
-    c.bus = &ctx.bus;
-    c.floors = &ctx.floors;
-    c.tick = ctx.simTick;
-    c.line = ctx.convLine;
-    c.lineCap = ctx.convLineCap;
-    return c;
-}
 
 template <class Ctx>
 void exec_shell_command(Ctx& ctx, const char* line) {

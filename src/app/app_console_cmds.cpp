@@ -14,12 +14,10 @@
 #include "app/ui_shell.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
-#include "game/barter.h"
 #include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/container.h"
-#include "game/conversation.h"
 #include "game/craft.h"
 #include "game/door.h"
 #include "game/economy.h"
@@ -37,47 +35,11 @@
 #include "input/input.h"
 #include "input/keybind.h"
 #include "input/text/console.h"
-#include "render/conversation_ui.h"
 #include "render/imgui_layer.h"
 
 namespace giga::app {
 
 namespace {
-
-void conv_deed_label(const game::ConvStep& step, char* out, std::size_t cap) {
-    const game::Deed& w = step.what;
-    if (w.verb >= game::kVerbCount)
-        std::snprintf(out, cap, "none");
-    else if (game::is_row(w.object, game::RowTable::Perks) && w.object.id < game::kPerkCount)
-        std::snprintf(out, cap, "%s %s", game::kVerbIds[w.verb], game::kPerkIds[w.object.id]);
-    else
-        std::snprintf(out, cap, "%s", game::kVerbIds[w.verb]);
-}
-
-void conv_log(const ConsoleShellCtx& ctx, const char* what) {
-    char answers[512] = "";
-    std::size_t at = 0;
-    game::ConvOption opts[game::kConvMaxOptions];
-    const game::ConvContext c = make_conv_ctx(ctx);
-    const std::size_t n =
-        game::conv_options(c, ctx.convState, opts, game::kConvMaxOptions);
-    for (std::size_t i = 0; i < n; ++i) {
-        append_fmt(answers, sizeof answers, at, " %zu) %s%s", i + 1,
-                   opts[i].label, opts[i].marked ? " !" : "");
-    }
-    std::fprintf(
-        stderr,
-        "[разговор] t=%llu %s: собеседник #%u (%s), узел %s | «%s» | ответы:%s\n",
-        static_cast<unsigned long long>(ctx.simTick), what,
-        static_cast<unsigned>(ctx.convNpc),
-        ctx.pool.valid(ctx.convNpc)
-            ? game::faction_token(ctx.pool.faction(ctx.convNpc))
-            : "?",
-        ctx.convState.node < game::kDialogueCount
-            ? game::kDialogueIds[ctx.convState.node]
-            : "конец",
-        ctx.convLine ? ctx.convLine : "", n != 0 ? answers : " нет");
-}
 
 struct RequestRow {
     const char* name;
@@ -93,8 +55,8 @@ constexpr RequestRow kRequestRows[] = {
     {"mouselook", "toggle mouse look", ConsoleRequest::Mouselook},
     {"save", "save the run", ConsoleRequest::Save},
     {"load", "load the saved run", ConsoleRequest::Load},
-    {"interact", "take the offered job / use what is in front", ConsoleRequest::Interact},
-    {"journal", "toggle the desire journal", ConsoleRequest::Journal},
+    {"interact", "use what is in front", ConsoleRequest::Interact},
+    {"journal", "toggle the journal", ConsoleRequest::Journal},
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
 };
 
@@ -111,19 +73,6 @@ bool cmd_request(game::ConsoleContext& ctx, int, const char* const* argv, char* 
         return true;
     }
     return false;
-}
-
-bool cmd_answer(game::ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-                std::size_t cap) {
-    char* end = nullptr;
-    const long n = argc >= 2 ? std::strtol(argv[1], &end, 10) : 0;
-    if (argc < 2 || end == argv[1] || (end && *end) || n < 1 || n > 64) {
-        std::snprintf(out, cap, "usage: answer <n> — номер ответа открытого разговора, с 1");
-        return false;
-    }
-    static_cast<WindowConsole&>(ctx).convAnswer = static_cast<int>(n - 1);
-    std::snprintf(out, cap, "answer: %ld — requested", n);
-    return true;
 }
 
 }
@@ -144,9 +93,6 @@ void register_shell_commands(game::Console& console) {
     bool ok = game::console_register_defaults(console);
     for (const RequestRow& row : kRequestRows)
         ok &= console.add({row.name, row.name, row.help, cmd_request, nullptr});
-    ok &= console.add({"answer", "answer <n>",
-                       "pick answer n of the open conversation (same request as a click)",
-                       cmd_answer, nullptr});
     if (!ok) std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
 }
 
@@ -290,8 +236,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
                           game::kCraftSourceText[learnt.source], learnt.learned);
         ctx.deedNoteAt = ctx.simTick;
     }
-    if (ctx.consoleCtx.convAnswer >= 0)
-        ctx.convAnswerWanted = std::exchange(ctx.consoleCtx.convAnswer, -1);
 
     const std::uint32_t reqs = std::exchange(ctx.consoleCtx.requestBits, 0u);
     const auto has = [&](ConsoleRequest r) { return (reqs & request_bit(r)) != 0; };
@@ -368,7 +312,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 handled = true;
                 ctx.lootEntity = aimed;
                 ctx.lootIsCorpse = true;
-                ctx.lootIsBarter = false;
                 ctx.shell.window = UiWindow::Inventory;
                 sync_mouse_capture(ctx.input, ctx.window, false);
             }
@@ -402,28 +345,8 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                                      game::kCondIds[lock]);
                     ctx.lootEntity = bestBox;
                     ctx.lootIsCorpse = false;
-                    ctx.lootIsBarter = false;
-                    ctx.shell.window = UiWindow::Inventory;
+                        ctx.shell.window = UiWindow::Inventory;
                     sync_mouse_capture(ctx.input, ctx.window, false);
-                }
-            }
-
-            if (!handled && ctx.activeLayer != kInvalidLayer && aimedEnt &&
-                ctx.focus.kind == game::InteractKind::Npc &&
-                ctx.reg.all_of<game::NpcRef>(aimed)) {
-                const game::NpcId cid = ctx.reg.get<const game::NpcRef>(aimed).id;
-                if (ctx.pool.valid(cid) && ctx.pool.alive(cid)) {
-                    handled = true;
-                    ctx.convEntity = aimed;
-                    ctx.convNpc = cid;
-                    ctx.convUi.sel = 0;
-                    ctx.convAnswerWanted = -1;
-                    game::ConvContext cc = make_conv_ctx(ctx);
-                    if (game::conv_enter(cc, game::kVerbSocial, ctx.convState)) {
-                        ctx.shell.window = UiWindow::Conversation;
-                        sync_mouse_capture(ctx.input, ctx.window, false);
-                    }
-                    conv_log(ctx, "вход");
                 }
             }
 
@@ -454,18 +377,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         sync_mouse_capture(ctx.input, ctx.window, false);
                         handled = true;
                     }
-                }
-                if (!handled && aimedEnt &&
-                    ctx.focus.kind == game::InteractKind::Teller) {
-                    ctx.tellerEntity = aimed;
-                    ctx.shell.window = UiWindow::Teller;
-                    sync_mouse_capture(ctx.input, ctx.window, false);
-                    game::noise_publish(
-                        ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
-                        game::sound_noise(game::SoundRow::TerminalKey),
-                        game::noise_actor_token(static_cast<std::uint32_t>(
-                            entt::to_integral(ctx.player))));
-                    handled = true;
                 }
                 if (!handled && aimedEnt &&
                     ctx.focus.kind == game::InteractKind::LiftPanel) {
@@ -499,51 +410,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     deed_on(ctx.deeds, aimed, game::serve_interact_verb(ia->row));
                 }
             }
-        }
-    }
-
-    if (ctx.convAnswerWanted >= 0) {
-        const int pick = ctx.convAnswerWanted;
-        ctx.convAnswerWanted = -1;
-        if (ctx.shell.window == UiWindow::Conversation &&
-            ctx.reg.valid(ctx.player) && ctx.reg.valid(ctx.convEntity)) {
-            game::ConvContext cc = make_conv_ctx(ctx);
-            game::ConvOption opts[game::kConvMaxOptions];
-            const std::size_t n = game::conv_options(
-                cc, ctx.convState, opts, game::kConvMaxOptions);
-            const char* label =
-                static_cast<std::size_t>(pick) < n ? opts[pick].label : "?";
-            const game::ConvStep step = game::conv_choose(
-                cc, ctx.convState, static_cast<std::size_t>(pick));
-            const char* said =
-                game::dialogue_said_name(step.what, step.said);
-            char deed[64];
-            conv_deed_label(step, deed, sizeof deed);
-            std::fprintf(
-                stderr,
-                "[разговор] t=%llu ответ %d «%s»: %s, деяние %s%s%s\n",
-                static_cast<unsigned long long>(ctx.simTick), pick + 1, label,
-                step.chosen ? "исполнен" : "ОТКАЗ — такого ответа в меню нет",
-                deed, said[0] ? ", итог " : "", said);
-            if (step.chosen) {
-                ctx.convUi.sel = 0;
-                if (step.shell == game::ConvShell::Barter) {
-                    ctx.lootEntity = ctx.convEntity;
-                    ctx.lootIsCorpse = false;
-                    ctx.lootIsBarter = true;
-                    ctx.barterOffer = game::BarterOffer{};
-                    ctx.shell.window = UiWindow::Inventory;
-                } else if (ctx.convState.node == game::kNoDialogue) {
-                    ctx.shell.close_window();
-                    sync_mouse_capture(ctx.input, ctx.window,
-                                       ctx.shell.playing() && !ctx.showConsole);
-                }
-                conv_log(ctx, "узел");
-            }
-        } else {
-            std::fprintf(stderr,
-                         "[разговор] t=%llu ответ %d: разговор не открыт\n",
-                         static_cast<unsigned long long>(ctx.simTick), pick + 1);
         }
     }
 
@@ -620,114 +486,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         game::sync_armour(ctx.reg, ctx.pool, ctx.player);
                     }
                 }
-            }
-        }
-    }
-
-    if (ctx.pendingBarter.armed) {
-        const BarterUiPending bq = ctx.pendingBarter;
-        ctx.pendingBarter = BarterUiPending{};
-        const auto* nrB = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-                              : nullptr;
-        if (nrB != nullptr && ctx.pool.valid(nrB->id) &&
-            ctx.pool.valid(bq.theirId) && ctx.pool.alive(bq.theirId)) {
-            game::Inventory& pinv = ctx.pool.inventory(nrB->id);
-            game::Inventory& tinv = ctx.pool.inventory(bq.theirId);
-            const game::Equipped* peq =
-                ctx.reg.try_get<const game::Equipped>(ctx.player);
-            const game::Equipped* teq =
-                ctx.reg.valid(bq.partner)
-                    ? ctx.reg.try_get<const game::Equipped>(bq.partner)
-                    : nullptr;
-            char lots[2][256] = {};
-            for (int sdi = 0; sdi < 2; ++sdi) {
-                const game::BarterSide sd = static_cast<game::BarterSide>(sdi);
-                const game::Inventory& inv = sdi == 0 ? pinv : tinv;
-                const game::Equipped* invEq = sdi == 0 ? peq : teq;
-                std::size_t at = 0;
-                for (int i = 0; i < game::kInvSlots; ++i) {
-                    const std::uint16_t n =
-                        game::barter_offered(bq.offer, sd, inv, invEq, i);
-                    if (n == 0 || at >= 200) continue;
-                    append_fmt(lots[sdi], sizeof lots[sdi], at, "%s%s×%u",
-                               at ? ", " : "",
-                               game::item_name(inv.slots[i].item), n);
-                }
-            }
-            const game::BarterPreview bpv = game::barter_preview(
-                pinv, peq, tinv, teq, bq.offer, bq.terms, bq.credit);
-            const game::BarterPreview done = game::barter_commit(
-                pinv, peq, tinv, teq, bq.offer, bq.terms, bq.credit);
-            char who[128];
-            npc_title(ctx.pool, bq.theirId, who, sizeof who);
-            std::fprintf(
-                stderr,
-                "[торг] t=%llu %s | взял: %s | дал: %s | взять %lld дать %lld, "
-                "в счёт долга %lld из %lld | %s\n",
-                static_cast<unsigned long long>(ctx.simTick), who,
-                lots[1][0] ? lots[1] : "—", lots[0][0] ? lots[0] : "—",
-                static_cast<long long>(done.takeCost),
-                static_cast<long long>(done.givePay),
-                static_cast<long long>(done.creditUsed),
-                static_cast<long long>(bq.credit),
-                done.ok           ? "подписана"
-                : !done.anyMarked ? "отказ: весы пусты"
-                : bpv.ok          ? "отказ: нет места в сумке"
-                                  : "отказ: не хватает");
-            if (done.ok) {
-                const game::PairEnd own{ctx.player, nrB->id};
-                const game::PairEnd their{bq.partner, bq.theirId};
-                (void)game::pair_repay(ctx.reg, ctx.pool, own, their,
-                                       static_cast<std::uint32_t>(done.creditUsed));
-                // переплата сверх цены сделки, а не убыль сумки: в убыли сидит наценка торговца
-                if (done.cash < 0)
-                    (void)game::pair_repay(ctx.reg, ctx.pool, their, own,
-                                           static_cast<std::uint32_t>(-done.cash));
-                ctx.barterOffer = game::BarterOffer{};
-                game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-                if (ctx.reg.valid(bq.partner))
-                    game::sync_armour(ctx.reg, ctx.pool, bq.partner);
-            } else if (bpv.ok) {
-                if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                  "Сделка не прошла: нет места в сумке");
-                }
-                ctx.deedNoteAt = ctx.simTick;
-            }
-        }
-    }
-
-    if (ctx.pendingTeller.depositAll || ctx.pendingTeller.withdraw) {
-        const TellerUiRequest tq = ctx.pendingTeller;
-        ctx.pendingTeller = TellerUiRequest{};
-        const auto* nrT = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-                              : nullptr;
-        if (nrT != nullptr && ctx.pool.valid(nrT->id)) {
-            game::Inventory& binv = ctx.pool.inventory(nrT->id);
-            std::int32_t& account = ctx.pool.account(nrT->id);
-            if (tq.depositAll) {
-                const std::int32_t in = game::teller_deposit_cash(binv, account);
-                if (in > 0 && ctx.deedNote && ctx.deedNoteCap > 0) {
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                  "Принято на счёт: %d руб.", in);
-                }
-                ctx.deedNoteAt = ctx.simTick;
-            }
-            if (tq.withdraw) {
-                const std::int32_t out = game::teller_withdraw_cash(
-                    binv, account, tq.withdrawAmount);
-                if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                    if (out > 0) {
-                        std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                      "Выдано наличкой: %d руб.", out);
-                    } else {
-                        std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                      "Выдавать нечего либо некуда.");
-                    }
-                }
-                ctx.deedNoteAt = ctx.simTick;
             }
         }
     }

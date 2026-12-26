@@ -46,14 +46,4 @@ std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
     return moved;
 }
 
-ItemId money_unit() {
-    ItemId best = kInvalidItem;
-    for (const ItemId id : item_rows()) {
-        const ItemDef& d = item_def(id);
-        if (d.parPct != 100 || d.value <= 0) continue;
-        if (best == kInvalidItem || d.value < item_def(best).value) best = id;
-    }
-    return best;
-}
-
 }

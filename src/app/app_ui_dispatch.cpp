@@ -28,11 +28,9 @@
 #include "game/chronicle.h"
 #include "game/container.h"
 #include "game/container_kind.h"
-#include "game/conversation.h"
 #include "game/craft.h"
 #include "game/damage.h"
 #include "game/deal.h"
-#include "game/desire.h"
 #include "game/effect.h"
 #include "game/embody.h"
 #include "game/equip.h"
@@ -48,7 +46,6 @@
 #include "game/perceive.h"
 #include "game/prop_system.h"
 #include "game/rpg.h"
-#include "game/speech.h"
 #include "input/input.h"
 #include "input/keybind.h"
 #include "render/crt_style.h"
@@ -201,78 +198,6 @@ void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
     giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
 }
 
-// 15 знаков в секунду — темп беглого чтения с экрана; полторы секунды — заметить надпись
-constexpr float kNoteReadCps = 15.0f;
-constexpr float kNoteBaseSec = 1.5f;
-constexpr float kNoteLiftM = 0.25f;
-
-void note_hear(const GameUiDispatchCtx& ctx, const game::Senses& sen) {
-    HudNote* slot = nullptr;
-    for (HudNote& n : ctx.notes.note) {
-        if (n.anchor != sen.speaker) continue;
-        if (n.key == sen.phraseSeq) return;
-        slot = &n;
-        break;
-    }
-    if (slot == nullptr) {
-        for (HudNote& n : ctx.notes.note) {
-            if (n.anchor == entt::null) {
-                slot = &n;
-                break;
-            }
-            if (slot == nullptr || n.until < slot->until) slot = &n;
-        }
-    }
-    const auto* nr = ctx.reg.try_get<const game::NpcRef>(sen.speaker);
-    const std::uint16_t voice = nr != nullptr && ctx.pool.valid(nr->id)
-                                    ? ctx.pool.faction(nr->id)
-                                    : static_cast<std::uint16_t>(game::kSocietyCount);
-    const std::size_t bytes =
-        game::speech_text(sen.phrase, voice, sen.phraseSeq, slot->text, sizeof slot->text);
-    if (bytes == 0) return;
-    std::size_t chars = 0;
-    for (std::size_t i = 0; i < bytes; ++i) chars += utf8_tail(slot->text + i) ? 0u : 1u;
-    slot->anchor = sen.speaker;
-    slot->key = sen.phraseSeq;
-    slot->until = ctx.simTick + static_cast<std::uint64_t>(
-                                    (kNoteBaseSec + static_cast<float>(chars) / kNoteReadCps) *
-                                    static_cast<float>(kSimHz));
-}
-
-std::size_t note_pins(const GameUiDispatchCtx& ctx, HudPin* out) {
-    if (ctx.activeLayer == kInvalidLayer || !ctx.camMat.valid) return 0;
-    const Entity ear = ctx.camera.to;
-    if (ctx.reg.valid(ear))
-        if (const auto* sen = ctx.reg.try_get<const game::Senses>(ear);
-            sen != nullptr && sen->speaker != entt::null && ctx.reg.valid(sen->speaker))
-            note_hear(ctx, *sen);
-    const World& w = ctx.stack.layer(ctx.activeLayer);
-    const GravityFrame gf = steer_frame_of(&w.gravity());
-    std::size_t pins = 0;
-    for (HudNote& n : ctx.notes.note) {
-        if (n.anchor == entt::null) continue;
-        const Transform* tr =
-            ctx.reg.valid(n.anchor) ? ctx.reg.try_get<const Transform>(n.anchor) : nullptr;
-        const AABB* box = tr != nullptr ? ctx.reg.try_get<const AABB>(n.anchor) : nullptr;
-        if (n.until <= ctx.simTick || tr == nullptr || box == nullptr ||
-            tr->layer != ctx.activeLayer || ctx.reg.any_of<game::Dead, game::Corpse>(n.anchor)) {
-            n.anchor = entt::null;
-            continue;
-        }
-        vec3 top = tr->pos;
-        const float lift = static_cast<float>(gf.upSign) *
-                           ((gf.axis == 0 ? box->half.x : gf.axis == 1 ? box->half.y : box->half.z) +
-                            kNoteLiftM);
-        if (gf.axis == 0) top.x += lift;
-        else if (gf.axis == 1) top.y += lift;
-        else top.z += lift;
-        const vec3 at = ctx.camMat.eye + wrap_delta3(ctx.camMat.eye, top, kWorldExtent);
-        if (game::sight_blocked(w.grid(), ctx.camMat.eye, at)) continue;
-        out[pins++] = HudPin{top, n.text};
-    }
-    return pins;
-}
-
 void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     char interactBuf[256] = {};
     HudContext hctx;
@@ -306,12 +231,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     if (ctx.deedNote && ctx.deedNote[0] != '\0' &&
         ctx.simTick - ctx.deedNoteAt < static_cast<std::uint64_t>(2 * kSimHz))
         hctx.deedNote = ctx.deedNote;
-    HudPin pins[kHudNoteCap];
-    if (ctx.shell.playing()) {
-        hctx.cam = &ctx.camMat;
-        hctx.pins = pins;
-        hctx.pinCount = note_pins(ctx, pins);
-    }
     hud_ui_draw(hctx);
 }
 
@@ -319,12 +238,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Inventory ||
         !ctx.reg.valid(ctx.lootEntity)) {
         ctx.lootEntity = entt::null;
-        ctx.lootIsBarter = false;
-    }
-    if (ctx.lootIsBarter &&
-        (!ctx.pool.valid(ctx.convNpc) || !ctx.pool.alive(ctx.convNpc))) {
-        ctx.lootEntity = entt::null;
-        ctx.lootIsBarter = false;
     }
     if (ctx.shell.window != UiWindow::Inventory || !ctx.reg.valid(ctx.player))
         return;
@@ -351,101 +264,8 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     policy.keyMenu = bind_key_name(ctx.binds, "menu");
 
     const game::Container* boxC = nullptr;
-    const game::Inventory* npcInv = nullptr;
     InvUiSide side{};
-    game::BarterPreview bpv{};
-    std::uint16_t ownQty[game::kInvSlots]{};
-    std::uint16_t otherQty[game::kInvSlots]{};
-    std::uint16_t ownCap[game::kInvSlots]{};
-    std::uint16_t otherCap[game::kInvSlots]{};
-    game::BarterTerms bterms{};
-    std::int64_t barterCredit = 0;
-    const game::Equipped* npcEq = nullptr;
-
-    char barterTitleBuf[64] = {};
-    char dealRateBuf[160] = {};
-    if (ctx.lootEntity != entt::null && ctx.lootIsBarter) {
-        npcInv = &ctx.pool.inventory(ctx.convNpc);
-        npcEq = ctx.reg.try_get<const game::Equipped>(ctx.lootEntity);
-        bterms = game::barter_terms_for(ctx.pool.faction(ctx.convNpc));
-        std::snprintf(barterTitleBuf, sizeof barterTitleBuf, "БАРТЕР (%u%%)",
-                      static_cast<unsigned>(bterms.payMultE3 / 10u));
-        side.title = barterTitleBuf;
-        side.slots = npcInv->slots;
-        side.count = game::kInvSlots;
-        std::snprintf(dealRateBuf, sizeof dealRateBuf,
-                      "Курс скупщика: приём %u%%  |  продажа %u%%",
-                      static_cast<unsigned>(bterms.payMultE3 / 10u),
-                      static_cast<unsigned>(bterms.chargeMultE3 / 10u));
-        barterCredit = std::max(
-            game::pair_owed(ctx.reg, ctx.pool, {ctx.player, nrInv->id}, {entt::null, ctx.convNpc}), 0);
-        bpv = game::barter_preview(pinv, &peq, *npcInv, npcEq, ctx.barterOffer,
-                                   bterms, barterCredit);
-        for (int i = 0; i < game::kInvSlots; ++i) {
-            ownQty[i] = game::barter_offered(
-                ctx.barterOffer, game::BarterSide::Own, pinv, &peq, i);
-            otherQty[i] = game::barter_offered(
-                ctx.barterOffer, game::BarterSide::Their, *npcInv, npcEq, i);
-            ownCap[i] = game::barter_cap(pinv, &peq, i);
-            otherCap[i] = game::barter_cap(*npcInv, npcEq, i);
-        }
-        if (!bpv.anyMarked && barterCredit > 0) {
-            std::snprintf(ctx.dealLine, ctx.dealLineCap,
-                          "должен тебе %lld руб — отметь, что берёшь в счёт долга",
-                          static_cast<long long>(barterCredit));
-        } else if (!bpv.anyMarked) {
-            std::snprintf(ctx.dealLine, ctx.dealLineCap,
-                          "отметь, что берёшь и что даёшь");
-        } else if (!bpv.covered) {
-            std::snprintf(
-                ctx.dealLine, ctx.dealLineCap,
-                "ВЗЯТЬ %lld | ДАТЬ %lld | не хватает %lld руб — добавь на весы",
-                static_cast<long long>(bpv.takeCost),
-                static_cast<long long>(bpv.givePay),
-                static_cast<long long>(bpv.cash));
-        } else if (bpv.creditUsed > 0) {
-            std::snprintf(
-                ctx.dealLine, ctx.dealLineCap,
-                "ВЗЯТЬ %lld | ДАТЬ %lld | в счёт долга %lld из %lld — T подписать",
-                static_cast<long long>(bpv.takeCost),
-                static_cast<long long>(bpv.givePay),
-                static_cast<long long>(bpv.creditUsed),
-                static_cast<long long>(barterCredit));
-        } else if (bpv.cash < 0) {
-            std::snprintf(
-                ctx.dealLine, ctx.dealLineCap,
-                "ВЗЯТЬ %lld | ДАТЬ %lld | переплата %lld руб, сдачи нет — T подписать",
-                static_cast<long long>(bpv.takeCost),
-                static_cast<long long>(bpv.givePay),
-                static_cast<long long>(-bpv.cash));
-        } else {
-            std::snprintf(ctx.dealLine, ctx.dealLineCap,
-                          "ВЗЯТЬ %lld | ДАТЬ %lld — T подписать",
-                          static_cast<long long>(bpv.takeCost),
-                          static_cast<long long>(bpv.givePay));
-        }
-        policy.deal = true;
-        policy.ownQty = ownQty;
-        policy.otherQty = otherQty;
-        policy.ownCap = ownCap;
-        policy.otherCap = otherCap;
-        policy.dealLine = ctx.dealLine;
-        policy.dealRateLine = dealRateBuf;
-        bool hasRublesToAdd = false;
-        bool hasRublesOnScales = false;
-        for (int i = 0; i < game::kInvSlots; ++i) {
-            const game::ItemSlot& s = pinv.slots[i];
-            if (!game::item_valid(s.item) || s.count == 0u) continue;
-            const game::ItemDef& d = game::item_def(s.item);
-            if (d.parPct != 100u || d.value <= 0) continue;
-            if (ownQty[i] < ownCap[i]) hasRublesToAdd = true;
-            if (ownQty[i] > 0u) hasRublesOnScales = true;
-        }
-        policy.dealCanBalance = bpv.anyMarked &&
-                                ((bpv.cash > 0 && hasRublesToAdd) ||
-                                 (bpv.cash < 0 && hasRublesOnScales));
-        policy.dealOk = bpv.ok;
-    } else if (ctx.lootEntity != entt::null) {
+    if (ctx.lootEntity != entt::null) {
         boxC = ctx.reg.try_get<const game::Container>(ctx.lootEntity);
         if (boxC) {
             side.title = ctx.lootIsCorpse
@@ -458,7 +278,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         }
     }
     const bool twoSided = side.slots != nullptr;
-    if (twoSided) policy.title = ctx.lootIsBarter ? "СДЕЛКА" : "ОБЫСК";
+    if (twoSided) policy.title = "ОБЫСК";
 
     InvUiRequest r = inventory_ui_draw(
         ctx.invUi, policy, pinv, &peq, game::inventory_mass_g(pinv),
@@ -471,35 +291,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     if (r.kind != InvUiRequest::Kind::None) std::erase_if(ctx.deeds, own_bag_move);
 
     switch (r.kind) {
-    case InvUiRequest::Kind::Offer: {
-        if (!ctx.lootIsBarter || !npcInv || r.slot >= game::kInvSlots) break;
-        const game::BarterSide sd =
-            r.other ? game::BarterSide::Their : game::BarterSide::Own;
-        const game::Inventory& from = r.other ? *npcInv : pinv;
-        const game::Equipped* fromEq = r.other ? npcEq : &peq;
-        const std::uint16_t n =
-            game::barter_offer_step(ctx.barterOffer, sd, from, fromEq, r.slot, r.n);
-        const std::uint16_t cap = game::barter_cap(from, fromEq, r.slot);
-        std::fprintf(stderr, "[торг] t=%llu весы: %s %s %u/%u%s\n",
-                     static_cast<unsigned long long>(ctx.simTick),
-                     r.other ? "его" : "своё",
-                     game::item_valid(from.slots[r.slot].item)
-                         ? game::item_name(from.slots[r.slot].item)
-                         : "пусто",
-                     n, cap,
-                     cap < from.slots[r.slot].count ? ", надетое не идёт" : "");
-        break;
-    }
-    case InvUiRequest::Kind::Commit: {
-        if (!ctx.lootIsBarter || !npcInv) break;
-        ctx.pendingBarter.offer = ctx.barterOffer;
-        ctx.pendingBarter.terms = bterms;
-        ctx.pendingBarter.credit = barterCredit;
-        ctx.pendingBarter.partner = ctx.lootEntity;
-        ctx.pendingBarter.theirId = ctx.convNpc;
-        ctx.pendingBarter.armed = true;
-        break;
-    }
     case InvUiRequest::Kind::Take:
         if (boxC && r.slot < game::kInvSlots)
             deed_on(ctx.deeds, ctx.lootEntity, game::kVerbTake, lot,
@@ -568,58 +359,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             exec_shell_command(ctx, cmd);
         }
         break;
-    case InvUiRequest::Kind::BalanceRubles: {
-        if (!ctx.lootIsBarter || !npcInv) break;
-        const game::BarterPreview cur = game::barter_preview(
-            pinv, &peq, *npcInv, npcEq, ctx.barterOffer, bterms, barterCredit);
-        if (cur.cash > 0) {
-            std::int64_t need = cur.cash;
-            for (int i = 0; i < game::kInvSlots && need > 0; ++i) {
-                const game::ItemSlot& s = pinv.slots[i];
-                if (!game::item_valid(s.item) || s.count == 0u) continue;
-                const game::ItemDef& d = game::item_def(s.item);
-                if (d.parPct != 100u || d.value <= 0) continue;
-                const std::uint16_t curOff = game::barter_offered(
-                    ctx.barterOffer, game::BarterSide::Own, pinv, &peq, i);
-                const std::uint16_t cap = game::barter_cap(pinv, &peq, i);
-                if (curOff >= cap) continue;
-                const std::int64_t unit = d.value;
-                const std::int64_t wantUnits = (need + unit - 1) / unit;
-                const std::int64_t room = static_cast<std::int64_t>(cap - curOff);
-                const std::int32_t add =
-                    static_cast<std::int32_t>(std::min(wantUnits, room));
-                if (add > 0) {
-                    game::barter_offer_step(ctx.barterOffer,
-                                            game::BarterSide::Own, pinv, &peq,
-                                            i, add);
-                    need -= static_cast<std::int64_t>(add) * unit;
-                }
-            }
-        } else if (cur.cash < 0) {
-            std::int64_t excess = -cur.cash;
-            for (int i = game::kInvSlots - 1; i >= 0 && excess > 0; --i) {
-                const game::ItemSlot& s = pinv.slots[i];
-                if (!game::item_valid(s.item) || s.count == 0u) continue;
-                const game::ItemDef& d = game::item_def(s.item);
-                if (d.parPct != 100u || d.value <= 0) continue;
-                const std::uint16_t curOff = game::barter_offered(
-                    ctx.barterOffer, game::BarterSide::Own, pinv, &peq, i);
-                if (curOff == 0u) continue;
-                const std::int64_t unit = d.value;
-                const std::int64_t dropUnits = excess / unit;
-                if (dropUnits <= 0) continue;
-                const std::int32_t sub = static_cast<std::int32_t>(
-                    std::min<std::int64_t>(dropUnits, curOff));
-                if (sub > 0) {
-                    game::barter_offer_step(ctx.barterOffer,
-                                            game::BarterSide::Own, pinv, &peq,
-                                            i, -sub);
-                    excess -= static_cast<std::int64_t>(sub) * unit;
-                }
-            }
-        }
-        break;
-    }
     default:
         break;
     }
@@ -655,7 +394,6 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     ctx.journalRows.clear();
     const auto* nrj = ctx.reg.try_get<const game::NpcRef>(ctx.player);
     if (nrj != nullptr && game::npc_ref_current(ctx.pool, *nrj)) {
-        const game::NpcHandle me = game::npc_handle(nrj->id, nrj->gen);
         const auto row_of = [&](game::NpcId who) {
             JournalRow r{};
             npc_title(ctx.pool, who, r.who, sizeof r.who);
@@ -663,20 +401,6 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
             r.floorTitle = floor_title_for_no(r.floor);
             return r;
         };
-        for (const game::Desire& d : ctx.desires.rows) {
-            const game::NpcHandle customer = game::record_of(d.customer);
-            if (d.executor != me || d.what.amount == 0 || !ctx.pool.handle_valid(customer))
-                continue;
-            const game::ItemId want = game::item_of(d.what.object);
-            JournalRow r = row_of(game::npc_handle_id(customer));
-            r.want = game::item_name(want);
-            r.ageMin = static_cast<std::uint32_t>(
-                (ctx.simTick - d.since) /
-                (static_cast<std::uint64_t>(kSimHz) * 60u));
-            r.have = game::inventory_count(ctx.pool.inventory(nrj->id), want);
-            r.amount = static_cast<std::uint16_t>(d.what.amount);
-            ctx.journalRows.push_back(r);
-        }
         game::pair_debtors(ctx.reg, ctx.pool, game::PairEnd{ctx.player, nrj->id},
                            [&](game::NpcId who, std::uint32_t debt) {
                                if (!ctx.pool.alive(who)) return;
@@ -933,79 +657,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
         ctx.shell.close_window();
         if (ctx.shell.playing() && !ctx.showConsole)
             sync_mouse_capture(ctx, true);
-    }
-}
-
-void draw_teller_modal(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.window != UiWindow::Teller) return;
-    const auto* nrb = ctx.reg.valid(ctx.player)
-                          ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-                          : nullptr;
-    bool tellerValid = ctx.reg.valid(ctx.tellerEntity) && nrb != nullptr &&
-                       ctx.pool.valid(nrb->id) &&
-                       ctx.reg.all_of<Transform>(ctx.tellerEntity);
-    if (tellerValid) {
-        const vec3 pp = ctx.reg.get<const Transform>(ctx.player).pos;
-        const vec3 tp = ctx.reg.get<const Transform>(ctx.tellerEntity).pos;
-        const float dx = wrap_delta_f(pp.x, tp.x, kWorldExtent);
-        const float dy = wrap_delta_f(pp.y, tp.y, kWorldExtent);
-        const float dz = wrap_delta_f(pp.z, tp.z, kWorldExtent);
-        const float reach = game::body_reach(ctx.reg, ctx.player) + 1.0f;
-        tellerValid = dx * dx + dy * dy + dz * dz <= reach * reach;
-    }
-    if (!tellerValid) {
-        ctx.tellerEntity = entt::null;
-        ctx.shell.close_window();
-        sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
-        return;
-    }
-    game::Inventory& binv = ctx.pool.inventory(nrb->id);
-    std::int32_t& account = ctx.pool.account(nrb->id);
-    const std::int64_t cash = game::inventory_money(binv);
-    const auto* ia = ctx.reg.try_get<const game::Interactable>(ctx.tellerEntity);
-    const TellerUiRequest br = teller_ui_draw(
-        account, cash,
-        ia != nullptr ? game::interact_def(ia->row).prompt : "");
-    if (br.depositAll || br.withdraw) ctx.pendingTeller = br;
-    if (br.close) {
-        ctx.tellerEntity = entt::null;
-        ctx.shell.close_window();
-        sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
-    }
-}
-
-void draw_conversation_modal(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.window != UiWindow::Conversation) return;
-    bool convValid = ctx.reg.valid(ctx.convEntity) &&
-                     ctx.pool.valid(ctx.convNpc) &&
-                     ctx.pool.alive(ctx.convNpc) && ctx.reg.valid(ctx.player);
-    if (convValid) {
-        const vec3 pp = ctx.reg.get<const Transform>(ctx.player).pos;
-        const vec3 np = ctx.reg.get<const Transform>(ctx.convEntity).pos;
-        const float dx = wrap_delta_f(pp.x, np.x, kWorldExtent);
-        const float dy = wrap_delta_f(pp.y, np.y, kWorldExtent);
-        const float dz = wrap_delta_f(pp.z, np.z, kWorldExtent);
-        const float reach = game::body_reach(ctx.reg, ctx.player) + 1.0f;
-        convValid = dx * dx + dy * dy + dz * dz <= reach * reach;
-    }
-    if (!convValid) {
-        ctx.shell.close_window();
-        sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
-        return;
-    }
-    const game::ConvContext cctx = make_conv_ctx(ctx);
-    game::ConvOption opts[game::kConvMaxOptions];
-    const std::size_t nOpts =
-        game::conv_options(cctx, ctx.convState, opts, game::kConvMaxOptions);
-    char header[128] = {};
-    npc_title(ctx.pool, ctx.convNpc, header, sizeof header);
-    const ConvUiRequest cr = conversation_ui_draw(
-        ctx.convUi, header,
-        (ctx.convLine && ctx.convLine[0]) ? ctx.convLine : nullptr, opts, nOpts);
-    if (cr.option >= 0) ctx.convAnswerWanted = cr.option;
-    if (cr.wantClose) {
-        ctx.shell.close_window();
-        sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
     }
 }
 
@@ -1338,8 +989,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
     draw_craft_modal(ctx);
     draw_journal_modal(ctx);
     draw_elevator_modal(ctx);
-    draw_teller_modal(ctx);
-    draw_conversation_modal(ctx);
     draw_screens(ctx);
 }
 

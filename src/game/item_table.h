@@ -163,8 +163,6 @@ inline std::int64_t inventory_money(const Inventory& inv, std::uint64_t skip = 0
     return v;
 }
 
-ItemId money_unit();
-
 inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     std::uint32_t g = 0;
     for (int i = 0; i < kInvSlots; ++i) {

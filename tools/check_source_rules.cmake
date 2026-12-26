@@ -1453,8 +1453,8 @@ endforeach()
 # имена в модулях этажей; имена действий прочитаны из заголовка; файлов ядра не меньше сотни.
 set(_cw_zero MobKind FloorKind ContainerKind ParticleKind)
 set(_cw_debt PropId PoseId FormId SoundRow InteractKind)
-set(_cw_dict ActCost AnomalyMode PropPoint DesignWhen DialogueShow DialogueCover LookKind FormPrim
-    FormRole FormOrgan QuestSource CueFrom VerbDoor MatPhase)
+set(_cw_dict ActCost AnomalyMode PropPoint DesignWhen LookKind FormPrim
+    FormRole FormOrgan CueFrom VerbDoor MatPhase)
 set(_cw_opaque InteractId LightId)
 list(JOIN _cw_zero "|" _cw_zero_alt)
 list(JOIN _cw_debt "|" _cw_debt_alt)

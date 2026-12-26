@@ -25,7 +25,6 @@ namespace giga {
 class InputState;
 namespace game {
 struct BarterOffer;
-struct ConvState;
 struct Core;
 class EventBus;
 struct InputDeath;
@@ -120,20 +119,11 @@ struct SaveBridgeCtx {
 
     bool& wireClockReset;
     bool& showConsole;
-    Entity& tellerEntity;
-    game::ConvState& convState;
     Entity& lootEntity;
     bool& lootIsCorpse;
-    bool& lootIsBarter;
-    game::NpcId& convNpc;
-    int& convAnswerWanted;
-    Entity& convEntity;
-    game::BarterOffer& barterOffer;
     bool& attackHeld;
     bool& rmbHeld;
     CraftUiRequest& pendingCraftReq;
-    BarterUiPending& pendingBarter;
-    TellerUiRequest& pendingTeller;
     std::uint32_t& seatButtons;
     std::vector<game::Deed>& deeds;
     bool& saveWanted;

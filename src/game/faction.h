@@ -79,18 +79,6 @@ inline constexpr std::uint16_t kFactionDreadE3[kFactionCount] = {
     1000,  // beast
 };
 
-inline constexpr std::uint16_t kFactionSellMultE3[kFactionCount] = {
-    850,  // citizens
-    850,  // liquidators
-    850,  // cultists
-    920,  // scientists
-    720,  // wild
-    900,  // party
-    720,  // bandits
-    850,  // own
-    850,  // beast
-};
-
 inline constexpr std::int8_t kBaseFactionRel[kRelFactionCount * kRelFactionCount] = {
      100,   50,    0,   50,  -50,   25,  -20,   50,  -80,  // citizens
       50,  100,  -50,   50,  -50,   50,  -50,   25,  -80,  // liquidators

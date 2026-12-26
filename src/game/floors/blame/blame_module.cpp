@@ -1347,7 +1347,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 switch ((rh >> 9) % 8u) {
                     case 0u:
                         pid = PropId::Terminal;
-                        iid = interact_row("cash_desk");
+                        iid = interact_row("terminal");
                         lid = light_row("terminal");
                         break;
                     case 1u:

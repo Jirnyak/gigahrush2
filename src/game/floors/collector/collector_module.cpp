@@ -914,9 +914,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             LightId lid = kNoLight;
             if (herm) {
                 pid = PropId::Terminal;
-                iid = (isLiftRing && b0.z == kCoTierWalkZ[0] && (rh & 1u) != 0u)
-                    ? interact_row("cash_desk")
-                    : interact_row("terminal");
+                iid = interact_row("terminal");
                 lid = light_row("terminal");
             } else if ((rh & 3u) == 1u) {
                 pid = PropId::LabBench;

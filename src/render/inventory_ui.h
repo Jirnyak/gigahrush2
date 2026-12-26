@@ -16,7 +16,7 @@ inline constexpr std::int32_t kWholeStack = std::numeric_limits<std::uint16_t>::
 struct InvUiRequest {
     enum class Kind : std::uint8_t {
         None, Equip, Unequip, Use, Drop, DropStack, Take, Give, TakeAll,
-        Offer, Commit, AddAttr, TakePerk, BalanceRubles, MoveSlot, Sort
+        AddAttr, TakePerk, MoveSlot, Sort
     };
     Kind kind = Kind::None;
     // индекс клетки 0..63 или attr/perk индекс
@@ -52,27 +52,15 @@ struct InvUiSide {
     int count = 0;
 };
 
-// Режим = политика, не второе окно.
-// Контейнер/торговля добавят вторую сетку и цену — сюда же, не копией виджета.
+// Режим = политика, не второе окно: чужая сетка — сюда же, не копией виджета.
 struct InvUiPolicy {
     const char* title = "ИНВЕНТАРЬ";
-    bool deal = false;
-    const std::uint16_t* ownQty = nullptr;
-    const std::uint16_t* otherQty = nullptr;
-    const std::uint16_t* ownCap = nullptr;
-    const std::uint16_t* otherCap = nullptr;
-    // строка баланса; амбер при dealOk
-    const char* dealLine = nullptr;
-    // сделка подписуема (красит строку/T)
-    bool dealOk = false;
     const game::RpgStats* rpg = nullptr;
     const game::MobDef* body = nullptr;
     const float* quantity = nullptr;
     const game::PerkMask* perksAllowed = nullptr;
     std::uint16_t maxHp = 0;
     std::uint16_t maxPsi = 0;
-    const char* dealRateLine = nullptr;
-    bool dealCanBalance = false;
     const char* keyInventory = "I";
     const char* keyMenu = "Esc";
 };

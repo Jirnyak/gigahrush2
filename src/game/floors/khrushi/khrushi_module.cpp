@@ -1748,7 +1748,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 switch ((di >> 1) & 3u) {
                     case 0u:
                         spid = PropId::Terminal;
-                        siid = interact_row("cash_desk");
+                        siid = interact_row("terminal");
                         slid = light_row("terminal");
                         break;
                     case 1u:
@@ -2066,10 +2066,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             id, rboxes[0], floorCz, sff, hFloor, pl, ch,
                             PropId::Terminal, 0.880f, 0.480f, 1.380f);
                         et != entt::null) {
-                        attach_prop_interact(
-                            reg, et,
-                            (ch & 16u) != 0u ? interact_row("cash_desk")
-                                             : interact_row("terminal"));
+                        attach_prop_interact(reg, et, interact_row("terminal"));
                         attach_prop_light(reg, et, light_row("terminal"));
                         ++count;
                     }

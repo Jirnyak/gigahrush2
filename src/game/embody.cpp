@@ -99,7 +99,6 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
         e, appearance_of(silhouette < kSilhouetteCount ? SexUnset : pool.sex(id), pool.age(id),
                          pool.faction(id), id, silhouette, pool.hair(id)));
 
-    reg.emplace<Interactable>(e, Interactable{interact_row("npc")});
 
     pool.set_embodied(id, true);
     pool.set_body_no(id, static_cast<std::uint32_t>(entt::to_integral(e)));

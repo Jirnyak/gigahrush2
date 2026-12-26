@@ -132,7 +132,7 @@ from the reasoning half on purpose.
 | Layer | Documents |
 |---|---|
 | World / voxels | [voxels.md](history/voxels.md) · [ddalight.md](history/ddalight.md) |
-| Game layer | [floors.md](floors.md) · [npcs.md](npcs.md) · [monsters.md](history/monsters.md) · [items.md](history/items.md) · [inventory.md](history/inventory.md) · [antourage.md](antourage.md) · [conversation.md](conversation.md) |
+| Game layer | [floors.md](floors.md) · [npcs.md](npcs.md) · [monsters.md](history/monsters.md) · [items.md](history/items.md) · [inventory.md](history/inventory.md) · [antourage.md](antourage.md) |
 | Platform / UI / Audio | [render.md](history/render.md) · [camera.md](camera.md) · [audio.md](audio.md) · [hud.md](hud.md) |
 | Cross-cutting / QA | [performance.md](performance.md) · [worldgen.md](worldgen.md) (tombstone) |
 

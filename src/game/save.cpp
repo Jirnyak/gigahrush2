@@ -203,7 +203,6 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.rowFingerprint);
     ar.u32(h.macroBytes);
     ar.u32(h.instanceCount);
-    ar.u32(h.desireCount);
     ar.u32(h.journalCount);
 }
 
@@ -498,7 +497,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,actions,verbs,anomalies,programs,brains,factions}.csv or assets/models/looks.csv rows changed";
+        case SaveError::RowTableChanged:   return "data/{effects,perks,actions,verbs,anomalies,brains,factions}.csv or assets/models/looks.csv rows changed";
         case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs,effects,perks}.csv or assets/models/looks.csv rows changed";
         default:                           return "unknown save error";
     }
@@ -515,8 +514,8 @@ static_assert(kFastTravelWire == 32);
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveHeaderWire + kSaveFixedWire ==
-              // 64 + 60
-              124 + kCraftingWire);
+              // 60 + 60
+              120 + kCraftingWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -524,7 +523,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.macroBlob.size(),
                                 st.facts.size(), st.instances.size(),
-                                st.desires.size(), st.triggerJournal.size()) -
+                                st.triggerJournal.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
     bw.u32(st.passport.seed);
@@ -545,14 +544,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u16(r.row);
         visit_ref(bw, r.bound);
     }
-    for (const Desire& d : st.desires) {
-        bw.u64(d.since);
-        visit_ref(bw, d.customer);
-        bw.u32(d.executor);
-        visit_ref(bw, d.what.object);
-        bw.u32(d.what.amount);
-        bw.u8(d.what.verb);
-    }
     // Журнал повторов триггеров — последняя секция payload: читается с конца,
     // ничто в середине layout не съезжает (В1: вторая правда в сейве).
     for (const TriggerJournalEntry& e : st.triggerJournal) {
@@ -571,7 +562,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.factCount = static_cast<std::uint32_t>(st.facts.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
     h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
-    h.desireCount = static_cast<std::uint32_t>(st.desires.size());
     h.journalCount = static_cast<std::uint32_t>(st.triggerJournal.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
     h.runMeta = pack_run_meta_u16(st.passport.ledger);
@@ -623,7 +613,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.factCount > Chronicle::kCapacity + Chronicle::kPlanCapacity)
         return fail(SaveError::SizeMismatch);
     if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
-    if (h.desireCount > kDesireCap) return fail(SaveError::SizeMismatch);
     if (h.journalCount > kTriggerJournalMax) return fail(SaveError::SizeMismatch);
 
     const std::size_t journalWire =
@@ -632,8 +621,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         kSaveFixedWire +
         static_cast<std::size_t>(h.macroBytes) +
         static_cast<std::size_t>(h.factCount) * kFactWire +
-        static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
-        static_cast<std::size_t>(h.desireCount) * kDesireWire;
+        static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire;
     if (static_cast<std::size_t>(h.payloadBytes) !=
         baseFixed + journalWire)
         return fail(SaveError::SizeMismatch);
@@ -711,30 +699,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
                          static_cast<unsigned>(row.row));
             return fail(SaveError::SizeMismatch);
         }
-    }
-    tmp.desires.reserve(h.desireCount);
-    for (std::uint32_t di = 0; di < h.desireCount; ++di) {
-        Desire d{};
-        r.u64(d.since);
-        visit_ref(r, d.customer);
-        r.u32(d.executor);
-        visit_ref(r, d.what.object);
-        r.u32(d.what.amount);
-        r.u8(d.what.verb);
-        if (d.customer.kind != ObjectKind::Record || !ref_valid(d.customer) ||
-            d.what.verb >= kVerbCount || !ref_valid(d.what.object) ||
-            !item_valid(item_of(d.what.object))) {
-            std::fprintf(stderr,
-                         "[save] invalid desire (customer kind=%u; object kind=%u table=%u "
-                         "row=%u; verb=%u)\n",
-                         static_cast<unsigned>(d.customer.kind),
-                         static_cast<unsigned>(d.what.object.kind),
-                         static_cast<unsigned>(d.what.object.table),
-                         static_cast<unsigned>(d.what.object.id),
-                         static_cast<unsigned>(d.what.verb));
-            return fail(SaveError::SizeMismatch);
-        }
-        tmp.desires.push_back(d);
     }
     if (!r.ok()) return fail(SaveError::TooShort);
     if (r.at() != baseFixed)

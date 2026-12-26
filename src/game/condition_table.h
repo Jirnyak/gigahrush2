@@ -52,7 +52,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 141u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_flashlight: в слоте инструмента держится фонарик
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 433u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_wrench: в руках гаечный ключ слесаря
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 109u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_crowbar: в руках тяжёлый лом
-    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 15, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_workshop: тело находится в комнате с верстаком или мастерской
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 14, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_workshop: тело находится в комнате с верстаком или мастерской
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_medbay: тело находится в комнате медпоста или санитарного пункта
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 23, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_acid: хотя бы одна из трёх выборок тела в кислоте
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 23, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 33u}}, CondAtom{}, CondAtom{}}},  // in_acid_unprotected: тело в кислоте без бронекомбинезона ликвидатора
@@ -60,7 +60,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 34, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_methane: хотя бы одна из трёх выборок тела в облаке метана
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_work_room: тело находится в рабочей комнате (терминал или пост)
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_kitchen: тело находится на кухне или у плиты
-    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 7, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_storage: тело находится в кладовой или хранилище
+    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 6, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_storage: тело находится в кладовой или хранилище
     CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_aftermath: на этаже идёт вызываемая аномалия; фазы отбоя у аномалии нет
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 445u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_pipe_wrench: в руках тяжёлый трубный ключ слесаря
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 452u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_bunker_lantern: в слоте инструмента аккумуляторный фонарь ФОС
@@ -100,10 +100,10 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 50, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_trusted: собеседник доверяет говорящему (отношение не ниже 50)
     CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, true, 0, -10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_hostile: собеседник враждебен (отношение ниже -10)
     CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_healer: летопись помнит помощь лечением другому телу
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 13, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_killer: летопись помнит убийство другого тела
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 12, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_killer: летопись помнит убийство другого тела
     CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_robber: собеседник помнит за говорящим долг; кражу от драки его память не отличает
     CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_brawler: собеседник помнит за говорящим долг; драку от кражи его память не отличает
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, true, 13, 1, ObjectRef{}}, CondAtom{CondAtomKind::Debt, CondRole::Partner, true, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // deed_clean_hands: в летописи нет убийства и собеседник не помнит за говорящим долга
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, true, 12, 1, ObjectRef{}}, CondAtom{CondAtomKind::Debt, CondRole::Partner, true, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // deed_clean_hands: в летописи нет убийства и собеседник не помнит за говорящим долга
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv5: уровень говорящего не ниже 5
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv10: уровень говорящего не ниже 10
     CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 66, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_samosbor_vet: у тела взят перк Ветеран Самосбора 1
@@ -128,7 +128,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 482u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_veretar_lens: на теле Глазница Веретара — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 483u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_copper_anchor_belt: на теле Медный Якорь Ликвидатора — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 246u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_contraband_manifest: в сумке есть ведомость утечки НИИ для контрабандной доставки
-    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::World, false, 17, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_recent: факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
+    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::World, false, 16, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_recent: факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
     CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // siren_howling: сирена воет, пока на этаже идёт вызываемая аномалия
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_4: харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_6: харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля

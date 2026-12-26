@@ -531,7 +531,7 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
     const InteractId iTable = interact_row("kitchen_table");
     const InteractId iStove = interact_row("kitchen_stove");
     const InteractId iSink = interact_row("sink");
-    const InteractId iCash = interact_row("cash_desk");
+    const InteractId iCash = interact_row("terminal");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
     const InteractId iToilet = interact_row("toilet_pan");

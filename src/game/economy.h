@@ -71,9 +71,4 @@ inline bool unpack_run_meta_u16(RunLedger& led, std::uint16_t bits) noexcept {
 
 void record_floor(RunLedger& led, int floorZ);
 
-std::int32_t teller_deposit_cash(Inventory& inv, std::int32_t& account);
-
-std::int32_t teller_withdraw_cash(Inventory& inv, std::int32_t& account,
-                                  std::int32_t amount);
-
 }

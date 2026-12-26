@@ -28,7 +28,6 @@
 #include "game/rpg.h"
 #include "game/fast_travel.h"
 #include "game/floor_column.h"
-#include "game/desire.h"
 #include "game/item_instance.h"
 #include "game/world_passport.h"
 #include "world/anchor.h"
@@ -46,7 +45,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 102u;
+inline constexpr std::uint32_t kSaveVersion = 103u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -97,17 +96,16 @@ struct SaveHeader {
     std::uint32_t payloadCrc = 0;
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;
-    // 44  effects/perks/quests/actions/verbs ids
+    // 44  effects/perks/actions/verbs ids
     std::uint32_t rowFingerprint = 0;
     std::uint32_t macroBytes = 0;
     std::uint32_t instanceCount = 0;
-    std::uint32_t desireCount = 0;
-    // 60 — строк журнала повторов триггеров
+    // 56 — строк журнала повторов триггеров
     std::uint32_t journalCount = 0;
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 64;
+inline constexpr std::size_t kSaveHeaderWire = 60;
 inline constexpr std::size_t kLedgerWire = 4;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kFastTravelWire = 32;
@@ -131,17 +129,14 @@ inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
 // строка; привязка: род, таблица, этаж, номер
 inline constexpr std::size_t kItemInstanceWire = 2 + (1 + 1 + 2 + 4);
-// тик, заказчик, исполнитель, «что»: объект, сколько, глагол
-inline constexpr std::size_t kDesireWire = 8 + (1 + 1 + 2 + 4) + 4 + (1 + 1 + 2 + 4) + 4 + 1;
 
 inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t factCount = 0,
                                   std::size_t instanceCount = 0,
-                                  std::size_t desireCount = 0,
                                   std::size_t journalCount = 0) {
     return kSaveHeaderWire + kSaveFixedWire +
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
-           desireCount * kDesireWire + journalCount * (4 + 8);
+           journalCount * (4 + 8);
 }
 
 inline constexpr std::uint8_t kPropRecDetached = 1u << 0;
@@ -287,7 +282,6 @@ struct SaveState {
     std::vector<std::uint8_t> macroBlob;
     std::vector<Fact> facts;
     std::vector<ItemInstance> instances;
-    std::vector<Desire> desires;
     std::vector<TriggerJournalEntry> triggerJournal;
 };
 

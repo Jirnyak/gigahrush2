@@ -11,88 +11,81 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 0u, kNoCond, 0u},
     // [2] loot
     InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 0u, kNoCond, 0u},
-    // [3] npc
-    InteractDef{"npc", "ПОГОВОРИТЬ", "", InteractKind::Npc, 0u, kNoCond, 0u},
-    // [4] crate
+    // [3] crate
     InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 0u, kNoCond, 0u},
-    // [5] lift_call
+    // [4] lift_call
     InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::Switch, 0u, kNoCond, 0u},
-    // [6] lift_panel
+    // [5] lift_panel
     InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 0u, kNoCond, 0u},
-    // [7] workbench
+    // [6] workbench
     InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond, 0u},
-    // [8] lathe
+    // [7] lathe
     InteractDef{"lathe", "ТОКАРНЫЙ СТАНОК", "", InteractKind::Lathe, 0u, kNoCond, 0u},
-    // [9] lab_bench
+    // [8] lab_bench
     InteractDef{"lab_bench", "ХИМСТОЛ", "", InteractKind::LabBench, 0u, kNoCond, 0u},
-    // [10] serve
+    // [9] serve
     InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [11] kitchen_stove
+    // [10] kitchen_stove
     InteractDef{"kitchen_stove", "ПРИГОТОВИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [12] kitchen_table
+    // [11] kitchen_table
     InteractDef{"kitchen_table", "ПОЕСТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [13] toilet_pan
+    // [12] toilet_pan
     InteractDef{"toilet_pan", "УБОРНАЯ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [14] bed_cot
+    // [13] bed_cot
     InteractDef{"bed_cot", "ОТДОХНУТЬ", "bed", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [15] sofa
+    // [14] sofa
     InteractDef{"sofa", "ПРИЛЕЧЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [16] sink
+    // [15] sink
     InteractDef{"sink", "УМЫТЬСЯ И ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [17] safe
+    // [16] safe
     InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, kNoCond, 0u},
-    // [18] cash_desk
-    InteractDef{"cash_desk", "КАССА", "", InteractKind::Teller, 0u, kNoCond, 0u},
-    // [19] drinking_fountain
+    // [17] drinking_fountain
     InteractDef{"drinking_fountain", "ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [20] bench
+    // [18] bench
     InteractDef{"bench", "ПРИСЕСТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [21] medicine_cabinet
+    // [19] medicine_cabinet
     InteractDef{"medicine_cabinet", "ОТКРЫТЬ АПТЕЧКУ", "", InteractKind::Crate, 0u, kNoCond, 0u},
-    // [22] locked_locker
+    // [20] locked_locker
     InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, 0u, kNoCond, 0u},
-    // [23] locked
+    // [21] locked
     InteractDef{"locked", "ОТКРЫТЬ ЗАМОК", "", InteractKind::Crate, 0u, 0, 202u},
-    // [24] door_switch
+    // [22] door_switch
     InteractDef{"door_switch", "ПРИВОД ДВЕРИ", "", InteractKind::Switch, 0u, kNoCond, 0u},
-    // [25] span_switch
+    // [23] span_switch
     InteractDef{"span_switch", "ПРИВОД МОСТА", "", InteractKind::Switch, 0u, kNoCond, 0u},
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
-    {{0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // terminal
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // corpse
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // loot
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // npc
-    {{0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // crate
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lift_call
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lift_panel
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // workbench
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lathe
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lab_bench
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // serve
-    {{0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kitchen_stove
-    {{0, 12, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kitchen_table
-    {{0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // toilet_pan
-    {{17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bed_cot
-    {{10, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sofa
-    {{0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sink
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // safe
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // cash_desk
-    {{0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // drinking_fountain
-    {{6, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bench
-    {{0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medicine_cabinet
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked_locker
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // door_switch
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // span_switch
+    {{0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // terminal
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // corpse
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // loot
+    {{0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // crate
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lift_call
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lift_panel
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // workbench
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lathe
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lab_bench
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // serve
+    {{0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kitchen_stove
+    {{0, 12, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kitchen_table
+    {{0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // toilet_pan
+    {{17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bed_cot
+    {{10, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sofa
+    {{0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sink
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // safe
+    {{0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // drinking_fountain
+    {{6, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bench
+    {{0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medicine_cabinet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked_locker
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // door_switch
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // span_switch
 }};
 
 const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kInteractActs = {{
     {{kNoInteractAct, kNoInteractAct}},  // terminal
     {{kNoInteractAct, kNoInteractAct}},  // corpse
     {{kNoInteractAct, kNoInteractAct}},  // loot
-    {{kNoInteractAct, kNoInteractAct}},  // npc
     {{kNoInteractAct, kNoInteractAct}},  // crate
     {{kNoInteractAct, kNoInteractAct}},  // lift_call
     {{kNoInteractAct, kNoInteractAct}},  // lift_panel
@@ -107,7 +100,6 @@ const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kIntera
     {{6, kNoInteractAct}},  // sofa
     {{8, kNoInteractAct}},  // sink
     {{kNoInteractAct, kNoInteractAct}},  // safe
-    {{kNoInteractAct, kNoInteractAct}},  // cash_desk
     {{8, kNoInteractAct}},  // drinking_fountain
     {{6, kNoInteractAct}},  // bench
     {{kNoInteractAct, kNoInteractAct}},  // medicine_cabinet
@@ -121,15 +113,13 @@ const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{
     0u,  // Terminal
     1u,  // Corpse
     2u,  // Loot
-    3u,  // Npc
-    4u,  // Crate
-    5u,  // Switch
-    6u,  // LiftPanel
-    7u,  // Workbench
-    8u,  // Lathe
-    9u,  // LabBench
-    10u,  // Serve
-    18u,  // Teller
+    3u,  // Crate
+    4u,  // Switch
+    5u,  // LiftPanel
+    6u,  // Workbench
+    7u,  // Lathe
+    8u,  // LabBench
+    9u,  // Serve
 }};
 
 } // namespace giga::game

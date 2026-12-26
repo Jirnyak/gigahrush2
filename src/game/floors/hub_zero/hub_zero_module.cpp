@@ -574,7 +574,7 @@ void hz_place_public_center(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     const InteractId iFountain = interact_row("drinking_fountain");
     const InteractId iSofa = interact_row("sofa");
     const InteractId iTerm = interact_row("terminal");
-    const InteractId iCash = interact_row("cash_desk");
+    const InteractId iCash = interact_row("terminal");
 
     if (hz_place_light(ctx, budget, 91, 28, 8, kFaceNegZ, PropId::FloodLamp,
                        lFlood, 0.90f) != entt::null)

@@ -45,40 +45,38 @@ enum class PoseId : std::uint8_t {
     Toilet = 3,
     Work = 4,
     Heal = 5,
-    Trade = 6,
-    Store = 7,
-    Social = 8,
-    Shelter = 9,
-    Patrol = 10,
-    Wander = 11,
-    Nest = 12,
-    Hunt = 13,
-    Haul = 14,
-    Profit = 15,
-    Strike = 16,
-    Kill = 17,
-    Rob = 18,
-    Craft = 19,
-    Give = 20,
-    Shoot = 21,
-    Fill = 22,
-    Hurl = 23,
-    Swing = 24,
-    Maul = 25,
-    Shot = 26,
-    Ready = 27,
-    Torch = 28,
-    PistolReady = 29,
-    MeleeHold = 30,
-    GrenadeHold = 31,
-    ToolHold = 32,
-    MedHold = 33,
-    BottleHold = 34,
-    Play = 35,
-    GrantPerk = 36,
+    Store = 6,
+    Social = 7,
+    Shelter = 8,
+    Patrol = 9,
+    Wander = 10,
+    Nest = 11,
+    Hunt = 12,
+    Haul = 13,
+    Profit = 14,
+    Strike = 15,
+    Kill = 16,
+    Rob = 17,
+    Craft = 18,
+    Give = 19,
+    Shoot = 20,
+    Fill = 21,
+    Hurl = 22,
+    Swing = 23,
+    Maul = 24,
+    Shot = 25,
+    Ready = 26,
+    Torch = 27,
+    PistolReady = 28,
+    MeleeHold = 29,
+    GrenadeHold = 30,
+    ToolHold = 31,
+    MedHold = 32,
+    BottleHold = 33,
+    Play = 34,
     Count
 };
-inline constexpr std::size_t kPoseCount = 37u;
+inline constexpr std::size_t kPoseCount = 35u;
 
 inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.42f, 0.0f, 0.008f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.28f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Support, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.55f, 0.15f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 4}}, 1, 2.0f},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
@@ -87,7 +85,6 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.52f, 0.0f, 0.01f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Support, kPoseEverySocket, -0.35f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.45f, 0.2f, 0.05f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 4}}, 1, 2.0f},  // toilet
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.22f, 0.0f, 0.048f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.2f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.68f, 0.22f, 0.24f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 2.5f},  // work
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.38f, 0.0f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.3f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.35f, 0.24f, 0.2f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 2.5f},  // heal
-    {{{{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.024f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.85f, 0.25f, 0.12f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 2.0f},  // trade
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.22f, 0.0f, 0.03f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.15f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.95f, 0.25f, 0.15f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 2.0f},  // store
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.036f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, -0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.65f, 0.18f, 0.18f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 2.0f},  // social
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.45f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Support, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.9f, 0.3f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 4}}, 1, 0.0f},  // shelter
@@ -117,7 +114,6 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{{{FormRole::Grasp, 0u, -0.5f, 0.24f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 0, 1}}, 1, 0.0f},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
     {{{{{FormRole::Grasp, 0u, -0.46f, 0.22f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 0, 1}}, 1, 0.0f},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват у бедра и груди
     {{{{{FormRole::Rigid, kPoseEverySocket, 0.1f, 0.0f, 0.03f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.0f, 0.28f, 0.15f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 2.0f},  // play: игра за столом: корпус подан к столу, руки над костями
-    {{{{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 0, 3}}, 1, 0.0f},  // grant_perk
 };
 
 } // namespace giga::game

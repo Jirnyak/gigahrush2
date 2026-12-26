@@ -18,8 +18,6 @@
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/core.h"
-#include "game/barter.h"
-#include "game/conversation.h"
 #include "game/damage.h"
 #include "game/embody_player.h"
 #include "game/event_bus.h"
@@ -157,20 +155,11 @@ void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
 void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
-    ctx.tellerEntity = entt::null;
     ctx.lootEntity = entt::null;
     ctx.lootIsCorpse = false;
-    ctx.lootIsBarter = false;
-    ctx.convNpc = game::kInvalidNpc;
-    ctx.convState = game::ConvState{};
-    ctx.convAnswerWanted = -1;
-    ctx.convEntity = entt::null;
-    ctx.barterOffer = game::BarterOffer{};
     ctx.attackHeld = false;
     ctx.rmbHeld = false;
     ctx.pendingCraftReq = CraftUiRequest{};
-    ctx.pendingBarter = BarterUiPending{};
-    ctx.pendingTeller = TellerUiRequest{};
     ctx.seatButtons = 0;
     ctx.deeds.clear();
     ctx.saveWanted = false;

@@ -369,7 +369,7 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
     const LightId lSodium = light_row("sodium_depot_lamp");
     const LightId lEmerg = light_row("emergency_red_plafon");
     const LightId lTerm = light_row("terminal");
-    const InteractId iCash = interact_row("cash_desk");
+    const InteractId iCash = interact_row("terminal");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iFountain = interact_row("drinking_fountain");
     const InteractId iBench = interact_row("bench");
@@ -503,7 +503,7 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
     const LightId lTerm = light_row("terminal");
     const LightId lRed = light_row("lift_beacon_red");
     const LightId lCyan = light_row("lift_beacon_cyan");
-    const InteractId iCash = interact_row("cash_desk");
+    const InteractId iCash = interact_row("terminal");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iBench = interact_row("bench");
     const InteractId iTable = interact_row("kitchen_table");

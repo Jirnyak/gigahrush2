@@ -21,12 +21,10 @@ REL_PATH = os.path.join(REPO, "data", "faction_relations.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "faction.h")
 
 HEADER = ["id", "ru", "color_r_e3", "color_g_e3", "color_b_e3", "society",
-          "dread_e3", "sell_mult_e3", "note"]
+          "dread_e3", "note"]
 REL_HEADER = ["a", "b", "rel"]
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 OWN = "own"
-# e3(kBuyMult) в src/game/barter.cpp: продажа торговцу дешевле покупки у него
-BUY_MULT_E3 = 1150
 
 
 def die(msg):
@@ -67,7 +65,7 @@ def main():
         where = "factions.csv:%d" % (n + 2)
         if len(r) != len(HEADER):
             die("%s: %d столбцов, ждали %d" % (where, len(r), len(HEADER)))
-        rid, ru, cr, cg, cb, soc, dread, sell, _note = (c.strip() for c in r)
+        rid, ru, cr, cg, cb, soc, dread, _note = (c.strip() for c in r)
         if not ID_RE.match(rid):
             die("%s: id %r не ascii-имя" % (where, rid))
         if rid in index:
@@ -82,7 +80,6 @@ def main():
             "color": [integer(where, c, v, 0, 1000) for c, v in
                       (("color_r_e3", cr), ("color_g_e3", cg), ("color_b_e3", cb))],
             "dread": integer(where, "dread_e3", dread, 0, 1000),
-            "sell": integer(where, "sell_mult_e3", sell, 1, BUY_MULT_E3 - 1),
         })
 
     societies = sum(1 for f in facs if f["society"])
@@ -164,11 +161,6 @@ def main():
              "inline constexpr std::uint16_t kFactionDreadE3[kFactionCount] = {\n")
     for f in facs:
         w.append("    %d,  // %s\n" % (f["dread"], f["id"]))
-    w.append("};\n"
-             "\n"
-             "inline constexpr std::uint16_t kFactionSellMultE3[kFactionCount] = {\n")
-    for f in facs:
-        w.append("    %d,  // %s\n" % (f["sell"], f["id"]))
     w.append("};\n"
              "\n"
              "inline constexpr std::int8_t kBaseFactionRel[kRelFactionCount * kRelFactionCount] = {\n")

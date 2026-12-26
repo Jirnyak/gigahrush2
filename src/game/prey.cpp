@@ -65,14 +65,6 @@ std::int32_t pair_give(Registry& reg, NpcPool& pool, const PairEnd& giver, const
     return pairs_owe(book == &pool.pairs() ? pool.pairs() : *floor_pairs(reg), a, b, value, tick);
 }
 
-std::uint32_t pair_repay(Registry& reg, NpcPool& pool, const PairEnd& creditor,
-                         const PairEnd& debtor, std::uint32_t value) {
-    const std::int32_t owed = pair_owed(reg, pool, creditor, debtor);
-    const std::uint32_t paid = owed > 0 ? std::min(value, static_cast<std::uint32_t>(owed)) : 0u;
-    if (paid != 0u) (void)pair_give(reg, pool, debtor, creditor, paid, 0u);
-    return paid;
-}
-
 // долг переезжает на этаж, а близость и род остаются и у башни: роды читают их у воплощённых тоже
 void pairs_embody(Registry& reg, NpcPool& pool, NpcId id, Entity body) {
     PairBook* const floor = floor_pairs(reg);

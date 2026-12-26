@@ -85,7 +85,6 @@ brains/resident/resident L7   18     контент # модуль мозга ж
 brains/beast/beast  L7   18     контент # модуль мозга твари: прогулка и погоня (М1)
 brains/input/input  L7   18     контент # модуль мозга «ввод»: команда места ввода — пульт, руки, заявка хода (BASIS 18)
 appearance          L7   7/12   этаж    # вид тела — функция записи (S28.8, И5б-2)
-barter              L7   27     этаж
 body_kind           L7   12     этаж    # номер вида у живого тела; лист тела, которого нет среди записей
 body_const          L7   6/2    этаж    # листовые постоянные походки, удара и проекции гравитации
 body_pose           L7   7      этаж
@@ -140,8 +139,6 @@ debt                L8   19     этаж    # закон долга: факты 
 chronicle           L8   23/34  башня
 condition           L8   22     этаж    # оценщик условия: строка conditions.csv в момент вопроса (S34 Б10)
 trigger             L8   24     этаж    # каркас триггеров активного этажа: строки triggers.csv, журнал повторов (Б27)
-desire              L8   24     башня   # таблица желаний мира: заказчик, цель, исполнитель; сдача судит условие (S34 Б11)
-conversation        L8   26     этаж    # вход разговора: желание заказчика — его ступень (S34 Б11, Б13)
 
 # --- T ТАБЛИЦЫ -------------------------------------------------------------------
 action_table        T    16     этаж
@@ -154,8 +151,6 @@ proj_speed          T    8      этаж    # единица скорости с
 condition_atom      T    22     этаж    # словарь атомов и ролей условия (S34 Б10)
 condition_table     T    22     этаж    # кодоген gen_condition_table: строки conditions.csv
 name_table          T    28     башня   # кодоген gen_name_table: имена и фамилии names.csv
-dialogue_door       T    26     этаж    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)
-dialogue_table      T    26     этаж    # кодоген gen_dialogue_table: узлы, ответы, входы (S34 Б13)
 object_ref          T    21     этаж    # адрес объекта: род, таблица, номер (S34 Б3)
 look_table          T    7/12   этаж    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    2      этаж    # словарь каналов урона: номер, не закон
@@ -176,14 +171,10 @@ item_count          T    8      этаж    # кодоген: число стр�
 craft_count         T    26     этаж    # кодоген: число строк craft_recipes.csv (S34, З1)
 ranged_count        T    8      этаж    # кодоген: число строк weapons_ranged.csv (S34, З1)
 melee_count         T    8      этаж    # кодоген: число строк weapons_melee.csv (S34, З1)
-speech_count        T    24     этаж    # кодоген: число строк speech_lines.csv (S34, З1)
-speech              T    24     этаж    # дорога текста «фраза + голос → строка» над таблицей реплик (BASIS 24)
-speech_table        T    24     этаж    # кодоген gen_speech_table: реплики speech_lines.csv и строки глаголов
 particle_table      T    2      этаж
 prop_form_table     T    7      этаж
 prop_table          T    8      этаж
 perk_table          T    15     этаж    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
-quest_table         T    24     башня   # кодоген gen_quest_table: строки quests.csv (S34 Б11)
 brain_table         T    18     этаж    # кодоген gen_brain_table: строки мозгов и доли попгена из brains.csv и brain_shares.csv
 trigger_row         T    24     этаж    # словарь и строка TriggerRow (Б27, лист для trigger_table и trigger)
 trigger_table       T    24     этаж    # кодоген gen_trigger_table: строки triggers.csv (Б27)

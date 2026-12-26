@@ -19,24 +19,22 @@ enum class InteractKind : std::uint8_t {
     Terminal = 0,
     Corpse = 1,
     Loot = 2,
-    Npc = 3,
-    Crate = 4,
-    Switch = 5,
-    LiftPanel = 6,
-    Workbench = 7,
-    Lathe = 8,
-    LabBench = 9,
-    Serve = 10,
-    Teller = 11,
+    Crate = 3,
+    Switch = 4,
+    LiftPanel = 5,
+    Workbench = 6,
+    Lathe = 7,
+    LabBench = 8,
+    Serve = 9,
     Count
 };
 
-inline constexpr std::uint8_t kInteractKindCount = 12u;
+inline constexpr std::uint8_t kInteractKindCount = 10u;
 
 // Meaning rows — GENERATED in CSV order.
 enum class InteractId : std::uint16_t {};
 
-inline constexpr std::uint16_t kInteractCount = 26u;
+inline constexpr std::uint16_t kInteractCount = 24u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 
@@ -55,7 +53,6 @@ inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
     "terminal",
     "corpse",
     "loot",
-    "npc",
     "crate",
     "lift_call",
     "lift_panel",
@@ -70,7 +67,6 @@ inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
     "sofa",
     "sink",
     "safe",
-    "cash_desk",
     "drinking_fountain",
     "bench",
     "medicine_cabinet",

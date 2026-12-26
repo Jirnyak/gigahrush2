@@ -1389,7 +1389,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
                                    rh ^ 0x101u, sp.cx, sp.cy, sp.cz,
                                    sp.floorFace, sp.backFace, PropId::Terminal,
-                                   interact_row("cash_desk"),
+                                   interact_row("terminal"),
                                    light_row("terminal"), kMetCrateNone)) {
                 ++used;
                 ++placed;

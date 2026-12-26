@@ -1815,12 +1815,12 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         draw_cells(dl, ImVec2(otherTop.x, otherTop.y + 18.0f), cell, other->slots,
                    otherCount, &st.selOther, st.focusOther, &clickOther,
                    nullptr, "oc", inv, false, nullptr, capacityG,
-                   policy.otherQty, otherActs);
+                   nullptr, otherActs);
         gridsBottomY = otherTop.y + 18.0f + cell * kInvCols;
     }
     draw_cells(dl, g0, cell, inv.slots, kInvSlots, &st.sel, !st.focusOther,
                &clickOwn, eq, "cell", inv, true, heavyMask, capacityG,
-               policy.ownQty, ownActs);
+               nullptr, ownActs);
     if (clickOther) st.focusOther = true;
     if (clickOwn) st.focusOther = false;
     st.sel = std::clamp(st.sel, 0, kInvSlots - 1);
@@ -1836,23 +1836,23 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                 st.sel = ownActs.dropDst;
             }
         } else if (twoSided) {
-            req = {policy.deal ? InvUiRequest::Kind::Offer : InvUiRequest::Kind::Take,
+            req = {InvUiRequest::Kind::Take,
                    ownActs.dropSrc.slot, EquipSlot::None, true, kWholeStack};
         }
     } else if (otherActs.hasDrop && twoSided && otherActs.dropSrc.fromOwn) {
-        req = {policy.deal ? InvUiRequest::Kind::Offer : InvUiRequest::Kind::Give,
+        req = {InvUiRequest::Kind::Give,
                otherActs.dropSrc.slot, EquipSlot::None, false, kWholeStack};
     }
 
-    // Обработка Shift+ЛКМ (мгновенный перенос/бартер или быстрая экипировка/применение)
+    // Обработка Shift+ЛКМ (мгновенный перенос или быстрая экипировка/применение)
     if (req.kind == InvUiRequest::Kind::None && otherActs.shiftClickCell >= 0 && twoSided) {
-        req = {policy.deal ? InvUiRequest::Kind::Offer : InvUiRequest::Kind::Take,
+        req = {InvUiRequest::Kind::Take,
                static_cast<std::uint8_t>(otherActs.shiftClickCell),
                EquipSlot::None, true, kWholeStack};
     } else if (req.kind == InvUiRequest::Kind::None && ownActs.shiftClickCell >= 0) {
         const int sc = ownActs.shiftClickCell;
         if (twoSided) {
-            req = {policy.deal ? InvUiRequest::Kind::Offer : InvUiRequest::Kind::Give,
+            req = {InvUiRequest::Kind::Give,
                    static_cast<std::uint8_t>(sc), EquipSlot::None, false, kWholeStack};
         } else {
             const ItemSlot& ss = inv.slots[sc];
@@ -1891,18 +1891,12 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             static_cast<std::uint8_t>(st.focusOther ? st.selOther : st.sel);
         const std::int32_t lot = ImGui::GetIO().KeyShift ? kWholeStack : 1;
         if (window_key(ImGuiKey_Enter, true) || window_key(ImGuiKey_KeypadEnter, true)) {
-            const InvUiRequest::Kind k = policy.deal      ? InvUiRequest::Kind::Offer
-                                         : st.focusOther ? InvUiRequest::Kind::Take
-                                                         : InvUiRequest::Kind::Give;
+            const InvUiRequest::Kind k = st.focusOther ? InvUiRequest::Kind::Take
+                                                       : InvUiRequest::Kind::Give;
             req = {k, at8, EquipSlot::None, st.focusOther, lot};
         }
-        if (policy.deal && window_key(ImGuiKey_Backspace, true))
-            req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None,
-                   st.focusOther, -lot};
         if (window_key(ImGuiKey_T, false))
-            req = {policy.deal ? InvUiRequest::Kind::Commit
-                               : InvUiRequest::Kind::TakeAll,
-                   0, EquipSlot::None};
+            req = {InvUiRequest::Kind::TakeAll, 0, EquipSlot::None};
     }
 
     const float footerReserve = twoSided ? 78.0f : 56.0f;
@@ -2009,37 +2003,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const std::uint8_t at8 =
             static_cast<std::uint8_t>(st.focusOther ? st.selOther : st.sel);
         const bool stack = sel.count > 1;
-        if (policy.deal) {
-            const std::uint16_t* q =
-                st.focusOther ? policy.otherQty : policy.ownQty;
-            const std::uint16_t* c =
-                st.focusOther ? policy.otherCap : policy.ownCap;
-            const std::uint16_t onScales = q != nullptr ? q[at8] : 0;
-            const std::uint16_t cap = c != nullptr ? c[at8] : sel.count;
-            ImGui::TextColored(onScales > 0 ? crt::kAmber : crt::kPhosphorDim,
-                               "на весах %u из %u",
-                               static_cast<unsigned>(onScales),
-                               static_cast<unsigned>(cap));
-            if (cap < sel.count)
-                ImGui::TextColored(crt::kPhosphorDim,
-                                   "надетое в сделку не идёт");
-            auto offer = [&](std::int32_t n) {
-                req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None,
-                       st.focusOther, n};
-            };
-            if (onScales < cap) {
-                if (place_btn(stack ? "+1 [Enter]" : "В сделку [Enter]"))
-                    offer(1);
-                if (stack && place_btn("Весь стек [Shift+Enter]"))
-                    offer(kWholeStack);
-            }
-            if (onScales > 0) {
-                if (place_btn(stack ? "-1 [Backspace]" : "Снять [Backspace]"))
-                    offer(-1);
-                if (onScales > 1 && place_btn("Снять всё [Shift+Backspace]"))
-                    offer(-kWholeStack);
-            }
-        } else if (st.focusOther) {
+        if (st.focusOther) {
             if (place_btn(stack ? "Взять 1 [Enter]" : "Взять [Enter]"))
                 req = {InvUiRequest::Kind::Take, at8, EquipSlot::None, true, 1};
             if (stack && place_btn("Взять стек [Shift+Enter]"))
@@ -2132,28 +2096,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     ImGui::SetCursorScreenPos(
         ImVec2(top.x, std::max(gridBottom, cardBottom) + 6.0f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + winW - pad * 2.0f);
-    if (policy.deal) {
-        if (policy.dealRateLine && policy.dealRateLine[0]) {
-            ImGui::TextColored(crt::kPhosphor, "%s", policy.dealRateLine);
-        }
-        if (policy.dealLine) {
-            ImGui::TextColored(policy.dealOk ? crt::kAmber : crt::kPhosphorDim,
-                               "%s", policy.dealLine);
-        }
-        ImGui::BeginDisabled(!policy.dealOk);
-        if (ImGui::Button("Подтвердить сделку [T]"))
-            req = {InvUiRequest::Kind::Commit, 0, EquipSlot::None};
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!policy.dealCanBalance);
-        if (ImGui::Button("Уравнять рублями"))
-            req = {InvUiRequest::Kind::BalanceRubles, 0, EquipSlot::None};
-        ImGui::EndDisabled();
-        if (winW >= 620.0f) ImGui::SameLine();
-        ImGui::TextColored(
-            crt::kPhosphorDim,
-            "Tab сторона | Enter +1 / Backspace -1 (+Shift стек) | Esc выход");
-    } else if (twoSided) {
+    if (twoSided) {
         if (otherHasAny) {
             if (ImGui::Button("Взять всё [T]"))
                 req = {InvUiRequest::Kind::TakeAll, 0, EquipSlot::None};

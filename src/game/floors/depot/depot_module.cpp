@@ -18,7 +18,6 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr int kDpTierWalkZ[2] = {3, 13};
 inline constexpr int kDpLiftX[2] = {16, 80};
 inline constexpr int kDpSpineY[2] = {16, 80};
 inline constexpr int kDpNaveCenterY[2] = {48, 112};
@@ -631,9 +630,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (herm) {
                 if (mi > 0) break;
                 pid = PropId::Terminal;
-                iid = (isLiftRing && b0.z == kDpTierWalkZ[0] && (rh & 1u) != 0u)
-                    ? interact_row("cash_desk")
-                    : interact_row("terminal");
+                iid = interact_row("terminal");
                 lid = light_row("terminal");
             } else if (mi == 0) {
                 if ((rh & 1u) == 0u) {

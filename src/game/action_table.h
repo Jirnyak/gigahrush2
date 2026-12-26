@@ -88,23 +88,23 @@ inline constexpr std::uint8_t kActionBreakMask[kActionCount] = {
 // ЗАЧЕМ ЭТО ДЕЛАЮТ — глагол строки (S12.3). kVerbCount = «ни за чем»:
 // боевое действие не утоляет нужды, и это ЗНАЧЕНИЕ, а не дыра.
 inline constexpr VerbId kActionVerb[kActionCount] = {
-    26,  // shoot: —
-    26,  // reload: —
-    26,  // hurl: —
-    26,  // swing: —
-    26,  // maul: —
-    26,  // shot: —
+    24,  // shoot: —
+    24,  // reload: —
+    24,  // hurl: —
+    24,  // swing: —
+    24,  // maul: —
+    24,  // shot: —
     0,  // rest: sleep
     1,  // meal: eat
     2,  // sip: drink
     3,  // relief: toilet
-    26,  // spit_web: —
-    26,  // spit_slime: —
-    26,  // shot_clause: —
-    26,  // shot_idol: —
-    26,  // maul_slime: —
-    26,  // maul_clause: —
-    26,  // maul_idol: —
+    24,  // spit_web: —
+    24,  // spit_slime: —
+    24,  // shot_clause: —
+    24,  // shot_idol: —
+    24,  // maul_slime: —
+    24,  // maul_clause: —
+    24,  // maul_idol: —
     5,  // heal: heal
 };
 
@@ -120,7 +120,6 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     9,  // toilet: relief
     18,  // work: —
     17,  // heal: heal
-    18,  // trade: —
     18,  // store: —
     18,  // social: —
     18,  // shelter: —
@@ -132,7 +131,6 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     18,  // craft: —
     18,  // give: —
     18,  // anomaly: —
-    18,  // grant_perk: —
     18,  // say: —
     18,  // wear: —
     18,  // fill: —

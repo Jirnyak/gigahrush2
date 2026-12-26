@@ -1192,7 +1192,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 primary = FurniturePair{PropId::LabBench, interact_row("lab_bench")};
                 break;
             case 2u:
-                primary = FurniturePair{PropId::Terminal, interact_row("cash_desk")};
+                primary = FurniturePair{PropId::Terminal, interact_row("terminal")};
                 break;
             case 3u:
                 primary = FurniturePair{PropId::Terminal, interact_row("terminal")};

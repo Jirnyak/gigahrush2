@@ -538,8 +538,7 @@ DeedRefusal deed_run(Core& c, Entity e, NpcId id, const vec3 pos, const Deed& ac
         }
         case VerbDoor::None:
         case VerbDoor::Anomaly:
-        case VerbDoor::Motor:
-        case VerbDoor::Perk: return DeedRefusal::NoRow;
+        case VerbDoor::Motor: return DeedRefusal::NoRow;
     }
     return DeedRefusal::NoRow;
 }
@@ -1089,7 +1088,6 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     t.chron.init();
     t.factionRel = kBaseFactionMatrix;
     t.itemInstances.rows.clear();
-    t.desires.rows.clear();
     craft_init(t.crafting);
     t.fastTravel = FastTravelState{};
     t.pool.init();
@@ -1226,8 +1224,6 @@ bool core_world_fold(Core& c, SaveState& out) {
     f.triggers.save_journal(out.triggerJournal.data(), kTriggerJournalMax, journal);
     out.triggerJournal.resize(journal);
     out.instances = t.itemInstances.rows;
-    desire_sweep(t.desires, t.pool, t.passport.tick);
-    out.desires = t.desires.rows;
     return true;
 }
 
@@ -1243,7 +1239,6 @@ FloorUp core_world_up(Core& c, const SaveState& in) {
     if (t.sim.raise(t.pool, t.floors, in.macroBlob.data(), in.macroBlob.size())) {
         t.factionRel = kBaseFactionMatrix;
         t.itemInstances.rows = in.instances;
-        t.desires.rows = in.desires;
     } else {
         std::fprintf(stderr, "[load] pool blob refused; reseeding society\n");
         born(in.passport.seed);
