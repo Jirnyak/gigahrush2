@@ -9,7 +9,7 @@
   обращений по x и по y (перебор всех шести соседей изотропен) — стена на нуле;
 - точка со сдвигом по z: `{p.x, p.y, p.z ± число}` — стена на нуле;
 - вектор `{0, 0, ±1}`, рядом с которым нет ортов по x и по y (таблица шести направлений
-  изотропна) — храповик `GIGA_ISOTROPY_LITERALS_CEILING` из tools/check_source_rules.cmake.
+  изотропна) — храповик `GIGA_ISOTROPY_LITERALS_CEILING` из tools/ceilings.cmake.
 
 Чего прибор не видит: вертикаль, собранную иначе (`vec3(0, 0, 1)`, `.z += 1` отдельной
 строкой), шейдеры и модули контента — модуль этажа сам объявляет свой режим.
@@ -97,7 +97,7 @@ def selftest():
 
 
 def ceiling():
-    text = open(os.path.join(ROOT, "tools", "check_source_rules.cmake"), encoding="utf-8").read()
+    text = open(os.path.join(ROOT, "tools", "ceilings.cmake"), encoding="utf-8").read()
     m = re.search(r"set\(GIGA_ISOTROPY_LITERALS_CEILING ([0-9]+)\)", text)
     return int(m.group(1)) if m else None
 
@@ -106,7 +106,7 @@ def main():
     fails = ["САМОПРОВЕРКА: " + w for w in selftest()]
     cap = ceiling()
     if cap is None:
-        fails.append("tools/check_source_rules.cmake: нет GIGA_ISOTROPY_LITERALS_CEILING")
+        fails.append("tools/ceilings.cmake: нет GIGA_ISOTROPY_LITERALS_CEILING")
         cap = 0
     files, hits = 0, []
     for folder, _, names in os.walk(os.path.join(ROOT, "src")):

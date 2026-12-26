@@ -10,14 +10,13 @@ if(NOT DEFINED GIGA_ROOT)
 endif()
 get_filename_component(GIGA_ROOT "${GIGA_ROOT}" ABSOLUTE)
 
-# Грубый потолок с запасом: обычная правка его не трогает, рост — отдельным шагом (гейт ceilings).
-set(GIGA_AGENTS_LINES_CEILING 500)
+# Потолки (строк AGENTS.md, упоминаний доков контента) — в файле потолков судимого дерева.
+include("${GIGA_ROOT}/tools/ceilings.cmake")
 # Чертёж BASIS.md называет и то, чего в дереве ещё нет, поэтому под суд путей не идёт.
 set(DOCS_FILES "AGENTS.md" "NEXT_SESSION.md")
 set(DOCS_FAILURES "")
 # Документы ядра доки контента не называют (решение 326): над долгом — храповик, число только вниз.
 # Док контента узнают по адресу; голый каталог `Docs/` ссылкой не считается: его называет сам закон.
-set(GIGA_DOCS_CONTENT_REFS_CEILING 22)
 set(DOCS_CONTENT_RE "^(Docs/.|src/game/.*[.]md$|assets/.*[.]md$|tools/tts_voiceover/.|(markoaudit/plans/)?(marko-|khrushnet-|stealth[.]md))")
 set(DOCS_OUTSIDE "GEMINI.md" "LICENSE.md")
 

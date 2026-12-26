@@ -25,7 +25,7 @@
 #      --numbers. Лестница на линкере — вызовы вверх и циклы вызовов между модулями,
 #      стены на нуле; двери ядра (всего, только тесты, без читателя снаружи файла) и
 #      лишние писатели столбцов реестра — храповики GIGA_BOARD_*_CEILING из
-#      tools/check_source_rules.cmake (их рост тем же шагом краснит ceilings). Линкер
+#      tools/ceilings.cmake (их рост тем же шагом краснит ceilings). Линкер
 #      мерится по объектным файлам сборки GIGA_BUILD через nm; без GIGA_BUILD (копия
 #      дерева, MSVC) — только писатели, строка PASS печатает board=off.
 #      Дверь и писатель судятся по системе чертежа, а не по файлу (BASIS, раздел 1, «дверь
@@ -439,7 +439,7 @@ else()
                 set(_b_${_k} "${CMAKE_MATCH_1}")
             endif()
         endforeach()
-        file(STRINGS "${GIGA_ROOT}/tools/check_source_rules.cmake" _bceil
+        file(STRINGS "${GIGA_ROOT}/tools/ceilings.cmake" _bceil
              REGEX "^set\\(GIGA_BOARD_[A-Z_]+_CEILING [0-9]+\\)")
         foreach(_c IN LISTS _bceil)
             if(_c MATCHES "^set\\(GIGA_BOARD_([A-Z_]+)_CEILING ([0-9]+)\\)")
@@ -470,7 +470,7 @@ else()
         endif()
         foreach(_k IN LISTS _board_keys)
             if(NOT DEFINED _cap_${_k} OR _b_${_k} STREQUAL "")
-                list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/check_source_rules.cmake)")
+                list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/ceilings.cmake)")
             elseif(_b_${_k} GREATER _cap_${_k})
                 string(TOUPPER "${_k}" _ku)
                 list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца, новая пара систем в одном модуле, новая статическая переменная ядра, новый глагол без двери или с двумя, новое включение ядра клиентом мимо стыков — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
