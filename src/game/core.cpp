@@ -568,14 +568,11 @@ void step_door_debt(Core& c) {
     ActiveFloor& f = c.floor;
     if (!f.doorDirty.empty()) {
         (void)core_geometry_changed(c, GeomWriter::Door, f.layer, f.doorDirty, 0xD00Du);
-        f.nav.sync_sound_doors(world_of(c), f.doors);
         f.doorDirty.clear();
     }
     if (f.doorDirtyBuilt.empty()) return;
     (void)core_geometry_changed(c, GeomWriter::Door, f.doorDirtyBuiltLayer,
                                 f.doorDirtyBuilt, 0xD00Du);
-    if (f.doorDirtyBuiltLayer == f.layer && f.layer != kInvalidLayer)
-        f.nav.sync_sound_doors(world_of(c), f.doors);
     f.doorDirtyBuilt.clear();
 }
 

@@ -110,6 +110,8 @@ struct SoundField {
     std::vector<SoundPortal> portals;
     std::vector<std::uint32_t> edgeOffset;
     std::vector<SoundEdge> edges;
+    // узлы дверей идут подряд: узел клетки полотна называет дверь
+    std::uint32_t doorNodeFirst = 0;
     std::vector<std::uint32_t> doorPortalOffset;
     std::vector<std::uint16_t> doorPortalIndices;
     std::vector<std::uint32_t> binPortalOffset;

@@ -164,7 +164,7 @@ private:
     game::ZoneNav zonesPending_;
     game::SoundField soundField_;
     game::SoundField soundFieldPending_;
-    Doors doorsSnap_;
+    std::vector<MaskGroup> doorsSnap_;
     const Doors* liveDoors_ = nullptr;
     const SubField<CellType>* liveSubMat_ = nullptr;
     // только `roomAt` и `list.size()` — остальное бейку не нужно

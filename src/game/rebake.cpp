@@ -279,15 +279,15 @@ struct RebakeSection {
     }
 
     static void snap_sound(Self& s) {
-        if (s.liveDoors_ != nullptr) s.doorsSnap_ = *s.liveDoors_;
-        else s.doorsSnap_ = Doors{};
+        if (s.liveDoors_ != nullptr) s.doorsSnap_ = s.liveDoors_->list;
+        else s.doorsSnap_.clear();
     }
 
     static void bake_sound(Self& s, int) {
         if (s.shadowGrid_ == nullptr || cancelled(s)) return;
         bake_sound_field(s.snapRooms_, *s.shadowGrid_,
-                         s.doorsSnap_.list.empty() ? nullptr : s.doorsSnap_.list.data(),
-                         s.doorsSnap_.list.size(), s.soundFieldPending_, &s.cancel_);
+                         s.doorsSnap_.empty() ? nullptr : s.doorsSnap_.data(),
+                         s.doorsSnap_.size(), s.soundFieldPending_, &s.cancel_);
     }
 
     static void swap_sound(Self& s) {

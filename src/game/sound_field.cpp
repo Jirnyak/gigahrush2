@@ -168,10 +168,19 @@ inline vec3 cell_center(int x, int y, int z) noexcept {
 }
 
 // чётное направление ведёт к минус-соседу: нижняя клетка пары тогда — он
-bool face_open(const std::vector<SubMask>& masks, std::size_t ci, std::size_t nci, int d) noexcept {
+int face_lanes(const std::vector<SubMask>& masks, std::size_t ci, std::size_t nci, int d) noexcept {
     const std::size_t lo = (d & 1) != 0 ? ci : nci;
     const std::size_t hi = (d & 1) != 0 ? nci : ci;
-    return face_open_lanes(masks[lo], masks[hi], d >> 1) > 0;
+    return face_open_lanes(masks[lo], masks[hi], d >> 1);
+}
+
+// Портал хранит пару по номерам узлов, а не по оси: нижнюю клетку узнают шагом по оси
+int portal_lanes(const std::vector<SubMask>& masks, const SoundPortal& p) noexcept {
+    int c[3] = {0, 0, 0};
+    cell_coords(p.cellA, c[0], c[1], c[2]);
+    c[p.axis] = wrap_macro(c[p.axis] + 1);
+    const bool up = macro_index(c[0], c[1], c[2]) == p.cellB;
+    return face_open_lanes(masks[up ? p.cellA : p.cellB], masks[up ? p.cellB : p.cellA], p.axis);
 }
 
 float door_open_ratio(const MacroGrid& grid, const SubField<CellType>* subMat,
@@ -1077,6 +1086,7 @@ void bake_sound_field(const FloorRooms& fr, const MacroGrid& grid,
     std::vector<std::uint16_t> doorNodeOf;
     if (doors != nullptr && doorCount > 0u) {
         doorNodeOf.assign(doorCount, kNoSoundNode);
+        out.doorNodeFirst = out.nodeCount;
         for (std::size_t di = 0; di < doorCount; ++di) {
             if (out.nodeCount >= kMaxSoundNodes) break;
             const std::uint16_t nid = static_cast<std::uint16_t>(out.nodeCount++);
@@ -1135,7 +1145,7 @@ void bake_sound_field(const FloorRooms& fr, const MacroGrid& grid,
                                     if (out.cellNode[nci] != kNoSoundNode ||
                                         masks[nci].full())
                                         continue;
-                                    if (!face_open(masks, uci, nci, d)) continue;
+                                    if (face_lanes(masks, uci, nci, d) <= 0) continue;
                                     out.cellNode[nci] = nid;
                                     bfsQ[tail++] = static_cast<std::uint16_t>(
                                         (nlz * kBinEdge + nly) * kBinEdge + nlx);
@@ -1370,6 +1380,24 @@ void bake_sound_field(const FloorRooms& fr, const MacroGrid& grid,
     out.cache->init(N, out.edges.size() + kSoundDynamicPortalCap * 2u);
 }
 
+static std::size_t door_portals_open(SoundField& sf, const MacroGrid& grid,
+                                     const SubField<CellType>* subMat,
+                                     const MaskGroup* doors, std::size_t di) {
+    if (di + 1u >= sf.doorPortalOffset.size()) return 0;
+    const std::uint32_t b0 = sf.doorPortalOffset[di];
+    const std::uint32_t b1 = sf.doorPortalOffset[di + 1u];
+    if (b0 == b1) return 0;
+    const float ratio = door_open_ratio(grid, subMat, doors[di]);
+    std::size_t changed = 0;
+    for (std::uint32_t k = b0; k < b1; ++k) {
+        SoundPortal& p = sf.portals[sf.doorPortalIndices[k]];
+        if (std::fabs(p.openRatio - ratio) <= 1.0e-3f) continue;
+        p.openRatio = ratio;
+        ++changed;
+    }
+    return changed;
+}
+
 std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
                                    const SubField<CellType>* subMat,
                                    const MaskGroup* doors,
@@ -1380,19 +1408,8 @@ std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
     const std::size_t D =
         std::min(doorCount, sf.doorPortalOffset.size() - 1u);
     std::size_t changed = 0;
-    for (std::size_t di = 0; di < D; ++di) {
-        const std::uint32_t b0 = sf.doorPortalOffset[di];
-        const std::uint32_t b1 = sf.doorPortalOffset[di + 1u];
-        if (b0 == b1) continue;
-        const float ratio = door_open_ratio(grid, subMat, doors[di]);
-        for (std::uint32_t k = b0; k < b1; ++k) {
-            SoundPortal& p = sf.portals[sf.doorPortalIndices[k]];
-            if (std::fabs(p.openRatio - ratio) > 1.0e-3f) {
-                p.openRatio = ratio;
-                ++changed;
-            }
-        }
-    }
+    for (std::size_t di = 0; di < D; ++di)
+        changed += door_portals_open(sf, grid, subMat, doors, di);
     if (changed > 0u) ++sf.epoch;
     return changed;
 }
@@ -1421,7 +1438,7 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
                                                     wrap_macro(y + nav::kNavDir[d][1]),
                                                     wrap_macro(z + nav::kNavDir[d][2]));
                 const std::uint16_t nb = sf.cellNode[nci];
-                if (nb != kNoSoundNode && face_open(masks, ci, nci, d)) {
+                if (nb != kNoSoundNode && face_lanes(masks, ci, nci, d) > 0) {
                     sf.cellNode[ci] = nb;
                     anyAdopted = true;
                     ++changed;
@@ -1445,17 +1462,8 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
             const std::uint32_t p1 = sf.binPortalOffset[bin + 1u];
             for (std::uint32_t k = p0; k < p1; ++k) {
                 SoundPortal& p = sf.portals[sf.binPortalIndices[k]];
-                if (p.cellA != ci && p.cellB != ci) continue;
-                float nextRatio = p.openRatio;
-                if (p.doorIdx != kNoSoundDoor && doors != nullptr &&
-                    p.doorIdx < doorCount) {
-                    nextRatio =
-                        door_open_ratio(grid, subMat, doors[p.doorIdx]);
-                } else {
-                    const int lanes =
-                        face_open_lanes(masks[p.cellA], masks[p.cellB], p.axis);
-                    nextRatio = lanes > 0 ? 1.0f : 0.0f;
-                }
+                if (p.doorIdx != kNoSoundDoor || (p.cellA != ci && p.cellB != ci)) continue;
+                const float nextRatio = portal_lanes(masks, p) > 0 ? 1.0f : 0.0f;
                 if (std::fabs(p.openRatio - nextRatio) > 1.0e-3f) {
                     p.openRatio = nextRatio;
                     ++changed;
@@ -1465,6 +1473,9 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
 
         const std::uint16_t nA = sf.cellNode[ci];
         if (nA == kNoSoundNode) continue;
+        // портал двери помнит одну пару клеток, а дыра бывает в любой клетке полотна
+        if (doors != nullptr && nA >= sf.doorNodeFirst && nA - sf.doorNodeFirst < doorCount)
+            changed += door_portals_open(sf, grid, subMat, doors, nA - sf.doorNodeFirst);
         for (int d = 0; d < 6; ++d) {
             const int nx = wrap_macro(x + nav::kNavDir[d][0]);
             const int ny = wrap_macro(y + nav::kNavDir[d][1]);
@@ -1472,7 +1483,9 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
             const std::uint32_t nci =
                 static_cast<std::uint32_t>(macro_index(nx, ny, nz));
             const std::uint16_t nB = sf.cellNode[nci];
-            if (nB == kNoSoundNode || nB == nA || !face_open(masks, ci, nci, d)) continue;
+            if (nB == kNoSoundNode || nB == nA) continue;
+            const int lanes = face_lanes(masks, ci, nci, d);
+            if (lanes <= 0) continue;
 
             const std::uint16_t lo = nA < nB ? nA : nB;
             const std::uint16_t hi = nA < nB ? nB : nA;
@@ -1495,8 +1508,6 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
             if (exists) continue;
 
             const int axis = d >> 1;
-            const int lanes = face_open_lanes(masks[ci], masks[nci], axis);
-            if (lanes <= 0) continue;
             SoundPortal dp{};
             dp.nodeA = lo;
             dp.nodeB = hi;
