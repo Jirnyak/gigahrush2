@@ -108,8 +108,8 @@ def main():
         prop_explosive[r["id"].strip()] = (
             float((r.get("fill_kg") or "0").strip() or "0") > 0.0
             and fill != "" and mat_blast[fill] > 0.0)
-    if len(props) > 255:
-        die("props.csv has %d rows — projProp is a uint8" % len(props))
+    if len(props) > 65535:
+        die("props.csv has %d rows — projProp is a uint16" % len(props))
 
     action_index = action_rows.load()
     by_item = [0] * (len(items) + 1)

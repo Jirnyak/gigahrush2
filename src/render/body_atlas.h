@@ -8,10 +8,6 @@ namespace giga::gpu {
 
 struct VulkanDevice;
 
-// Потолок слоёв атласа: выше — вырожденные "кто первый" слоты в u8-упаковках
-// потребителей и атлас, который не влезает в бюджет VRAM на 4-гиговых картах
-inline constexpr std::uint32_t kMaxAtlasLayers = 255u;
-
 class BodyAtlas {
 public:
     // Грузит массив из `path`; false — только на настоящей ошибке Vulkan

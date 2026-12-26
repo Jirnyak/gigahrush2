@@ -133,7 +133,7 @@ float item_kg(ItemId it) {
     return static_cast<float>(item_def(it).massG) * 0.001f;
 }
 
-float proj_kg(std::uint8_t prop) {
+float proj_kg(std::uint16_t prop) {
     const PropId id = static_cast<PropId>(prop);
     return prop_valid(id) ? static_cast<float>(prop_def(id).massG) * 0.001f : 0.0f;
 }

@@ -203,7 +203,7 @@ enum class PropId : std::uint16_t {
 // (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
 // «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
 // (кг наполнения со скоростью `material_blast_mps`), атомы — лишь квант пролива.
-// Layout is explicit: 2 x uint32, 4 x uint8, 3 x uint16, 2 x uint8 = 20 bytes.
+// Layout is explicit: 2 x uint32, 4 x uint8, 4 x uint16 = 20 bytes.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
@@ -214,8 +214,7 @@ struct PropDef {
     std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
     std::uint16_t sizeYMm;          // 14
     std::uint16_t sizeZMm;          // 16
-    std::uint8_t  model;            // 18 строка kPropModels, 0xFF — примитив shape
-    std::uint8_t  pad19_;           // 19 explicit padding
+    std::uint16_t model;            // 18 строка kPropModels, 0xFFFF — примитив shape
 };
 static_assert(sizeof(PropDef) == 20, "PropDef must stay a tight 20-byte row");
 static_assert(alignof(PropDef) == 4);

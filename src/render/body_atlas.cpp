@@ -290,15 +290,12 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
     }
     // Потолок слоёв проверяем ДО vkCreateImage: иначе VK_TRY внутри create_image
     // ронял весь MaterialTextures, а не заменял атлас заглушкой 1x1
-    if (good && (tex->numLayers > kMaxAtlasLayers ||
-                 (dev.props.limits.maxImageArrayLayers > 0u &&
-                  tex->numLayers > dev.props.limits.maxImageArrayLayers))) {
+    if (good && dev.props.limits.maxImageArrayLayers > 0u &&
+        tex->numLayers > dev.props.limits.maxImageArrayLayers) {
         std::fprintf(stderr,
-                     "[body-atlas] %s: слоёв %u > потолка %u (лимит устройства "
-                     "%u) — тела рисуются цветом Renderable, перегенерируй "
-                     "tools/gen_mesh_pack.py\n",
-                     path.c_str(), tex->numLayers, kMaxAtlasLayers,
-                     dev.props.limits.maxImageArrayLayers);
+                     "[body-atlas] %s: слоёв %u > предела видеокарты %u — тела и вещи "
+                     "рисуются цветом Renderable\n",
+                     path.c_str(), tex->numLayers, dev.props.limits.maxImageArrayLayers);
         good = false;
     }
     std::uint32_t w = 1, h = 1, layers = 1;

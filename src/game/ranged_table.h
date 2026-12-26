@@ -26,11 +26,11 @@ struct RangedDef {
     ActionId action;
     ProjType projType;
     // 10  строка props.csv того, что летит
-    std::uint8_t projProp;
-    // 11  0, or 1..255 (0.1..25.5 s)
+    std::uint16_t projProp;
+    // 12  0, or 1..255 (0.1..25.5 s)
     std::uint8_t fuseDs;
 };
-static_assert(sizeof(RangedDef) == 12, "RangedDef must stay a tight 12-byte row");
+static_assert(sizeof(RangedDef) == 14, "RangedDef must stay a tight 14-byte row");
 static_assert(alignof(RangedDef) == 2);
 static_assert(std::is_trivially_copyable_v<RangedDef>);
 

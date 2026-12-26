@@ -68,14 +68,14 @@ struct MobDef {
     std::uint16_t visE3;
     std::uint16_t widthMm;
     std::uint16_t heightMm;
-    // 46  строка props.csv снаряда, 255 — не стреляет
-    std::uint8_t projProp;
+    // 46  строка props.csv снаряда, 0xFFFF — не стреляет
+    std::uint16_t projProp;
     std::uint8_t darkPct;
-    // 48  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
+    // 49  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
     std::uint8_t climbPct;
-    // 49  строка factions.csv
+    // 50  строка factions.csv
     std::uint8_t faction;
-    // 50  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
+    // 51  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
     std::uint8_t attr[8];
     // 60  маска строк perks.csv
     std::uint32_t perks[12];
@@ -85,7 +85,7 @@ struct MobDef {
     std::uint16_t psi;
 };
 static_assert(sizeof(MobDef) == 116 && offsetof(MobDef, perks) == 60,
-              "MobDef: 57 байт с двумя выравниваниями, маска, груз, бег и пси");
+              "MobDef: 58 байт с двумя выравниваниями, маска, груз, бег и пси");
 static_assert(offsetof(MobDef, massG) == 28 && offsetof(MobDef, lootProfile) == 32,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

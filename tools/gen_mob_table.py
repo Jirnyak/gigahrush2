@@ -57,7 +57,7 @@ def loot_profile(r, i, profile_index):
     tok = (r.get("loot") or "").strip()
     if not tok and not (r.get("brain") or "").strip():
         # сумку записи наполняет её профиль, а не вид тела
-        return MOB_NO_PROJ
+        return MOB_NO_LOOT
     if tok not in profile_index:
         die("row %d (%s): loot %r is not an id in data/loot_profiles.csv"
             % (i, r["id"], tok))
@@ -272,7 +272,8 @@ def main():
 
 
 MOB_ACTS_MAX = 3
-MOB_NO_PROJ = 255
+MOB_NO_PROJ = 0xFFFF
+MOB_NO_LOOT = 255
 
 
 def mob_proj(r, i, prop_index, shoots):
@@ -286,7 +287,7 @@ def mob_proj(r, i, prop_index, shoots):
     if name not in prop_index:
         die("row %d (%s): proj %r is not an id in props.csv" % (i, r["id"], name))
     if prop_index[name] >= MOB_NO_PROJ:
-        die("row %d (%s): proj %r has index %d — MobDef keeps a uint8"
+        die("row %d (%s): proj %r has index %d — MobDef keeps a uint16"
             % (i, r["id"], name, prop_index[name]))
     return prop_index[name]
 # ИИ моба читает две доставки: контакт (удар вплотную) и снаряд (выстрел из полосы)

@@ -36,7 +36,7 @@ VALID_SHAPES = {
 # Форма «Model»: модель assets/models/props/<id>.glb строки с тем же id (bodies.md
 # «Формат для авторов»); порядок и габарит моделей — дверь read_prop_models каталога.
 MODEL_SHAPE = "Model"
-NO_MODEL = 0xFF
+NO_MODEL = 0xFFFF
 
 MAT_CSV = os.path.join(REPO, "data", "materials.csv")
 
@@ -107,7 +107,7 @@ def main():
     mat_ids = load_material_ids()
     models = {m[0]: (k, m[4]) for k, m in enumerate(gen_mesh_pack.read_prop_models())}
     if len(models) >= NO_MODEL:
-        die("моделей вещей %d — PropDef держит номер в uint8" % len(models))
+        die("моделей вещей %d — PropDef держит номер в uint16" % len(models))
     with open(PROPS_CSV, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
         header = set(reader.fieldnames or ())
@@ -195,11 +195,11 @@ def main():
             die("%r: fill_kg %.3f kg heavier than the whole prop (mass_g %d g)"
                 % (sid, fill_g / 1000.0, massG))
         # Layout: 2 uint32 (massG, fillG), 4 uint8 (shape, matId, fillMatId,
-        # pad11_), 3 uint16 (size*3), 2 uint8 (model, pad19_) = 20 bytes.
+        # pad11_), 4 uint16 (size*3, model) = 20 bytes.
         # Смысл (interact/verbs/craft_station) уехал в data/interactables.csv (П4б-г).
         defs.append(
             "    // [%d] %s\n"
-            "    PropDef{ %d, %d, %d, %d, %d, 0, %d, %d, %d, %d, 0 }," % (
+            "    PropDef{ %d, %d, %d, %d, %d, 0, %d, %d, %d, %d }," % (
                 i, sid,
                 massG,
                 fill_g,
@@ -270,7 +270,7 @@ BODY_H = """// POD model row. shape is the PropShape ordinal (render/prop_mesh.h
 // (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
 // «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
 // (кг наполнения со скоростью `material_blast_mps`), атомы — лишь квант пролива.
-// Layout is explicit: 2 x uint32, 4 x uint8, 3 x uint16, 2 x uint8 = 20 bytes.
+// Layout is explicit: 2 x uint32, 4 x uint8, 4 x uint16 = 20 bytes.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
@@ -281,8 +281,7 @@ struct PropDef {
     std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
     std::uint16_t sizeYMm;          // 14
     std::uint16_t sizeZMm;          // 16
-    std::uint8_t  model;            // 18 строка kPropModels, 0xFF — примитив shape
-    std::uint8_t  pad19_;           // 19 explicit padding
+    std::uint16_t model;            // 18 строка kPropModels, 0xFFFF — примитив shape
 };
 static_assert(sizeof(PropDef) == 20, "PropDef must stay a tight 20-byte row");
 static_assert(alignof(PropDef) == 4);
