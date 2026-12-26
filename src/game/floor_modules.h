@@ -16,24 +16,6 @@
 #include "game/floors/padic/padic.h"
 #include "game/floors/blame/blame.h"
 #include "game/floors/khrushi/khrushi.h"
-#include "game/floors/boiler/boiler.h"
-#include "game/floors/collector/collector.h"
-#include "game/floors/archive/archive.h"
-#include "game/floors/depot/depot.h"
-#include "game/floors/hydroponics/hydroponics.h"
-#include "game/floors/conduit/conduit.h"
-#include "game/floors/infirmary/infirmary.h"
-#include "game/floors/substation/substation.h"
-#include "game/floors/bazaar/bazaar.h"
-#include "game/floors/slaughterhouse/slaughterhouse.h"
-#include "game/floors/metro/metro.h"
-#include "game/floors/reactor/reactor.h"
-#include "game/floors/vent_tower/vent_tower.h"
-#include "game/floors/laundry/laundry.h"
-#include "game/floors/cantina/cantina.h"
-#include "game/floors/clinic_lab/clinic_lab.h"
-#include "game/floors/cryo_vault/cryo_vault.h"
-#include "game/floors/hub_zero/hub_zero.h"
 
 namespace giga::game {
 
@@ -71,78 +53,6 @@ inline constexpr FloorModuleRow kFloorModules[] = {
     FloorModuleRow{FloorKind::Khrushi, generate_khrushi_floor, khrushi_declare_rules,
                    khrushi_apply_rules, khrushi_rooms, khrushi_doorways, khrushi_place,
                    khrushi_bake_antourage, khrushi_points, kKhrushiGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Boiler, generate_boiler_floor, boiler_declare_rules,
-                   boiler_apply_rules, boiler_rooms, boiler_doorways, boiler_place,
-                   nullptr, boiler_points, kBoilerGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Collector, generate_collector_floor, collector_declare_rules,
-                   collector_apply_rules, collector_rooms, collector_doorways, collector_place,
-                   nullptr, collector_points, kCollectorGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Archive, generate_archive_floor, archive_declare_rules,
-                   archive_apply_rules, archive_rooms, archive_doorways, archive_place,
-                   nullptr, archive_points, kArchiveGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Depot, generate_depot_floor, depot_declare_rules,
-                   depot_apply_rules, depot_rooms, depot_doorways, depot_place,
-                   nullptr, depot_points, kDepotGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Hydroponics, generate_hydroponics_floor, hydroponics_declare_rules,
-                   hydroponics_apply_rules, hydroponics_rooms, hydroponics_doorways, hydroponics_place,
-                   nullptr, hydroponics_points, kHydroponicsGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Conduit, generate_conduit_floor, conduit_declare_rules,
-                   conduit_apply_rules, conduit_rooms, conduit_doorways, conduit_place,
-                   nullptr, conduit_points, kConduitGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Infirmary, generate_infirmary_floor, infirmary_declare_rules,
-                   infirmary_apply_rules, infirmary_rooms, infirmary_doorways, infirmary_place,
-                   nullptr, infirmary_points, kInfirmaryGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Substation, generate_substation_floor, substation_declare_rules,
-                   substation_apply_rules, substation_rooms, substation_doorways, substation_place,
-                   nullptr, substation_points, kSubstationGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Bazaar, generate_bazaar_floor, bazaar_declare_rules,
-                   bazaar_apply_rules, bazaar_rooms, bazaar_doorways, bazaar_place,
-                   nullptr, bazaar_points, kBazaarGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Slaughterhouse, generate_slaughterhouse_floor, slaughterhouse_declare_rules,
-                   slaughterhouse_apply_rules, slaughterhouse_rooms, slaughterhouse_doorways, slaughterhouse_place,
-                   nullptr, slaughterhouse_points, kSlaughterhouseGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Metro, generate_metro_floor, metro_declare_rules,
-                   metro_apply_rules, metro_rooms, metro_doorways, metro_place,
-                   nullptr, metro_points, kMetroGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Reactor, generate_reactor_floor, reactor_declare_rules,
-                   reactor_apply_rules, reactor_rooms, reactor_doorways, reactor_place,
-                   nullptr, reactor_points, kReactorGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Vent_tower, generate_vent_tower_floor, vent_tower_declare_rules,
-                   vent_tower_apply_rules, vent_tower_rooms, vent_tower_doorways, vent_tower_place,
-                   nullptr, vent_tower_points, kVent_towerGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Laundry, generate_laundry_floor, laundry_declare_rules,
-                   laundry_apply_rules, laundry_rooms, laundry_doorways, laundry_place,
-                   nullptr, laundry_points, kLaundryGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Cantina, generate_cantina_floor, cantina_declare_rules,
-                   cantina_apply_rules, cantina_rooms, cantina_doorways, cantina_place,
-                   nullptr, cantina_points, kCantinaGravity,
-                   material_row("door_steel"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Clinic_lab, generate_clinic_lab_floor, clinic_lab_declare_rules,
-                   clinic_lab_apply_rules, clinic_lab_rooms, clinic_lab_doorways, clinic_lab_place,
-                   nullptr, clinic_lab_points, kClinic_labGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Cryo_vault, generate_cryo_vault_floor, cryo_vault_declare_rules,
-                   cryo_vault_apply_rules, cryo_vault_rooms, cryo_vault_doorways, cryo_vault_place,
-                   nullptr, cryo_vault_points, kCryo_vaultGravity,
-                   material_row("door_hermetic"), material_row("concrete")},
-    FloorModuleRow{FloorKind::Hub_zero, generate_hub_zero_floor, hub_zero_declare_rules,
-                   hub_zero_apply_rules, hub_zero_rooms, hub_zero_doorways, hub_zero_place,
-                   nullptr, hub_zero_points, kHub_zeroGravity,
                    material_row("door_steel"), material_row("concrete")},
 };
 GIGA_TABLE_BY_ENUM(kFloorModules, &FloorModuleRow::kind, FloorKind::Count);

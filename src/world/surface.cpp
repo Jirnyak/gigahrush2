@@ -84,8 +84,8 @@ bool cell_full_solid(const World& w, int cx, int cy, int cz) {
 
 }
 
-SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
-                            std::uint8_t face) {
+static SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
+                                   std::uint8_t face) {
     SurfaceFace out;
     out.cx = wrap_macro(cx);
     out.cy = wrap_macro(cy);

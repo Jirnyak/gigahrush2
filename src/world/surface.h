@@ -120,9 +120,6 @@ inline SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
     return a;
 }
 
-SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
-                            std::uint8_t face);
-
 bool floor_standable(const World& w, int x, int y, int z);
 
 }

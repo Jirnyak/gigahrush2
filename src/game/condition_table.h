@@ -12,42 +12,27 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 217;
+inline constexpr std::size_t kCondCount = 100;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile: ловкость не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Partner, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 341u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_broke: у собеседника нет ни рубля
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile_4: ловкость не ниже 4
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile_6: ловкость не ниже 6
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // strong_2: сила не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // strong_4: сила не ниже 4
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // strong_6: сила не ниже 6
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // smart_2: интеллект не ниже 2
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // smart_4: интеллект не ниже 4
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // smart_6: интеллект не ниже 6
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 2, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // str_agi_2: сила и ловкость не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // str_agi_4: сила и ловкость не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // agi_int_2: ловкость и интеллект не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // agi_int_4: ловкость и интеллект не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // str_int_3: сила и интеллект не ниже 3
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_water: по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше двух
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 195u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // no_gasmask: на теле нет надетого противогаза ИП-4: газовые и споровые эффекты бьют в полную силу
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 195u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_gasmask: на теле надет противогаз ИП-4
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 33u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_liquidator_armor: на теле надета броня ликвидатора
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 195u}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 33u}}, CondAtom{}, CondAtom{}}},  // no_chem_gear: у тела нет ни противогаза ИП-4 ни брони ликвидатора
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 18, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_toxic_gas: хотя бы одна из трёх выборок тела в удушливом газе
-    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 18, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 195u}}, CondAtom{}, CondAtom{}}},  // in_toxic_gas_unmasked: тело в удушливом газе без противогаза ИП-4
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_smoke: хотя бы одна из трёх выборок тела в дыму
-    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 195u}}, CondAtom{}, CondAtom{}}},  // in_smoke_unmasked: тело в дыму без противогаза ИП-4
     CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_hermetic: тело находится в гермозоне
     CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_active: на этаже идёт вызываемая аномалия (самосбор)
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_2: выносливость не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_4: выносливость не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_2: живучесть не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_4: живучесть не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_2: воля не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_4: воля не ниже 4
     CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_warning: на этаже идёт вызываемая аномалия; сирена станет своей строкой аномалий — тогда условие назовёт её
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 141u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_flashlight: в слоте инструмента держится фонарик
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 433u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_wrench: в руках гаечный ключ слесаря
@@ -55,11 +40,9 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 14, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_workshop: тело находится в комнате с верстаком или мастерской
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_medbay: тело находится в комнате медпоста или санитарного пункта
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 23, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_acid: хотя бы одна из трёх выборок тела в кислоте
-    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 23, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 33u}}, CondAtom{}, CondAtom{}}},  // in_acid_unprotected: тело в кислоте без бронекомбинезона ликвидатора
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 26, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_fire: хотя бы одна из трёх выборок тела в открытом огне
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 34, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_methane: хотя бы одна из трёх выборок тела в облаке метана
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_work_room: тело находится в рабочей комнате (терминал или пост)
-    CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_kitchen: тело находится на кухне или у плиты
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 6, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_storage: тело находится в кладовой или хранилище
     CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_aftermath: на этаже идёт вызываемая аномалия; фазы отбоя у аномалии нет
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 445u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_pipe_wrench: в руках тяжёлый трубный ключ слесаря
@@ -68,102 +51,17 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 450u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_soldering_iron: в руках паяльник ЭПСН-40
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 30u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_cultist_robe: на теле надета ряса культиста
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 31u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_heavy_armor: на теле надета тяжёлая штурмовая броня
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 28u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_archive_permit: в сумке есть допуск в архив
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 418u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_valve_tag: в сумке есть бирка вентиля теплотрассы
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 117u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_diver_tag: в сумке есть бирка водолазного маршрута
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 226u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_manometer: в сумке есть манометр давления
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 88u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_circuit_board: в сумке есть микросхема с реле
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 306u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_pump_impeller: в сумке есть крыльчатка насоса
-    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_citizen: собеседник из жильцов
-    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_liquidator: собеседник из ликвидаторов
-    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_cultist: собеседник из культистов
-    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_scientist: собеседник из научных
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_2: харизма не ниже 2
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // int_wil_3: интеллект и воля не ниже 3
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // end_vit_3: выносливость и живучесть не ниже 3
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 464u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ai2_medkit: в сумке есть аптечка АИ-2
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 465u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ammonia: в сумке есть ампулы нашатыря
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 459u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_epoxy_kit: в сумке есть комплект эпоксидки ЭДП
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 311u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_radio: в руках полевая рация
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 144u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_fog_detector: в руках детектор тумана
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 343u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_samosbor_schedule: в сумке есть график тревог ГО
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 314u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_rail_pass: в сумке есть пропуск в путевое депо
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 317u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_rail_switch: в сумке есть рукоять стрелочного перевода
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 390u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_spore_print: в сумке есть споровый слепок
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 398u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_substrate: в сумке есть мешок субстрата
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 456u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_starter_coil: в сумке есть пускатель ПМЕ-211
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 354u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_veretar_sand: в сумке есть герметичный белый песок Веретара
     CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // in_hermetic_samosbor: тело в гермозоне во время вызываемой аномалии (самосбора)
-    CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_nest_room: тело находится в комнате с логовом тварей
-    CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_wild: собеседник из диких
-    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 20, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_friendly: собеседник относится дружелюбно (отношение не ниже 20)
-    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 50, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_trusted: собеседник доверяет говорящему (отношение не ниже 50)
-    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, true, 0, -10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_hostile: собеседник враждебен (отношение ниже -10)
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_healer: летопись помнит помощь лечением другому телу
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 12, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_killer: летопись помнит убийство другого тела
-    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_robber: собеседник помнит за говорящим долг; кражу от драки его память не отличает
-    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_brawler: собеседник помнит за говорящим долг; драку от кражи его память не отличает
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, true, 12, 1, ObjectRef{}}, CondAtom{CondAtomKind::Debt, CondRole::Partner, true, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // deed_clean_hands: в летописи нет убийства и собеседник не помнит за говорящим долга
-    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv5: уровень говорящего не ниже 5
-    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv10: уровень говорящего не ниже 10
-    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 66, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_samosbor_vet: у тела взят перк Ветеран Самосбора 1
-    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 241, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_acid_diver: у тела взят перк Дренажный водолаз 1
-    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 244, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_archive_sysop: у тела взят перк Оператор ЭВМ 1
-    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 238, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_boiler_stoker: у тела взят перк Кочегар теплоузла 1
-    CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 106, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_field_paramedic: у тела взят перк Врач-фельдшер 1
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 471u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_khrushi: в сумке есть записка жильца Хрущей
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 472u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_boiler: в сумке есть рапорт смены Котельной
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 473u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_archive: в сумке есть опись потерь Архива
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 474u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_collector: в сумке есть заметка обходчика Коллектора
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 475u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_hydro: в сумке есть приказ карантина Гидропоники
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 476u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_infirmary: в сумке есть журнал приёма Санчасти
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 477u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_substation: в сумке есть журнал дуги Подстанции
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 478u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_depot: в сумке есть накладная Депо
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 479u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_padic: в сумке есть меловая памятка Падика
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 480u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_note_blame: в сумке есть шифровка реле Перехода
-    CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 70, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // high_reputation_ally: собеседник своих принимает по высшему разряду (отношение не ниже 70) — редкий слух и скидка в герме
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 37u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_axe: в руках пожарный топор
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 214u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_liquidator_axe: в руках тяжёлый топор аварийной группы
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 481u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_seam_heart_clamp: на теле Сердечный Зажим Шва — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 482u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_veretar_lens: на теле Глазница Веретара — Дар Шва
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 483u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_copper_anchor_belt: на теле Медный Якорь Ликвидатора — Дар Шва
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 246u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_contraband_manifest: в сумке есть ведомость утечки НИИ для контрабандной доставки
-    CondDef{{CondAtom{CondAtomKind::ChronicleFloor, CondRole::World, false, 16, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_recent: факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
-    CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // siren_howling: сирена воет, пока на этаже идёт вызываемая аномалия
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_4: харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_6: харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // fast_2: скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // fast_4: скорость не ниже 4: обгон волны на переходе и приоритетный сбор на отбое
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // fast_6: скорость не ниже 6: рекордный проход сквозь аварийные шлюзы
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_6: воля не ниже 6: полная выдержка у старых швов и при ношении Даров Шва
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_6: выносливость не ниже 6: марш сквозь газ кислоту и глубокий минус без срыва
-    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 6, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_6: живучесть не ниже 6: устойчивость организма в очагах биозаражения вивария
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 153u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_frozen_slime_core: в сумке есть замороженное ядро слизи из Криосвода
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 300u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_psi_stabilizer: в сумке есть ПСИ-стабилизатор НИИ для вывода из срыва
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 23u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_anti_spore_inhaler_2: в сумке не меньше двух противоспоровых ингаляторов
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 329u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_relay_diagram: в сумке есть схема реле перепада давления с Вентбашни или из Перехода
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 114u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_decon_fluid_2: в сумке не меньше двух канистр обеззараживающей жидкости
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 3, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 5u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_alkali_powder_3: в сумке не меньше трёх пакетов щёлочной присыпки из Прачечной
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 3, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 219u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_liquidator_ration_3: в сумке не меньше трёх чёрных сухпаев ликвидатора из Столовой
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 403u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_technical_spirit_2: в сумке не меньше двух бутылей технического спирта
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 158u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_gasmask_filter: в сумке есть сухой сменный фильтр противогаза ИП-4
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 157u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_gas_sample_ampoule: в сумке есть запаянная ампула газовой пробы из Перехода или Вивария
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 52u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_blueprint_t3: в сумке есть закрытая папка глубинных чертежей из Криосвода или Реактора
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 225u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_pistol: в слоте хвата держится пистолет ПМ или револьвер
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 361u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_shotgun: в слоте хвата держится обрез или дробовик
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 3u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_rifle: в слоте хвата держится нарезной автомат
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 199u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_karkaroff: в слоте хвата держится пистолет Каркарова
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 86u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_chizh: в слоте хвата держится помповый дробовик ЧИЖ-3
-    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 129u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // armed_firearm_eralash: в слоте хвата держится автомат Ералашникова
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 158u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // no_spare_filter: в сумке нет запасного сухого фильтра для ИП-4
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 423u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_water_bottle: в сумке есть бутылка чистой воды
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 423u}}, CondAtom{CondAtomKind::Bag, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 138u}}, CondAtom{}, CondAtom{}}},  // no_water_bottle: в сумке нет ни обычной ни фильтрованной воды
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 141u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_flashlight: в сумке есть фонарик
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 2, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 120u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_duct_tape_2: в сумке не меньше двух мотков изоленты
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 90u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_cleaning_kit: в сумке есть чистящий комплект
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 50u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_blueprint_t1: в сумке есть папка чертежей базового ремонта
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 13u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_ammo_coupon_9mm: в сумке есть патронный корешок на девять миллиметров
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 186u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_homemade_ammo_manual: в сумке есть инструкция кустарных патронов
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 274u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_plasma: в слоте хвата держится магнитоплазменный излучатель
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Row, RowTable::Items, 0, 159u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_gauss: в слоте хвата держится рельсотрон Гаусса
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // str_10: сила не ниже 10: порог для старших силовых перков
@@ -216,58 +114,28 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_cha_2: уровень 3 и выше; харизма не ниже 2
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 3, ObjectRef{}}, CondAtom{}}},  // lv5_int_wil_3: уровень 5 и выше; интеллект не ниже 3, воля не ниже 3
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_smart_6: уровень 3 и выше; интеллект не ниже 6
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_olga: запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_olga: собеседник — анкета olga_medic (врач Ольга Дмитриевна)
-    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_owes: собеседник должен говорящему
-    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // owes_partner: говорящий должен собеседнику: отнял у него или у дорогого ему и не вернул
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_yakov: запись — анкета yakov_master (мастер Яков Давидович): точка мастерской этажа 0 ставит под неё тело
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_yakov: собеседник — анкета yakov_master (мастер Яков Давидович)
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_viktor: запись — анкета viktor_seeker (Виктор Стрельников): точка архива ставит под неё тело
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_viktor: собеседник — анкета viktor_seeker (Виктор Стрельников)
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_mother_khrushi: запись — анкета mother_khrushi (Нина Степанова): точка квартиры пролога Коммуналки
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_mother_khrushi: собеседник — анкета mother_khrushi (Нина Степанова)
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_chief_ministry: запись — анкета chief_ministry (Аркадий Воронцов): точка кабинета пролога Министерства
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_chief_ministry: собеседник — анкета chief_ministry (Аркадий Воронцов)
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_sergeant_garrison: запись — анкета sergeant_garrison (Семён Крылов): точка поста пролога Казарма
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_sergeant_garrison: собеседник — анкета sergeant_garrison (Семён Крылов)
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 6, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_supervisor_nii: запись — анкета supervisor_nii (Елена Громова): точка лаборатории пролога НИИ
-    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 6, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_supervisor_nii: собеседник — анкета supervisor_nii (Елена Громова)
+    CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_mother_khrushi: запись — анкета mother_khrushi (Нина Степанова): точка квартиры пролога Коммуналки
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "own_item",
     "agile",
-    "partner_broke",
-    "agile_4",
-    "agile_6",
     "strong_2",
-    "strong_4",
-    "strong_6",
     "smart_2",
     "smart_4",
-    "smart_6",
     "str_agi_2",
-    "str_agi_4",
     "agi_int_2",
-    "agi_int_4",
     "str_int_3",
     "in_water",
-    "no_gasmask",
     "wearing_gasmask",
     "wearing_liquidator_armor",
-    "no_chem_gear",
     "in_toxic_gas",
-    "in_toxic_gas_unmasked",
     "in_smoke",
-    "in_smoke_unmasked",
     "in_hermetic",
     "samosbor_active",
     "enduring_2",
-    "enduring_4",
     "vital_2",
-    "vital_4",
     "willful_2",
-    "willful_4",
     "samosbor_warning",
     "holding_flashlight",
     "holding_wrench",
@@ -275,11 +143,9 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "in_workshop",
     "in_medbay",
     "in_acid",
-    "in_acid_unprotected",
     "in_fire",
     "in_methane",
     "in_work_room",
-    "in_kitchen",
     "in_storage",
     "samosbor_aftermath",
     "holding_pipe_wrench",
@@ -288,102 +154,17 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "holding_soldering_iron",
     "wearing_cultist_robe",
     "wearing_heavy_armor",
-    "has_archive_permit",
-    "has_valve_tag",
-    "has_diver_tag",
-    "has_manometer",
-    "has_circuit_board",
-    "has_pump_impeller",
-    "partner_citizen",
-    "partner_liquidator",
-    "partner_cultist",
-    "partner_scientist",
     "cha_2",
-    "int_wil_3",
-    "end_vit_3",
-    "has_ai2_medkit",
-    "has_ammonia",
-    "has_epoxy_kit",
-    "has_radio",
-    "has_fog_detector",
-    "has_samosbor_schedule",
-    "has_rail_pass",
-    "has_rail_switch",
-    "has_spore_print",
-    "has_substrate",
-    "has_starter_coil",
-    "has_veretar_sand",
     "in_hermetic_samosbor",
-    "in_nest_room",
-    "partner_wild",
-    "partner_friendly",
-    "partner_trusted",
-    "partner_hostile",
-    "deed_healer",
-    "deed_killer",
-    "deed_robber",
-    "deed_brawler",
-    "deed_clean_hands",
-    "veteran_lv5",
-    "veteran_lv10",
-    "perk_samosbor_vet",
-    "perk_acid_diver",
-    "perk_archive_sysop",
-    "perk_boiler_stoker",
-    "perk_field_paramedic",
-    "has_note_khrushi",
-    "has_note_boiler",
-    "has_note_archive",
-    "has_note_collector",
-    "has_note_hydro",
-    "has_note_infirmary",
-    "has_note_substation",
-    "has_note_depot",
-    "has_note_padic",
-    "has_note_blame",
-    "high_reputation_ally",
     "holding_axe",
     "holding_liquidator_axe",
     "wearing_seam_heart_clamp",
     "wearing_veretar_lens",
     "wearing_copper_anchor_belt",
-    "has_contraband_manifest",
-    "samosbor_recent",
-    "siren_howling",
-    "cha_4",
-    "cha_6",
     "fast_2",
-    "fast_4",
-    "fast_6",
-    "willful_6",
-    "enduring_6",
-    "vital_6",
-    "has_frozen_slime_core",
-    "has_psi_stabilizer",
-    "has_anti_spore_inhaler_2",
-    "has_relay_diagram",
-    "has_decon_fluid_2",
-    "has_alkali_powder_3",
-    "has_liquidator_ration_3",
-    "has_technical_spirit_2",
-    "has_gasmask_filter",
-    "has_gas_sample_ampoule",
-    "has_blueprint_t3",
     "armed_firearm_pistol",
-    "armed_firearm_shotgun",
     "armed_firearm_rifle",
-    "armed_firearm_karkaroff",
     "armed_firearm_chizh",
-    "armed_firearm_eralash",
-    "no_spare_filter",
-    "has_water_bottle",
-    "no_water_bottle",
-    "has_flashlight",
-    "has_duct_tape_2",
-    "has_cleaning_kit",
-    "has_blueprint_t1",
-    "has_ammo_coupon_9mm",
-    "has_homemade_ammo_manual",
     "holding_plasma",
     "holding_gauss",
     "str_10",
@@ -436,22 +217,7 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "lv3_cha_2",
     "lv5_int_wil_3",
     "lv3_smart_6",
-    "is_olga",
-    "partner_is_olga",
-    "partner_owes",
-    "owes_partner",
-    "is_yakov",
-    "partner_is_yakov",
-    "is_viktor",
-    "partner_is_viktor",
     "is_mother_khrushi",
-    "partner_is_mother_khrushi",
-    "is_chief_ministry",
-    "partner_is_chief_ministry",
-    "is_sergeant_garrison",
-    "partner_is_sergeant_garrison",
-    "is_supervisor_nii",
-    "partner_is_supervisor_nii",
 }};
 
 } // namespace giga::game

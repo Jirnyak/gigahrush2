@@ -178,6 +178,10 @@ def sync(cache, tree):
         fresh = [p for p, v in new.items() if old.get(p) != v or not os.path.lexists(os.path.join(src, p))]
         if fresh:
             extract(tree, fresh, src)
+        # Git пустых папок не знает, а гейт видит в оставшейся папке модуль без строки
+        for cur, _, _ in os.walk(src, topdown=False):
+            if cur != src and not os.listdir(cur):
+                os.rmdir(cur)
         changed, removed = len(fresh), len(stale)
     json.dump(new, open(manifest_path, "w", encoding="utf-8"))
     return src, changed, removed

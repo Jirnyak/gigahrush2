@@ -43,7 +43,7 @@
 |  - Toroidal 3D wrapping on X/Y/Z axes                                   |
 |  - Destructible materials & transitions (burn, acid, detach/rubble)     |
 |  - Samosbor waves, StandField/ZoneNav baking & 4 elevator shafts (2x2)  |
-|  - 21 floor modules under src/game/floors/: the core hands a module     |
+|  - 3 floor modules under src/game/floors/: the core hands a module      |
 |    a bare torus with 2x2 lifts; the module writes everything else in    |
 |    core words (tools/module_words.txt)                                  |
 +-------------------------------------------------------------------------+
@@ -101,7 +101,6 @@
 ### 8. Render, 3D Assets, Acoustics & Visual QA
 - **Vulkan / MoltenVK Renderer & PBR Materials:** 37 2K PBR material sets (`data/textures.csv`, `tex_mip_skip` support for 2K/1K/512 VRAM profiles), 43 `.glb` prop/weapon models (CC0, `assets/models/props/PROVENANCE.csv`) + modular humanoid segment `.glb` meshes (`assets/models/`), Soviet CRT UI (`src/render/crt_style.h`, `assets/fonts/JetBrainsMono-Regular.ttf`), and in-world terminal network **ХРУЩНЕТ // БЛОК-БОРДА** (`assets/lore/bloknet_board.tsv`).
 - **Acoustics (`SoundField` & Data-Driven Cues):** 158 audio assets (`data/sounds/` — 138 WAV world cues + 20 OGG soundscapes) routed through `data/sounds.csv`, `data/sound_cues.csv`, per-material footsteps/impacts (`materials.csv`), speed-of-sound delay, wall/corner dB attenuation, and `absorb_e3` acoustic node decay.
-- **Automated Visual QA:** Multi-scene Vulkan showcase & telemetry harness (`tools/capture_showcase.py`).
 
 ---
 
@@ -120,7 +119,7 @@
 - **marko1olo** — **Producer, Content & Technical Art Lead** (data-driven content, 3D assets/props/textures, floor modules, voiceover pipeline, Windows builds & profiling, QA, Steam release).
 - **kodoku3d** — **Audio Director, Sound Designer & Composer** (`src/audio/`, sound design, acoustics, original music).
 
-**Floor modules (`src/game/floors/`):** 21 modules (`archive`, `bazaar`, `blame`, `boiler`, `cantina`, `clinic_lab`, `collector`, `conduit`, `cryo_vault`, `depot`, `hub_zero`, `hydroponics`, `infirmary`, `khrushi`, `laundry`, `metro`, `padic`, `reactor`, `slaughterhouse`, `substation`, `vent_tower`). Each compiles behind its own `#if !defined(GIGA_FLOOR_SELF_<name>) && !defined(GIGA_FLOOR_SEAM)` wall and may name only the words of `tools/module_words.txt` (`source_rules` gate `е2`). The core seeds nothing: lamps, stations, crates and networks are the module's own output (CANON S34 p.10).
+**Floor modules (`src/game/floors/`):** 3 modules (`blame`, `khrushi`, `padic`); the others are being rewritten in the present core language. Each compiles behind its own `#if !defined(GIGA_FLOOR_SELF_<name>) && !defined(GIGA_FLOOR_SEAM)` wall and may name only the words of `tools/module_words.txt` (`source_rules` gate `е2`). The core seeds nothing: lamps, stations, crates and networks are the module's own output (CANON S34 p.10).
 
 Specs 20 and 21 additionally carry a dated **what changed while this was being
 written** section: both subsystems were wired by a parallel session within the

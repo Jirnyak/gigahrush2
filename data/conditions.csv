@@ -1,37 +1,22 @@
 id,atoms,note
 own_item,bag:self:@item:1,предмет этого навеса (ключ своего замка) в сумке у открывающего
 agile,attr:self:agi:2,ловкость не ниже 2
-partner_broke,!bag:partner:ruble:1,у собеседника нет ни рубля
-agile_4,attr:self:agi:4,ловкость не ниже 4
-agile_6,attr:self:agi:6,ловкость не ниже 6
 strong_2,attr:self:str:2,сила не ниже 2
-strong_4,attr:self:str:4,сила не ниже 4
-strong_6,attr:self:str:6,сила не ниже 6
 smart_2,attr:self:int:2,интеллект не ниже 2
 smart_4,attr:self:int:4,интеллект не ниже 4
-smart_6,attr:self:int:6,интеллект не ниже 6
 str_agi_2,attr:self:str:2|attr:self:agi:2,сила и ловкость не ниже 2
-str_agi_4,attr:self:str:4|attr:self:agi:4,сила и ловкость не ниже 4
 agi_int_2,attr:self:agi:2|attr:self:int:2,ловкость и интеллект не ниже 2
-agi_int_4,attr:self:agi:4|attr:self:int:4,ловкость и интеллект не ниже 4
 str_int_3,attr:self:str:3|attr:self:int:3,сила и интеллект не ниже 3
 in_water,medium:self:water:2,по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше двух
-no_gasmask,!worn:self:ip4_gasmask:1,на теле нет надетого противогаза ИП-4: газовые и споровые эффекты бьют в полную силу
 wearing_gasmask,worn:self:ip4_gasmask:1,на теле надет противогаз ИП-4
 wearing_liquidator_armor,worn:self:armor_liquidator:1,на теле надета броня ликвидатора
-no_chem_gear,!worn:self:ip4_gasmask:1|!worn:self:armor_liquidator:1,у тела нет ни противогаза ИП-4 ни брони ликвидатора
 in_toxic_gas,medium:self:toxic_gas:1,хотя бы одна из трёх выборок тела в удушливом газе
-in_toxic_gas_unmasked,medium:self:toxic_gas:1|!worn:self:ip4_gasmask:1,тело в удушливом газе без противогаза ИП-4
 in_smoke,medium:self:smoke:1,хотя бы одна из трёх выборок тела в дыму
-in_smoke_unmasked,medium:self:smoke:1|!worn:self:ip4_gasmask:1,тело в дыму без противогаза ИП-4
 in_hermetic,room:self:hermetic:1,тело находится в гермозоне
 samosbor_active,anomaly:self:called:1,на этаже идёт вызываемая аномалия (самосбор)
 enduring_2,attr:self:end:2,выносливость не ниже 2
-enduring_4,attr:self:end:4,выносливость не ниже 4
 vital_2,attr:self:vit:2,живучесть не ниже 2
-vital_4,attr:self:vit:4,живучесть не ниже 4
 willful_2,attr:self:wil:2,воля не ниже 2
-willful_4,attr:self:wil:4,воля не ниже 4
 samosbor_warning,anomaly:self:called:1,на этаже идёт вызываемая аномалия; сирена станет своей строкой аномалий — тогда условие назовёт её
 holding_flashlight,worn:self:flashlight:1,в слоте инструмента держится фонарик
 holding_wrench,worn:self:wrench:1,в руках гаечный ключ слесаря
@@ -39,11 +24,9 @@ holding_crowbar,worn:self:crowbar:1,в руках тяжёлый лом
 in_workshop,offers:self:craft:1,тело находится в комнате с верстаком или мастерской
 in_medbay,offers:self:heal:1,тело находится в комнате медпоста или санитарного пункта
 in_acid,medium:self:acid:1,хотя бы одна из трёх выборок тела в кислоте
-in_acid_unprotected,medium:self:acid:1|!worn:self:armor_liquidator:1,тело в кислоте без бронекомбинезона ликвидатора
 in_fire,medium:self:fire:1,хотя бы одна из трёх выборок тела в открытом огне
 in_methane,medium:self:methane:1,хотя бы одна из трёх выборок тела в облаке метана
 in_work_room,offers:self:work:1,тело находится в рабочей комнате (терминал или пост)
-in_kitchen,offers:self:eat:1,тело находится на кухне или у плиты
 in_storage,offers:self:store:1,тело находится в кладовой или хранилище
 samosbor_aftermath,anomaly:self:called:1,на этаже идёт вызываемая аномалия; фазы отбоя у аномалии нет
 holding_pipe_wrench,worn:self:pipe_wrench:1,в руках тяжёлый трубный ключ слесаря
@@ -52,102 +35,17 @@ holding_bolt_cutter,worn:self:heavy_bolt_cutter:1,в руках аварийны
 holding_soldering_iron,worn:self:soldering_iron:1,в руках паяльник ЭПСН-40
 wearing_cultist_robe,worn:self:armor_cultist:1,на теле надета ряса культиста
 wearing_heavy_armor,worn:self:armor_heavy:1,на теле надета тяжёлая штурмовая броня
-has_archive_permit,bag:self:archive_access_permit:1,в сумке есть допуск в архив
-has_valve_tag,bag:self:valve_tag:1,в сумке есть бирка вентиля теплотрассы
-has_diver_tag,bag:self:diver_route_tag:1,в сумке есть бирка водолазного маршрута
-has_manometer,bag:self:manometer:1,в сумке есть манометр давления
-has_circuit_board,bag:self:circuit_board:1,в сумке есть микросхема с реле
-has_pump_impeller,bag:self:pump_impeller:1,в сумке есть крыльчатка насоса
-partner_citizen,faction:partner:citizens:1,собеседник из жильцов
-partner_liquidator,faction:partner:liquidators:1,собеседник из ликвидаторов
-partner_cultist,faction:partner:cultists:1,собеседник из культистов
-partner_scientist,faction:partner:scientists:1,собеседник из научных
 cha_2,attr:self:cha:2,харизма не ниже 2
-int_wil_3,attr:self:int:3|attr:self:wil:3,интеллект и воля не ниже 3
-end_vit_3,attr:self:end:3|attr:self:vit:3,выносливость и живучесть не ниже 3
-has_ai2_medkit,bag:self:ai2_medkit:1,в сумке есть аптечка АИ-2
-has_ammonia,bag:self:ammonia_ampoules:1,в сумке есть ампулы нашатыря
-has_epoxy_kit,bag:self:epoxy_resin_kit:1,в сумке есть комплект эпоксидки ЭДП
-has_radio,worn:self:radio:1,в руках полевая рация
-has_fog_detector,worn:self:fog_detector:1,в руках детектор тумана
-has_samosbor_schedule,bag:self:samosbor_alarm_schedule:1,в сумке есть график тревог ГО
-has_rail_pass,bag:self:rail_depot_pass:1,в сумке есть пропуск в путевое депо
-has_rail_switch,bag:self:rail_switch_handle:1,в сумке есть рукоять стрелочного перевода
-has_spore_print,bag:self:spore_print:1,в сумке есть споровый слепок
-has_substrate,bag:self:substrate_sack:1,в сумке есть мешок субстрата
-has_starter_coil,bag:self:magnetic_starter_coil:1,в сумке есть пускатель ПМЕ-211
-has_veretar_sand,bag:self:sealed_veretar_sand:1,в сумке есть герметичный белый песок Веретара
 in_hermetic_samosbor,room:self:hermetic:1|anomaly:self:called:1,тело в гермозоне во время вызываемой аномалии (самосбора)
-in_nest_room,room:self:nest:1,тело находится в комнате с логовом тварей
-partner_wild,faction:partner:wild:1,собеседник из диких
-partner_friendly,relation:partner::20,собеседник относится дружелюбно (отношение не ниже 20)
-partner_trusted,relation:partner::50,собеседник доверяет говорящему (отношение не ниже 50)
-partner_hostile,!relation:partner::-10,собеседник враждебен (отношение ниже -10)
-deed_healer,deed:self:heal:1,летопись помнит помощь лечением другому телу
-deed_killer,deed:self:kill:1,летопись помнит убийство другого тела
-deed_robber,debt:partner::1,собеседник помнит за говорящим долг; кражу от драки его память не отличает
-deed_brawler,debt:partner::1,собеседник помнит за говорящим долг; драку от кражи его память не отличает
-deed_clean_hands,!deed:self:kill:1|!debt:partner::1,в летописи нет убийства и собеседник не помнит за говорящим долга
-veteran_lv5,level:self::5,уровень говорящего не ниже 5
-veteran_lv10,level:self::10,уровень говорящего не ниже 10
-perk_samosbor_vet,perk:self:samosbor_vet_1:1,у тела взят перк Ветеран Самосбора 1
-perk_acid_diver,perk:self:acid_diver_1:1,у тела взят перк Дренажный водолаз 1
-perk_archive_sysop,perk:self:archive_sysop_1:1,у тела взят перк Оператор ЭВМ 1
-perk_boiler_stoker,perk:self:boiler_stoker_1:1,у тела взят перк Кочегар теплоузла 1
-perk_field_paramedic,perk:self:field_paramedic_1:1,у тела взят перк Врач-фельдшер 1
-has_note_khrushi,bag:self:note_khrushi_stair_stash:1,в сумке есть записка жильца Хрущей
-has_note_boiler,bag:self:note_boiler_valve_sabotage:1,в сумке есть рапорт смены Котельной
-has_note_archive,bag:self:note_archive_missing_shift:1,в сумке есть опись потерь Архива
-has_note_collector,bag:self:note_collector_acid_bypass:1,в сумке есть заметка обходчика Коллектора
-has_note_hydro,bag:self:note_hydro_quarantine_order:1,в сумке есть приказ карантина Гидропоники
-has_note_infirmary,bag:self:note_infirmary_box2:1,в сумке есть журнал приёма Санчасти
-has_note_substation,bag:self:note_substation_arc_log:1,в сумке есть журнал дуги Подстанции
-has_note_depot,bag:self:note_depot_dead_drop:1,в сумке есть накладная Депо
-has_note_padic,bag:self:note_padic_cult_chalk:1,в сумке есть меловая памятка Падика
-has_note_blame,bag:self:note_blame_relay_cipher:1,в сумке есть шифровка реле Перехода
-high_reputation_ally,relation:partner::70,собеседник своих принимает по высшему разряду (отношение не ниже 70) — редкий слух и скидка в герме
 holding_axe,worn:self:axe:1,в руках пожарный топор
 holding_liquidator_axe,worn:self:liquidator_axe:1,в руках тяжёлый топор аварийной группы
 wearing_seam_heart_clamp,worn:self:seam_heart_clamp:1,на теле Сердечный Зажим Шва — Дар Шва
 wearing_veretar_lens,worn:self:veretar_lens:1,на теле Глазница Веретара — Дар Шва
 wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медный Якорь Ликвидатора — Дар Шва
-has_contraband_manifest,bag:self:nii_contraband_manifest:1,в сумке есть ведомость утечки НИИ для контрабандной доставки
-samosbor_recent,chroniclefloor:world:anomaly:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
-siren_howling,anomaly:self:called:1,"сирена воет, пока на этаже идёт вызываемая аномалия"
-cha_4,attr:self:cha:4,харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
-cha_6,attr:self:cha:6,харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
 fast_2,attr:self:spd:2,скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады
-fast_4,attr:self:spd:4,скорость не ниже 4: обгон волны на переходе и приоритетный сбор на отбое
-fast_6,attr:self:spd:6,скорость не ниже 6: рекордный проход сквозь аварийные шлюзы
-willful_6,attr:self:wil:6,воля не ниже 6: полная выдержка у старых швов и при ношении Даров Шва
-enduring_6,attr:self:end:6,выносливость не ниже 6: марш сквозь газ кислоту и глубокий минус без срыва
-vital_6,attr:self:vit:6,живучесть не ниже 6: устойчивость организма в очагах биозаражения вивария
-has_frozen_slime_core,bag:self:frozen_slime_core:1,в сумке есть замороженное ядро слизи из Криосвода
-has_psi_stabilizer,bag:self:psi_stabilizer:1,в сумке есть ПСИ-стабилизатор НИИ для вывода из срыва
-has_anti_spore_inhaler_2,bag:self:anti_spore_inhaler:2,в сумке не меньше двух противоспоровых ингаляторов
-has_relay_diagram,bag:self:relay_diagram:1,в сумке есть схема реле перепада давления с Вентбашни или из Перехода
-has_decon_fluid_2,bag:self:decon_fluid:2,в сумке не меньше двух канистр обеззараживающей жидкости
-has_alkali_powder_3,bag:self:alkali_powder:3,в сумке не меньше трёх пакетов щёлочной присыпки из Прачечной
-has_liquidator_ration_3,bag:self:liquidator_ration:3,в сумке не меньше трёх чёрных сухпаев ликвидатора из Столовой
-has_technical_spirit_2,bag:self:technical_spirit:2,в сумке не меньше двух бутылей технического спирта
-has_gasmask_filter,bag:self:gasmask_filter:1,в сумке есть сухой сменный фильтр противогаза ИП-4
-has_gas_sample_ampoule,bag:self:gas_sample_ampoule:1,в сумке есть запаянная ампула газовой пробы из Перехода или Вивария
-has_blueprint_t3,bag:self:blueprint_t3_folder:1,в сумке есть закрытая папка глубинных чертежей из Криосвода или Реактора
 armed_firearm_pistol,worn:self:makarov:1,в слоте хвата держится пистолет ПМ или револьвер
-armed_firearm_shotgun,worn:self:shotgun:1,в слоте хвата держится обрез или дробовик
 armed_firearm_rifle,worn:self:ak47:1,в слоте хвата держится нарезной автомат
-armed_firearm_karkaroff,worn:self:karkarov_pistol:1,в слоте хвата держится пистолет Каркарова
 armed_firearm_chizh,worn:self:chizh3_shotgun:1,в слоте хвата держится помповый дробовик ЧИЖ-3
-armed_firearm_eralash,worn:self:eralashnikov_auto:1,в слоте хвата держится автомат Ералашникова
-no_spare_filter,!bag:self:gasmask_filter:1,в сумке нет запасного сухого фильтра для ИП-4
-has_water_bottle,bag:self:water:1,в сумке есть бутылка чистой воды
-no_water_bottle,!bag:self:water:1|!bag:self:filtered_water:1,в сумке нет ни обычной ни фильтрованной воды
-has_flashlight,bag:self:flashlight:1,в сумке есть фонарик
-has_duct_tape_2,bag:self:duct_tape:2,в сумке не меньше двух мотков изоленты
-has_cleaning_kit,bag:self:cleaning_kit:1,в сумке есть чистящий комплект
-has_blueprint_t1,bag:self:blueprint_t1_folder:1,в сумке есть папка чертежей базового ремонта
-has_ammo_coupon_9mm,bag:self:ammo_coupon_9mm:1,в сумке есть патронный корешок на девять миллиметров
-has_homemade_ammo_manual,bag:self:homemade_ammo_instruction:1,в сумке есть инструкция кустарных патронов
 holding_plasma,worn:self:plasma:1,в слоте хвата держится магнитоплазменный излучатель
 holding_gauss,worn:self:gauss:1,в слоте хвата держится рельсотрон Гаусса
 str_10,attr:self:str:10,сила не ниже 10: порог для старших силовых перков
@@ -200,19 +98,4 @@ lv3_int_wil_3,level:self::3|attr:self:int:3|attr:self:wil:3,"уровень 3 и
 lv3_cha_2,level:self::3|attr:self:cha:2,уровень 3 и выше; харизма не ниже 2
 lv5_int_wil_3,level:self::5|attr:self:int:3|attr:self:wil:3,"уровень 5 и выше; интеллект не ниже 3, воля не ниже 3"
 lv3_smart_6,level:self::3|attr:self:int:6,уровень 3 и выше; интеллект не ниже 6
-is_olga,persona:self:olga_medic:1,запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
-partner_is_olga,persona:partner:olga_medic:1,собеседник — анкета olga_medic (врач Ольга Дмитриевна)
-partner_owes,debt:self::1,собеседник должен говорящему
-owes_partner,debt:partner::1,говорящий должен собеседнику: отнял у него или у дорогого ему и не вернул
-is_yakov,persona:self:yakov_master:1,запись — анкета yakov_master (мастер Яков Давидович): точка мастерской этажа 0 ставит под неё тело
-partner_is_yakov,persona:partner:yakov_master:1,собеседник — анкета yakov_master (мастер Яков Давидович)
-is_viktor,persona:self:viktor_seeker:1,запись — анкета viktor_seeker (Виктор Стрельников): точка архива ставит под неё тело
-partner_is_viktor,persona:partner:viktor_seeker:1,собеседник — анкета viktor_seeker (Виктор Стрельников)
 is_mother_khrushi,persona:self:mother_khrushi:1,запись — анкета mother_khrushi (Нина Степанова): точка квартиры пролога Коммуналки
-partner_is_mother_khrushi,persona:partner:mother_khrushi:1,собеседник — анкета mother_khrushi (Нина Степанова)
-is_chief_ministry,persona:self:chief_ministry:1,запись — анкета chief_ministry (Аркадий Воронцов): точка кабинета пролога Министерства
-partner_is_chief_ministry,persona:partner:chief_ministry:1,собеседник — анкета chief_ministry (Аркадий Воронцов)
-is_sergeant_garrison,persona:self:sergeant_garrison:1,запись — анкета sergeant_garrison (Семён Крылов): точка поста пролога Казарма
-partner_is_sergeant_garrison,persona:partner:sergeant_garrison:1,собеседник — анкета sergeant_garrison (Семён Крылов)
-is_supervisor_nii,persona:self:supervisor_nii:1,запись — анкета supervisor_nii (Елена Громова): точка лаборатории пролога НИИ
-partner_is_supervisor_nii,persona:partner:supervisor_nii:1,собеседник — анкета supervisor_nii (Елена Громова)
