@@ -58,9 +58,6 @@ word_f32_set                 # мозг: resident
 
 # --- game/brain_face.h
 BrainSensed                  # мозг: beast,resident
-kInvestigateArriveRadius     # мозг: beast,resident
-kInvestigateDb               # мозг: beast,resident
-kPainDb                      # мозг: resident
 
 # --- game/brains/brain_window.h
 BrainBag                     # мозг: input,resident

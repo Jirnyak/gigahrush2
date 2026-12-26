@@ -19,7 +19,6 @@
 #include "game/light_vis_bake.h"
 #include "game/look.h"
 #include "game/mob_table.h"
-#include "game/noise.h"
 #include "game/npc_pool.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
@@ -33,7 +32,6 @@ bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {
 namespace {
 
 using Body = PerceiveBody;
-using Said = PerceiveSaid;
 using WitnessDeed = PerceiveDeed;
 
 constexpr float kDegToRad = 3.14159265f / 180.0f;
@@ -47,14 +45,12 @@ float fov_cos_of_deg(std::uint8_t deg) {
 struct SenseBase {
     float sightM;
     float fovCos;
-    float hearing;
     float vis;
     float dark;
 };
 
 SenseBase sense_base_of(const MobDef& d) {
     return SenseBase{static_cast<float>(d.sightM), fov_cos_of_deg(d.fovDeg),
-                     static_cast<float>(d.hearingE3) * 0.001f,
                      static_cast<float>(d.visE3) * 0.001f,
                      static_cast<float>(d.darkPct) * 0.01f};
 }
@@ -114,8 +110,7 @@ bool witness_deed(const Registry& reg, const NpcPool& pool, LayerId layer, std::
                   (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
     const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
                                          body_quantity(reg, who, Quantity::Visibility, tick));
-    out = WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis,
-                      verb == kVerbStrike ? over : Entity{entt::null}};
+    out = WitnessDeed{seq, who, at, vis, verb == kVerbStrike ? over : Entity{entt::null}};
     return true;
 }
 
@@ -134,61 +129,13 @@ void collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
     }
 }
 
-// фраза слышна раз, в фазе слушателя: волна, не дошедшая к этому тику, пропала бы для него навсегда
-constexpr float kArrivedS = 1.0e6f;
-
-std::uint32_t voice_token(Entity e) {
-    return noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
-}
-
-void collect_noises(const NoiseField& field, LayerId layer, std::vector<SoundSource>& out) {
-    out.clear();
-    if (layer > kNoiseLayerMax) return;
-    for (const Noise& n : field.slot)
-        if (n.id != 0u && n.layer == layer)
-            out.push_back(sound_source(vec3{n.x, n.y, n.z}, n.levelDb,
-                                       static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f, n.actor));
-}
-
-void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
-                  std::uint64_t tick, PerceiveScratch& scratch) {
-    std::swap(scratch.said, scratch.saidWas);
-    scratch.said.clear();
-    scratch.voices.clear();
-    auto was = scratch.saidWas.begin();
-    const std::uint32_t end = bus.deeds_end();
-    for (std::uint32_t k = 1; k <= end && k <= EventBus::kDeedWindowCap; ++k) {
-        const std::uint32_t seq = end - k;
-        const Fact& f = bus.deed(seq);
-        // окно читается назад с запасом в период: шина нестрого упорядочена по тику
-        if (f.tick + 2u * kPerceivePeriod < tick) break;
-        if (f.what.verb != kVerbSay || f.tick >= tick || f.tick + kPerceivePeriod < tick)
-            continue;
-        const Entity who = bus.deed_actor(seq);
-        if (who == entt::null || !reg.valid(who) || reg.any_of<Dead, Corpse>(who)) continue;
-        const Transform* tr = reg.try_get<const Transform>(who);
-        if (tr == nullptr || tr->layer != layer || !finite3(tr->pos)) continue;
-        const float db = deed_level_db(reg, who, kVerbSay, tick);
-        if (!(db > 0.0f)) continue;
-        // точка фразы берётся раз: идущий за говорящим звук требовал бы нового обхода каждый тик
-        while (was != scratch.saidWas.end() && was->seq > seq) ++was;
-        const bool known = was != scratch.saidWas.end() && was->seq == seq && was->who == who;
-        const vec3 at = known ? was->at : body_sight(reg, who).pos;
-        scratch.said.push_back(Said{who, seq, at, said_phrase(f.what)});
-        scratch.voices.push_back(sound_source(at, db, kArrivedS, voice_token(who)));
-    }
-}
-
 struct Watcher {
     vec3 pos;
     Frame eye[kMaxFormEyes];
     std::uint8_t eyes;
-    vec3 ear[kMaxFormEars];
-    std::uint8_t ears;
     float sightM;
     float fovCos;
     float dark;
-    float hearing;
 };
 
 bool watcher_of(const Registry& reg, Entity e, const MobDef& row, const vec3& pos,
@@ -197,17 +144,12 @@ bool watcher_of(const Registry& reg, Entity e, const MobDef& row, const vec3& po
     const float sightM =
         base.sightM * std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
     const float dark = base.dark * body_quantity(reg, e, Quantity::DarkSight, tick);
-    const float hearing = base.hearing * body_quantity(reg, e, Quantity::Hearing, tick);
     out.pos = pos;
     out.sightM = std::isfinite(sightM) ? sightM : 0.0f;
     out.fovCos = effective_fov_cos(base.fovCos, body_quantity(reg, e, Quantity::SightFov, tick));
     out.dark = std::isfinite(dark) ? std::clamp(dark, 0.0f, 1.0f) : 0.0f;
     out.eyes = 0;
     while (out.eyes < kMaxFormEyes && body_organ(reg, e, FormOrgan::Eye, out.eyes, out.eye[out.eyes])) ++out.eyes;
-    out.ears = 0;
-    for (Frame ear; out.ears < kMaxFormEars && body_organ(reg, e, FormOrgan::Ear, out.ears, ear);)
-        out.ear[out.ears++] = ear.pos;
-    out.hearing = out.ears > 0 && std::isfinite(hearing) && hearing > 0.0f ? hearing : 0.0f;
     return out.eyes > 0 && !(out.fovCos > 1.0f) && out.sightM > 0.0f;
 }
 
@@ -257,9 +199,6 @@ float body_light(const LightVisBake* vis, const LampTable* lamps, const MacroGri
 bool deed_sensed(const PerceiveWorld& s, const Watcher& w, bool blind, Entity self,
                  const WitnessDeed& d) {
     if (d.over == self) return true;
-    for (std::uint8_t i = 0; i < w.ears; ++i)
-        if (sound_heard_point(s.sound, *s.grid, s.subMat, d.at, w.ear[i], d.db, w.hearing).audible)
-            return true;
     return !blind && sight_law(*s.grid, s.subMat, w, d.at, d.at, d.vis, [&] {
                          return body_light(s.lightVis, s.lamps, *s.grid, d.at, d.at);
                      }) == SightCut::Seen;
@@ -272,13 +211,12 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 }
 
 void perceive_step(Registry& reg, const MacroGrid& grid,
-                   const NoiseField& noise, const EventBus& bus, const PairBook& pairs,
+                   const EventBus& bus, const PairBook& pairs,
                    NpcPool& pool,
                    const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
                    std::uint16_t* witnessed,
                    LayerId layer,
                    std::uint64_t tick,
-                   const SoundField* sound,
                    const SubField<std::uint16_t>* subMat,
                    const LightVisBake* lightVis,
                    const LampTable* lamps) {
@@ -289,11 +227,9 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
     std::vector<Body>& bodies = scratch.bodies;
     float sideVis[kFactionCount];
     census_bodies(reg, pool, layer, tick, bodies, place, sideVis);
-    collect_said(reg, bus, layer, tick, scratch);
-    collect_noises(noise, layer, scratch.noises);
     std::vector<WitnessDeed>& deeds = scratch.deeds;
     collect_witness_deeds(reg, pool, bus, layer, tick, deeds);
-    const PerceiveWorld world{&grid, sound, subMat, lightVis, lamps};
+    const PerceiveWorld world{&grid, subMat, lightVis, lamps};
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
         const Body& self = bodies[si];
@@ -389,34 +325,6 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
             sen.foeValue = static_cast<std::uint32_t>(
                 std::clamp<std::int64_t>(value, 0, 0xFFFFFFFFll));
         }
-
-        const std::uint32_t selfToken = voice_token(e);
-        auto loudest = [&](const std::vector<SoundSource>& src, SoundEval& best) {
-            const SoundSource* got = nullptr;
-            for (std::uint8_t i = 0; i < w.ears; ++i) {
-                SoundEval at;
-                const SoundSource* s = sound_loudest_heard(sound, grid, subMat, src.data(), src.size(),
-                                                           w.ear[i], w.hearing, selfToken, &at);
-                if (s == nullptr || (got != nullptr && at.heardDb <= best.heardDb)) continue;
-                got = s;
-                best = at;
-            }
-            return got;
-        };
-        SoundEval said;
-        if (const SoundSource* voice = loudest(scratch.voices, said)) {
-            const Said& sd = scratch.said[static_cast<std::size_t>(voice - scratch.voices.data())];
-            sen.speaker = sd.who;
-            sen.phraseSeq = sd.seq;
-            sen.phrase = sd.phrase;
-        }
-        SoundEval se;
-        const SoundSource* n = loudest(scratch.noises, se);
-        if (n == nullptr) continue;
-        sen.heardDb = static_cast<std::uint8_t>(std::clamp(std::lround(se.heardDb), 1L, 255L));
-        sen.heardAt = se.apparentPos;
-        sen.heardSource = n->at;
-        sen.heardPathM = se.pathM;
     }
 }
 

@@ -92,27 +92,11 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         n.blind = sen->blind != 0u;
         n.foeBearing = sen->foeBearing;
         n.foeDist = sen->foeDist;
-        n.heardDb = sen->heardDb;
-        n.heardAt = sen->heardAt;
-        n.heardSource = sen->heardSource;
-        n.heardPathM = sen->heardPathM;
         // счёт читается сейчас, а не копией посещения: «квиты» останавливают взыскание в тот же тик
         if (sen->debtor != entt::null && reg.valid(sen->debtor)) {
             n.debt = std::max(pair_owed(reg, c.pool, {e, sheet.side.id}, {sen->debtor, kInvalidNpc}), 0);
             n.debtorBearing = sen->debtorBearing;
             n.debtorDist = n.debt > 0 ? sen->debtorDist : -1.0f;
-        }
-        if (sen->speaker != entt::null && reg.valid(sen->speaker)) {
-            const NpcRef* who = reg.try_get<const NpcRef>(sen->speaker);
-            n.said = sen->phrase;
-            n.saidBy = who != nullptr
-                           ? record_ref(npc_handle(who->id, who->gen))
-                           : ObjectRef{ObjectKind::Body, {}, 0,
-                                       static_cast<std::uint32_t>(entt::to_integral(sen->speaker))};
-            const BodySide by = body_sheet(reg, c.pool, sen->speaker).side;
-            n.saidFoe =
-                relation_number(reg, c.pool, c.foes.rel[sheet.side.row][by.row],
-                                {e, sheet.side.id}, {sen->speaker, by.id}) <= kHostileRelation;
         }
     }
     if (const Struck* hit = reg.try_get<const Struck>(e); hit != nullptr && c.tick >= hit->tick) {

@@ -54,6 +54,9 @@ static_assert(std::is_trivially_copyable_v<Noise>);
 
 inline constexpr LayerId kNoiseLayerMax = 255u;
 
+// SN 2.2.4/2.1.8.562-96: LAeq of a living room at night; quieter sound drowns in the background
+inline constexpr float kHearingFloorDb = 30.0f;
+
 inline constexpr std::size_t kNoiseCap = 64;
 
 struct NoiseField {

@@ -370,7 +370,6 @@ int main(int argc, char** argv) {
     Registry& reg = core.floor.reg;
     game::NpcPool& pool = core.tower.pool;
     game::EventBus& bus = core.floor.bus;
-    std::uint64_t soundStatsAt = 0;
     game::Chronicle& chron = core.tower.chron;
     game::TriggerSystem& triggers = core.floor.triggers;
     game::NoiseField& noiseField = core.floor.noise;
@@ -846,18 +845,6 @@ int main(int argc, char** argv) {
                              game::EventBus::kCapacity);
             }
         }
-        if (simTick >= soundStatsAt) {
-            soundStatsAt = simTick + 10u * static_cast<std::uint64_t>(kSimHz);
-            const game::SoundFieldStats ss =
-                game::sound_field_stats_take(nav.sound_field());
-            std::fprintf(stderr,
-                         "[звук] t=%llu за 10 с: оценок слуха %u, %.2f мс; "
-                         "обходов %u (готовых %u); лучей стен %u (%.0f шагов на луч)\n",
-                         static_cast<unsigned long long>(simTick), ss.evals,
-                         static_cast<double>(ss.evalNs) * 1.0e-6, ss.spreadRuns,
-                         ss.spreadHits, ss.wallRays,
-                         ss.wallRays ? static_cast<double>(ss.wallVoxels) / ss.wallRays : 0.0);
-        }
 
         giga::app::step_lift_ride_machine(saveCtx, liftRide);
 
@@ -1321,11 +1308,6 @@ int main(int argc, char** argv) {
                 static const game::NoiseField kSilentNoise{};
                 const World& aworld = stack.layer(
                     activeLayer != kInvalidLayer ? activeLayer : 0u);
-                const MacroGrid& agrid = aworld.grid();
-                const SubField<CellType>* asubMat =
-                    worldAudioLive
-                        ? aworld.subfields().find<CellType>(kSubMaterialName)
-                        : nullptr;
                 const GravityFrame agravity = steer_frame_of(&aworld.gravity());
                 static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
                 static float lastAudioYaw = 0.0f;
@@ -1338,10 +1320,9 @@ int main(int argc, char** argv) {
                     lastAudioPitch = la.pitch;
                 }
                 audioSys.update(
-                    frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch, agrid,
+                    frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch,
                     worldAudioLive ? noiseField : kSilentNoise,
                     activeLayer != kInvalidLayer ? activeLayer : LayerId{0},
-                    worldAudioLive ? &nav.sound_field() : nullptr, asubMat,
                     &agravity);
             }
             if (giga::app::render_frame_present_and_shot(renderState, shotState,

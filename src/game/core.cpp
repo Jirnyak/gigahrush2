@@ -246,9 +246,8 @@ void step_deed_xp(Core& c) {
 
 PerceiveWorld perceive_world(Core& c) {
     World& w = world_of(c);
-    return PerceiveWorld{&w.grid(), &c.floor.nav.sound_field(),
-                         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
-                         &c.floor.lights.table};
+    return PerceiveWorld{&w.grid(), w.subfields().find<CellType>(kSubMaterialName),
+                         &c.floor.nav.light_vis(), &c.floor.lights.table};
 }
 
 void step_debts(Core& c) {
@@ -400,11 +399,10 @@ void step_big_judge_debt(Core& c) {
 void step_perceive(Core& c) {
     World& w = world_of(c);
     perceive_step(
-        c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.floor.pairs, c.tower.pool,
+        c.floor.reg, w.grid(), c.floor.bus, c.floor.pairs, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.place, c.floor.perceiveScratch,
         c.floor.witnessed.data(), c.floor.layer,
         tick_of(c),
-        &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
         &c.floor.lights.table);
 }
@@ -1020,9 +1018,8 @@ void floor_up_doors_nav(Core& c, LayerId layer, int floor, bool restored, bool l
     dress_lift_portals(f.reg, w, f.doors, layer, f.doorDirtyBuilt, !restored);
     f.nav.set_light_table(f.lights.table.lamps.data(), lamp_levels_of(f.lights.table),
                           f.lights.table.lamps.size(), f.lights.tableGen);
-    f.nav.start_fresh(w, floor, &f.rooms, w.gravity().regime, &f.doors);
+    f.nav.start_fresh(w, floor, &f.rooms, w.gravity().regime);
     f.navWaitFresh = !lightAsync;
-    f.nav.sync_sound_doors(w, f.doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
 }

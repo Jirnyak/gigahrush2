@@ -278,37 +278,6 @@ struct RebakeSection {
         }
     }
 
-    static void snap_sound(Self& s) {
-        if (s.liveDoors_ != nullptr) s.doorsSnap_ = s.liveDoors_->list;
-        else s.doorsSnap_.clear();
-    }
-
-    static void bake_sound(Self& s, int) {
-        if (s.shadowGrid_ == nullptr || cancelled(s)) return;
-        bake_sound_field(s.snapRooms_, *s.shadowGrid_,
-                         s.doorsSnap_.empty() ? nullptr : s.doorsSnap_.data(),
-                         s.doorsSnap_.size(), s.soundFieldPending_, &s.cancel_);
-    }
-
-    static void swap_sound(Self& s) {
-        s.soundField_ = std::move(s.soundFieldPending_);
-    }
-
-    static void patch_sound(Self& s, const std::uint32_t* cells, std::size_t n,
-                            bool replay) {
-        if (!s.soundField_.built() || s.liveGrid_ == nullptr) return;
-        const MaskGroup* doors =
-            s.liveDoors_ != nullptr ? s.liveDoors_->list.data() : nullptr;
-        const std::size_t doorCount =
-            s.liveDoors_ != nullptr ? s.liveDoors_->list.size() : 0u;
-        if (n != 0u)
-            sound_field_patch_cells(s.soundField_, *s.liveGrid_, cells, n, doors,
-                                    doorCount, s.liveSubMat_);
-        if (replay && doors != nullptr)
-            sound_field_sync_doors(s.soundField_, *s.liveGrid_, s.liveSubMat_, doors,
-                                   doorCount);
-    }
-
     struct Row {
         Self::Section id;
         void (*snap)(Self&);
@@ -320,7 +289,6 @@ struct RebakeSection {
     static constexpr Row kRows[] = {
         {Self::kSecLight, &snap_light, &bake_light, &swap_light, nullptr},
         {Self::kSecZones, nullptr, &bake_zones, &swap_zones, &patch_zones},
-        {Self::kSecSound, &snap_sound, &bake_sound, &swap_sound, &patch_sound},
     };
     GIGA_TABLE_BY_ENUM(kRows, &Row::id, Self::kSecCount);
 };
@@ -368,7 +336,6 @@ void RebakeScheduler::sync_shadow() {
 
 void RebakeScheduler::discard_pending() {
     zonesPending_ = ZoneNav{};
-    soundFieldPending_ = SoundField{};
     pendingLight_ = LightVisBake{};
     pendingPatch_ = LightVisPatch{};
     // карвы отменённого цикла — назад в долг: выброс оставил бы их клетки навсегда без патча света
@@ -416,8 +383,7 @@ void RebakeScheduler::cancel() {
 }
 
 void RebakeScheduler::start_fresh(const World& world, int floorNumber,
-                                  const FloorRooms* rooms, GravityRegime gravity,
-                                  const Doors* doors) {
+                                  const FloorRooms* rooms, GravityRegime gravity) {
     const auto tJoin = Clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -455,7 +421,6 @@ void RebakeScheduler::start_fresh(const World& world, int floorNumber,
     } else {
         snapRooms_ = FloorRooms{};
     }
-    liveDoors_ = doors;
     liveSubMat_ = world.cached_sub_material();
 
     for (float& ms : sectionMs_) ms = 0.0f;
@@ -558,9 +523,7 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         join_worker();
         swap_sections(doneMask_.load(std::memory_order_acquire));
         const bool fresh = mode_ == Mode::Fresh;
-        const std::uint8_t derived = static_cast<std::uint8_t>(
-            bit(kSecZones) | bit(kSecSound));
-        const bool full = (workMask_ & derived) == derived;
+        const bool full = (workMask_ & bit(kSecZones)) != 0u;
         mode_ = Mode::Idle;
         workMask_ = 0u;
         swappedMask_ = 0u;
@@ -571,14 +534,13 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         if (!fresh) lastRebakeDurTicks_ = simTick - lastStartTick_;
         std::fprintf(stderr,
                      "[rebake] swap %s: floor %d gen %llu live | %llu ticks "
-                     "start->swap | печь: свет %.0f зоны %.0f звук %.0f мс | "
+                     "start->swap | печь: свет %.0f зоны %.0f мс | "
                      "resident %.1f MiB\n",
                      fresh ? "fresh" : "cycle", floorNumber_,
                      static_cast<unsigned long long>(bakedGen_),
                      static_cast<unsigned long long>(lastRebakeDurTicks_),
                      static_cast<double>(sectionMs_[kSecLight]),
                      static_cast<double>(sectionMs_[kSecZones]),
-                     static_cast<double>(sectionMs_[kSecSound]),
                      static_cast<double>(resident_bytes()) / (1024.0 * 1024.0));
         if (bakedGen_ == lastSeenGen_) {
             haveDirty_ = false;
@@ -646,14 +608,6 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
         ++aged;
     }
     if (aged != 0) ++worldGen_;
-}
-
-void RebakeScheduler::sync_sound_doors(const World& world, const Doors& doors) {
-    liveDoors_ = &doors;
-    liveSubMat_ = world.subfields().find<CellType>(kSubMaterialName);
-    if (!soundField_.built()) return;
-    sound_field_sync_doors(soundField_, world.grid(), liveSubMat_,
-                           doors.list.data(), doors.list.size());
 }
 
 }

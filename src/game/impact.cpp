@@ -15,7 +15,6 @@
 #include "game/noise.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
-#include "game/sound_field.h"
 #include "game/sound_table.h"
 #include "world/destruct.h"
 #include "world/material_props.h"

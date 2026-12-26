@@ -36,10 +36,6 @@ Target target_of(const BrainSensed& sen) {
     return Target{};
 }
 
-bool finite3(const vec3& v) {
-    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
-}
-
 std::uint32_t cell_word(const vec3& p) {
     return 1u + static_cast<std::uint32_t>(
                     macro_index(wrap_macro(static_cast<int>(std::floor(p.x / kCellSize))),
@@ -70,20 +66,8 @@ void sense(BrainCtx& c, BrainSelf& s) {
         brain_go(c, s, SteerRank::Chase, go_toward(t.bearing, t.bearing, speed));
         return;
     }
-    if (sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod) && !sen.blind) {
+    if (sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod) && !sen.blind)
         brain_aim(c, s, sen.hitFrom);
-        return;
-    }
-    if (!(static_cast<float>(sen.heardDb) > kInvestigateDb)) return;
-    if (!sen.blind && finite3(sen.heardAt)) brain_aim(c, s, sen.heardAt);
-    if (s.body.rooted) return;
-    if (sen.heardPathM <= kInvestigateArriveRadius) {
-        brain_go(c, s, SteerRank::Noise, go_hold());
-        return;
-    }
-    brain_go(c, s, SteerRank::Noise,
-             go_toward(wrap_delta3(pos, sen.heardSource, kWorldExtent),
-                       wrap_delta3(pos, sen.heardAt, kWorldExtent), speed));
 }
 
 void walk(BrainCtx& c, BrainSelf& s, WordLeg& wt) {

@@ -1,10 +1,9 @@
 #include "audio/audio_system.h"
 #include "core/wrap.h"
 #include "game/noise.h"
-#include "game/sound_field.h"
 #include "world/gravity.h"
-#include "world/macro_grid.h"
-#include "world/subfield.h"
+#include "world/material_props.h"
+#include "world/types.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <algorithm>
@@ -13,16 +12,46 @@
 
 namespace giga::audio {
 
-static_assert(kBasisBandLoHz == game::kSoundLowHz);
-
 namespace {
 
 void SDLCALL audio_feed(void* user, SDL_AudioStream*, int additional, int) {
     static_cast<AudioSystem*>(user)->feed(additional);
 }
 
+constexpr float kBodyBandHz = 500.0f;
+
+// до нового звука колонка слышит свободное поле: расстояние и воздух, стены не глушат
+struct SoundEval {
+    float sourceDb = 0.0f;
+    float pathM = 0.0f;
+    float flightS = 0.0f;
+    vec3 apparentPos{0.0f, 0.0f, 0.0f};
+};
+
+// ISO 9613-1 at 20 C, 50 % RH, 1 atm: classical loss, then O2 and N2 relaxation
+float air_absorption_db_per_m(float f) {
+    const float f2 = f * f;
+    return 8.686f * f2 *
+           (1.84e-11f + 6.1424e-6f / (35413.9f + f2 / 35413.9f) +
+            1.1552e-6f / (331.85f + f2 / 331.85f));
+}
+
+float sound_band_db(const SoundEval& ev, float freqHz) {
+    return ev.sourceDb - 20.0f * std::log10(std::max(ev.pathM, 1.0f)) -
+           air_absorption_db_per_m(freqHz) * ev.pathM;
+}
+
+SoundEval sound_eval_point(const vec3& src, const vec3& ear, float levelDb) {
+    SoundEval ev;
+    ev.sourceDb = levelDb;
+    ev.pathM = wrap_dist(src, ear, kWorldExtent);
+    ev.flightS = ev.pathM / kMatSoundMps[kCellAir];
+    ev.apparentPos = src;
+    return ev;
+}
+
 struct Heard {
-    game::SoundEval ev;
+    SoundEval ev;
     float band[kBasisBands];
     float peak;
 };
@@ -30,12 +59,12 @@ struct Heard {
 // слышно между −8 и −40 dBFS: путь источника до порога слуха сжимается в это окно, а короче окна — нет
 constexpr float kEarWindowDb = 40.0f - 8.0f;
 
-void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
+void hear(const AudioMixer& m, const SoundEval& ev, Heard& out) {
     out.ev = ev;
     out.peak = 0.0f;
     float db[kBasisBands];
-    for (int b = 0; b < kBasisBands; ++b) db[b] = game::sound_band_db(ev, m.band_centre_hz(b));
-    const float eventDb = std::max(game::sound_band_db(ev, game::kBodyBandHz), game::kHearingFloorDb);
+    for (int b = 0; b < kBasisBands; ++b) db[b] = sound_band_db(ev, m.band_centre_hz(b));
+    const float eventDb = std::max(sound_band_db(ev, kBodyBandHz), game::kHearingFloorDb);
     const float span = ev.sourceDb - game::kHearingFloorDb;
     const float share = span > kEarWindowDb ? kEarWindowDb / span : 1.0f;
     const float liftDb = (1.0f - share) * (ev.sourceDb - eventDb);
@@ -200,17 +229,12 @@ void AudioSystem::stop_spatial() {
 }
 
 void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                         const MacroGrid& grid, const game::NoiseField& noiseField,
+                         const game::NoiseField& noiseField,
                          LayerId activeLayer,
-                         const game::SoundField* soundField,
-                         const SubField<CellType>* subMat,
                          const GravityFrame* gravityFrame) {
     if (!stream_ || !deviceOpen_) return;
     takeStatS_ += dt;
     if (takeStatS_ >= 10.0f) print_take_stats();
-
-    static const game::SoundField kEmptySoundField{};
-    const game::SoundField& sf = soundField ? *soundField : kEmptySoundField;
 
     struct Fresh {
         game::Noise n;
@@ -233,9 +257,8 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             if (!can_reach_floor(n.levelDb, direct)) continue;
             Fresh& f = fresh[freshCount];
             f.n = n;
-            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, noiseField, ni, listenerPos, 1.0f),
-                 f.heard);
-            const game::SoundEval& ev = f.heard.ev;
+            hear(mixer_, sound_eval_point(srcPos, listenerPos, n.levelDb), f.heard);
+            const SoundEval& ev = f.heard.ev;
             f.level = f.heard.peak;
             const float flightS = ev.flightS - static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
             f.delaySamples = flightS > 0.0f
@@ -244,17 +267,15 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             if (f.level > 0.0f) ++freshCount;
             if (f.level > 0.0f && n.source != static_cast<std::uint8_t>(game::NoiseSource::Footstep))
                 std::fprintf(stderr,
-                             "[ухо] %s: прямо %.1f м, путь %.1f м (%s), источник %.0f дБ, "
+                             "[ухо] %s: прямо %.1f м, источник %.0f дБ, "
                              "у уха 100 Гц %.0f, 500 Гц %.0f, 1 кГц %.0f, 8 кГц %.0f дБ, "
                              "громкость %.4f, придёт через %.0f мс, %s\n",
                              game::kSoundDefs[n.sound].id, static_cast<double>(direct),
-                             static_cast<double>(ev.pathM),
-                             ev.viaAir ? "воздух" : (ev.wall.runs > 0u || ev.wall.limpKgM2 > 0.0f ? "стена" : "прямо"),
                              static_cast<double>(ev.sourceDb),
-                             static_cast<double>(game::sound_band_db(ev, 100.0f)),
-                             static_cast<double>(game::sound_band_db(ev, 500.0f)),
-                             static_cast<double>(game::sound_band_db(ev, 1000.0f)),
-                             static_cast<double>(game::sound_band_db(ev, 8000.0f)),
+                             static_cast<double>(sound_band_db(ev, 100.0f)),
+                             static_cast<double>(sound_band_db(ev, 500.0f)),
+                             static_cast<double>(sound_band_db(ev, 1000.0f)),
+                             static_cast<double>(sound_band_db(ev, 8000.0f)),
                              static_cast<double>(f.level),
                              static_cast<double>(f.delaySamples) * 1000.0 / kAudioSampleRate,
                              mixer_.take_count(n.sound) > 0 ? "файл" : "синтез строки");
@@ -285,26 +306,20 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     for (Live& l : live) {
         if (l.serial == 0u) continue;
         const game::Noise* rec = nullptr;
-        std::size_t recSlot = game::kNoiseCap;
         if (l.noiseId != 0u && !noiseField.quiet()) {
             for (std::size_t ni = 0; ni < game::kNoiseCap; ++ni) {
                 const game::Noise& n = noiseField.slot[ni];
                 if (n.id == l.noiseId && n.layer == activeLayer) {
                     rec = &n;
-                    recSlot = ni;
                     break;
                 }
             }
         }
         if (rec) {
-            hear(mixer_,
-                 game::sound_eval_noise(sf, grid, subMat, noiseField, recSlot, listenerPos, 1.0f),
+            hear(mixer_, sound_eval_point(vec3{rec->x, rec->y, rec->z}, listenerPos, rec->levelDb),
                  l.heard);
         } else {
-            hear(mixer_,
-                 game::sound_eval_point(&sf, grid, subMat, l.pos, listenerPos, l.sourceDb, 1.0f,
-                                        game::kSoundLowHz),
-                 l.heard);
+            hear(mixer_, sound_eval_point(l.pos, listenerPos, l.sourceDb), l.heard);
         }
     }
 

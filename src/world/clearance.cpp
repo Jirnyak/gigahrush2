@@ -1,7 +1,5 @@
 #include "world/clearance.h"
 
-#include <bit>
-
 #include "world/macro_grid.h"
 #include "world/types.h"
 
@@ -79,10 +77,6 @@ std::uint8_t face_clearance(const SubMask& a, const SubMask& b, int axis) {
     return static_cast<std::uint8_t>(max_square(~solid));
 }
 
-}
-
-int face_open_lanes(const SubMask& a, const SubMask& b, int axis) {
-    return kSubDim * kSubDim - std::popcount(face_solid(a, b, axis));
 }
 
 std::uint8_t face_clearance_at(const MacroGrid& g, int x, int y, int z,

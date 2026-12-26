@@ -69,6 +69,5 @@ static_assert(sizeof(Deed) == 16);
 constexpr Deed say_deed(const Deed& phrase) {
     return Deed{phrase.object, phrase.amount, kVerbSay, phrase.verb};
 }
-constexpr Deed said_phrase(const Deed& say) { return Deed{say.object, say.amount, say.said}; }
 
 }

@@ -15,8 +15,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr std::uint8_t kAlarmNoiseDb = 85u;
-
 enum Task : std::uint32_t {
     kTaskNone = 0,
     kTaskSleep,
@@ -165,7 +163,6 @@ struct Perception {
     bool armed = false;
     bool foeKnown = false;
     float monster = 0.0f;
-    float gunfire = 0.0f;
 };
 
 float stickiness_amount(float stateTimer) {
@@ -218,7 +215,6 @@ float unitish(float v) {
 
 float compute_threat_pressure(const Perception& p) {
     float m = unitish(p.monster);
-    m = std::max(m, unitish(p.gunfire) * 0.75f);
     m = std::max(m, giga::clamp01(p.visibleHostiles / 3.0f) * 0.85f);
     m = std::max(m, p.threatDistance < 0.0f
                     ? 0.0f
@@ -364,22 +360,8 @@ void sense(BrainCtx& c, BrainSelf& s) {
         brain_go(c, s, SteerRank::Chase, go_toward(t.bearing, t.bearing, speed));
         return;
     }
-    if (!sen.blind && sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod)) {
+    if (!sen.blind && sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod))
         brain_aim(c, s, sen.hitFrom);
-        return;
-    }
-    if (!(static_cast<float>(sen.heardDb) > kInvestigateDb)) return;
-    const BrainGoing was = brain_going(c, s);
-    const bool fleeing = was.rank == SteerRank::Flee &&
-                         was.age <= static_cast<std::uint32_t>(kPerceivePeriod);
-    if (!sen.blind && !fleeing && finite3(sen.heardAt)) brain_aim(c, s, sen.heardAt);
-    if (sen.heardPathM <= kInvestigateArriveRadius) {
-        brain_go(c, s, SteerRank::Noise, go_hold());
-        return;
-    }
-    brain_go(c, s, SteerRank::Noise,
-             go_toward(wrap_delta3(pos, sen.heardSource, kWorldExtent),
-                       wrap_delta3(pos, sen.heardAt, kWorldExtent), speed));
 }
 
 void flee(BrainCtx& c, BrainSelf& s) {
@@ -410,14 +392,11 @@ void rethink(BrainCtx& c, BrainSelf& s) {
     const double now = s.now;
     const std::uint32_t idSeed = identity_seed(s.id);
 
-    const bool alarmHeard = sen.heardDb >= kAlarmNoiseDb &&
-                            sen.age <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
     const std::uint32_t task = words.w[kResidentWordTask];
     bool wantReplan =
         now >= static_cast<double>(word_f32(words, kResidentWordNextDecision));
     if (!wantReplan && task != kTaskFight && task != kTaskFlee) {
-        wantReplan = sen.foe || alarmHeard ||
-                     sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
+        wantReplan = sen.foe || sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
     }
     if (wantReplan) {
         Perception p;
@@ -432,17 +411,9 @@ void rethink(BrainCtx& c, BrainSelf& s) {
                                 s.tick - words.w[kResidentWordFoeTick] <= kFoeMemoryTicks);
         p.visibleHostiles = sen.foe ? static_cast<float>(sen.foes) : t.seen ? 1.0f : 0.0f;
         p.threatDistance = t.dist;
-        if (sen.heardDb > 0u)
-            p.gunfire = giga::clamp01((static_cast<float>(sen.heardDb) - kInvestigateDb) /
-                                      (kPainDb - kInvestigateDb));
         if (sen.foe) {
             p.monster = sen.foeDread;
             p.strongerHostile = sen.foeTier > s.body.tier;
-        } else if (alarmHeard) {
-            if (vec3 aimed{0.0f, 0.0f, 0.0f};
-                brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod * 2u), aimed) &&
-                finite3(aimed))
-                p.threatDistance = length(wrap_delta3(s.body.pos, aimed, kWorldExtent));
         }
         p.currentTask = task;
         p.stickinessAmount =
@@ -784,22 +755,6 @@ void patrol(BrainCtx& c, BrainSelf& s) {
     if (s.words.w[kResidentWordTask] != kTaskPatrol) return;
     const BrainGoing going = brain_going(c, s);
     const float speed = s.body.speed;
-
-    const BrainSensed& sen = s.sensed;
-    if (!sen.foe && sen.heardDb >= kAlarmNoiseDb &&
-        sen.age <= static_cast<std::uint32_t>(kPerceivePeriod)) {
-        if (vec3 aimed{0.0f, 0.0f, 0.0f};
-            brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed) &&
-            finite3(aimed)) {
-            const vec3 toSound = wrap_delta3(s.body.pos, aimed, kWorldExtent);
-            const float d2 = dot(toSound, toSound);
-            if (d2 > kInvestigateArriveRadius * kInvestigateArriveRadius &&
-                brain_go(c, s, SteerRank::Patrol, go_toward(toSound, toSound, speed)))
-                return;
-            brain_go(c, s, SteerRank::Patrol, go_hold());
-            return;
-        }
-    }
 
     std::uint32_t& legWord = s.words.w[kResidentWordPatrolLeg];
     WordLeg plan = leg_of(legWord, s.body.zones);

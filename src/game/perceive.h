@@ -12,7 +12,7 @@
 #include "game/object_ref.h"
 #include "game/pairs.h"
 #include "game/rpg.h"
-#include "game/sound_field.h"
+#include "game/sound_table.h"
 #include "game/verb_table.h"
 #include "world/level_stack.h"
 #include "world/los.h"
@@ -28,7 +28,6 @@ namespace game {
 // NpcPool живёт в giga::game: объявление в giga сделало бы имя неоднозначным при обоих using
 class NpcPool;
 class EventBus;
-struct NoiseField;
 struct FoeMasks;
 struct NpcRef;
 struct LightVisBake;
@@ -64,18 +63,10 @@ struct Senses {
     std::uint8_t foeSide = 0;
     // сколько врагов воспринято, кап 255
     std::uint8_t visible = 0;
-    // уровень услышанного у тела, целые дБ, 0 == тишина
-    std::uint8_t heardDb = 0;
     std::uint8_t blind = 0;
     // штамп последнего посещения — для старения
     std::uint32_t tick = 0;
     vec3 foeBearing{0.0f, 0.0f, 0.0f};
-    vec3 heardAt{0.0f, 0.0f, 0.0f};
-    vec3 heardSource{0.0f, 0.0f, 0.0f};
-    float heardPathM = 0.0f;
-    Entity speaker = entt::null;
-    std::uint32_t phraseSeq = 0;
-    Deed phrase{};
     Entity debtor = entt::null;
     float debtorDist = -1.0f;
     std::int32_t debt = 0;
@@ -92,51 +83,37 @@ struct PerceiveBody {
     float light;
 };
 
-struct PerceiveSaid {
-    Entity who;
-    std::uint32_t seq;
-    vec3 at;
-    Deed phrase;
-};
-
 struct PerceiveDeed {
     std::uint32_t seq;
     Entity actor;
     vec3 at;
-    float db;
     float vis;
     Entity over;
 };
 
 struct PerceiveScratch {
     std::vector<PerceiveBody> bodies;
-    std::vector<PerceiveSaid> said;
-    std::vector<PerceiveSaid> saidWas;
-    std::vector<SoundSource> voices;
-    std::vector<SoundSource> noises;
     std::vector<PerceiveDeed> deeds;
 };
 
 struct PerceiveWorld {
     const MacroGrid* grid = nullptr;
-    const SoundField* sound = nullptr;
     const SubField<std::uint16_t>* subMat = nullptr;
     const LightVisBake* lightVis = nullptr;
     const LampTable* lamps = nullptr;
 };
 
-// видит ли тело who тело target сейчас: деятеля называет только зрение, слух даёт «что и откуда»
+// видит ли тело who тело target сейчас: деятеля называет только зрение
 bool body_seen(const Registry& reg, const NpcPool& pool, const PerceiveWorld& world, Entity who,
                Entity target, std::uint64_t tick);
 
 void perceive_step(Registry& reg, const MacroGrid& grid,
-                   const NoiseField& noise, const EventBus& bus, const PairBook& pairs,
+                   const EventBus& bus, const PairBook& pairs,
                    NpcPool& pool,
                    const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
                    std::uint16_t* witnessed,
                    LayerId layer,
                    std::uint64_t tick,
-                   const SoundField* sound,
                    const SubField<std::uint16_t>* subMat,
                    const LightVisBake* lightVis,
                    const LampTable* lamps);

@@ -21,8 +21,6 @@ enum class SteerFail : std::uint8_t {
 enum class SteerRank : std::uint8_t {
     None = 0,
     Walk,
-    // СЛУХ: идти на услышанное
-    Noise,
     // погоня моба за жертвой (зрение)
     Chase,
     Errand,

@@ -8,11 +8,10 @@
 #include <thread>
 #include <utility>
 
-#include "game/door.h"
-#include "game/sound_field.h"
 #include "game/zone_nav.h"
 #include "game/light_vis_bake.h"
 #include "world/macro_grid.h"
+#include "world/subfield.h"
 
 namespace giga {
 class World;
@@ -59,8 +58,7 @@ public:
 
     void start_fresh(const World& world, int floorNumber,
                      const FloorRooms* rooms = nullptr,
-                     GravityRegime gravity = GravityRegime::Zero,
-                     const Doors* doors = nullptr);
+                     GravityRegime gravity = GravityRegime::Zero);
 
     void cancel();
 
@@ -79,20 +77,15 @@ public:
     void patch_carved_cells(const MacroGrid& grid, const std::uint32_t* cells,
                             std::size_t n);
 
-    void sync_sound_doors(const World& world, const Doors& doors);
-
     bool ready() const { return zones_.built(); }
 
     void forget_live_graph() {
         if (running_ && mode_ != Mode::Prebuild) cancel();
         zones_ = ZoneNav{};
-        soundField_ = SoundField{};
-        liveDoors_ = nullptr;
         liveSubMat_ = nullptr;
     }
 
     const game::ZoneNav& zones() const { return zones_; }
-    const game::SoundField& sound_field() const { return soundField_; }
 
     const LightVisBake& light_vis() const { return lightVis_; }
     std::uint64_t light_gen() const { return lightGen_; }
@@ -113,7 +106,6 @@ public:
 
     std::size_t resident_bytes() const {
         return zones_.bytes() + zonesPending_.bytes() +
-               soundField_.bytes() + soundFieldPending_.bytes() +
                (shadowGrid_ ? shadowGrid_->masks().capacity() * sizeof(SubMask) +
                                   shadowGrid_->types().capacity() *
                                       sizeof(CellType)
@@ -130,7 +122,7 @@ public:
 
 private:
     friend struct RebakeSection;
-    enum Section : std::uint8_t { kSecLight, kSecZones, kSecSound, kSecCount };
+    enum Section : std::uint8_t { kSecLight, kSecZones, kSecCount };
     enum class Mode : std::uint8_t { Idle, Fresh, Cycle, Prebuild };
 
     void join_worker();
@@ -162,10 +154,6 @@ private:
     LightVisBake pendingLight_{};
     game::ZoneNav zones_;
     game::ZoneNav zonesPending_;
-    game::SoundField soundField_;
-    game::SoundField soundFieldPending_;
-    std::vector<MaskGroup> doorsSnap_;
-    const Doors* liveDoors_ = nullptr;
     const SubField<CellType>* liveSubMat_ = nullptr;
     // только `roomAt` и `list.size()` — остальное бейку не нужно
     FloorRooms snapRooms_;
