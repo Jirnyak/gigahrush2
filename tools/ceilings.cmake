@@ -19,7 +19,7 @@ set(GIGA_BOARD_WORDMANY_CEILING 0)
 set(GIGA_BOARD_STATE_CEILING 2)
 set(GIGA_BOARD_SCRATCH_CEILING 37)
 # Заголовки ядра, которые клиенты включают мимо стыков.
-set(GIGA_BOARD_JOINTS_CEILING 262)
+set(GIGA_BOARD_JOINTS_CEILING 226)
 
 # Гейт source_rules. Комментарии: храповик числа строк в ядре и в оболочке; PER_1024 — доля «одна на 32
 # строки кода», она судит только рост сверх храповика.
