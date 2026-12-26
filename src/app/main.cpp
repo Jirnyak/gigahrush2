@@ -23,7 +23,9 @@
 #include "app/app_prof_stats.h"
 #include "app/app_render_frame.h"
 #include "app/app_save_bridge.h"
+#include "app/app_state.h"
 #include "app/app_ui_dispatch.h"
+#include "app/app_window.h"
 #include "app/cpuid_guard.h"
 #include "app/crash_log.h"
 #include "app/save_slot.h"
@@ -94,8 +96,6 @@ constexpr const char* kBuildKind = "DEBUG — NO OPTIMIZATION, ~10x slower sim";
 constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
 
-// Доля AO на прямом свете (ambient затеняется весь); 0.65 — контактная тень, но не пещера
-constexpr float kAoDirect = 0.65f;
 
 using giga::app::CarveTiming;
 using giga::app::carve_ms_since;
@@ -130,14 +130,7 @@ int main(int argc, char** argv) {
     giga::app::CliOptions cli =
         giga::app::parse_cli_args(argc, argv);
     const char* shotPath = cli.shotPath;
-    int shotFrames = cli.shotFrames;
     const int shotStep = cli.shotStep;
-    giga::app::ShotCaptureState shotState{};
-    giga::app::RenderFrameState renderState{};
-    giga::app::LiftRideState liftRide{};
-    int exitCode = 0;
-    game::ExecScript script{.rest = cli.execScript};
-    bool showHud = false;
     const bool noCrt = cli.noCrt;
     const bool mirrorVerify = cli.mirrorVerify;
     const char* saveDirCli = cli.saveDirCli;
@@ -328,7 +321,6 @@ int main(int argc, char** argv) {
         std::fprintf(stderr,
                      "[medium] pass init failed (continuing without automaton)\n");
     }
-    std::uint64_t mediumSubstepsDone = 0;
 
     gpu::ImGuiLayer hud;
     if (!hud.init(device, window, renderer.postRenderPass,
@@ -357,13 +349,38 @@ int main(int argc, char** argv) {
     Registry& reg = core.floor.reg;
     game::NpcPool& pool = core.tower.pool;
     game::EventBus& bus = core.floor.bus;
-    game::TriggerSystem& triggers = core.floor.triggers;
     game::NoiseField& noiseField = core.floor.noise;
-    game::FloorRegistry& registry = core.tower.registry;
     game::FloorStreamer& streamer = core.streamer;
     game::RebakeScheduler& nav = core.floor.nav;
     core.floor.geomEcho = true;
     giga::app::LightBridgeState g_lightBridge{core.floor.lights};
+    audio::AudioSystem audioSys;
+    giga::app::AppState app{.core = core,
+                            .floorIo = floorIo,
+                            .cli = cli,
+                            .window = window,
+                            .audio = audioSys,
+                            .device = device,
+                            .renderer = renderer,
+                            .lightGrid = lightGrid,
+                            .voxelMirror = voxelMirror,
+                            .materialTex = materialTex,
+                            .raymarchPass = raymarchPass,
+                            .propPass = propPass,
+                            .cullPass = cullPass,
+                            .verletPass = verletPass,
+                            .mediumPass = mediumPass,
+                            .hud = hud,
+                            .lightBridge = g_lightBridge,
+                            .particleBridge = particleBridge,
+                            .prof = g_prof,
+                            .startFloor = startFloor,
+                            .autoStand = autoStand,
+                            .shotPath = shotPath,
+                            .shotFrames = cli.shotFrames,
+                            .mirrorVerify = mirrorVerify,
+                            .buildKind = kBuildKind};
+    app.script.rest = cli.execScript;
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
             char path[1024];
@@ -380,132 +397,26 @@ int main(int argc, char** argv) {
     int& currentFloor = core.floor.number;
     currentFloor = startFloor;
 
-    game::Doors& doors = core.floor.doors;
-    std::vector<std::uint32_t>& doorDirty = core.floor.doorDirty;
-    std::vector<std::uint32_t>& doorDirtyBuilt = core.floor.doorDirtyBuilt;
-    LayerId& doorDirtyBuiltLayer = core.floor.doorDirtyBuiltLayer;
-    game::Focus g_focus;
-    bool interactWanted = false;
 
     Entity& player = core.floor.player;
     LayerId& activeLayer = core.floor.layer;
     core.floor.lift.handoff = true;
-    LayerId mediumLayer = kInvalidLayer;
-    CameraSeat camera;
-    CameraMatrices lastCamMat{};
-    std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
 
-    InputState input;
-    UiShell shell;
-    IntroFx introFx;
-    bool running = true;
-    float simAccum = 0.0f;
     unsigned long long stuckDroppedTicks = 0;
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
     game::WorldPassport& passport = core.tower.passport;
     if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
     std::uint64_t& simTick = passport.tick;
-    game::SaveState runState;
     game::RunLedger& ledger = passport.ledger;
-    bool saveWanted = false;
-    bool loadWanted = false;
-    bool newRunWanted = false;
-    bool newRunWipeSlot = false;
-    bool newRunEnterPlaying = false;
-    bool reincarnateWanted = false;
-    bool wireClockReset = false;
-    bool runStartAutosaveWanted = false;
-    bool pauseMenuReturnWanted = false;
-    char saveLine[96] = {};
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
-    char deedNote[128] = {};
-    std::uint64_t deedNoteAt = 0;
-    Entity deedBody = entt::null;
-    bool showConsole = false;
-    bool consoleFocus = false;
-    InvUiState invUi;
-    Entity lootEntity = entt::null;
-    giga::app::WindowConsole consoleCtx;
-    std::vector<game::Deed>& seatDeeds = consoleCtx.deeds;
-    char consoleInput[256] = {};
-    std::vector<std::string> consoleLog;
-    std::vector<std::string> consoleHistory;
-    int consoleHistPos = -1;
     game::FastTravelState& fastTravel = core.tower.fastTravel;
-
-    giga::app::SaveBridgeCtx saveCtx{
-        .core = core,
-        .reg = reg,
-        .tower = core.tower,
-        .pool = pool,
-        .stack = stack,
-        .registry = registry,
-        .streamer = streamer,
-        .nav = nav,
-        .bus = bus,
-        .triggers = triggers,
-        .passport = passport,
-        .noiseField = noiseField,
-        .fastTravel = fastTravel,
-        .runState = runState,
-        .ledger = ledger,
-        .floorIo = floorIo,
-        .lightBridge = g_lightBridge,
-        .particleBridge = particleBridge,
-        .renderer = renderer,
-        .hud = hud,
-        .voxelMirror = voxelMirror,
-        .propPass = propPass,
-        .verletPass = verletPass,
-        .mediumPass = mediumPass,
-        .shell = shell,
-        .input = input,
-        .window = window,
-        .player = player,
-        .activeLayer = activeLayer,
-        .currentFloor = currentFloor,
-        .startFloor = startFloor,
-        .hasCliSeed = cli.hasWorldSeed,
-        .cliSeed = cli.worldSeed,
-        .simTick = simTick,
-        .simAccum = simAccum,
-        .autoStand = autoStand,
-        .shotPath = shotPath,
-        .mirrorVerify = mirrorVerify,
-        .doorDirty = doorDirty,
-        .doorDirtyBuilt = doorDirtyBuilt,
-        .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
-        .seamSyncMasks = seamSyncMasks,
-        .seamSyncPages = seamSyncPages,
-        .mediumLayer = mediumLayer,
-        .camera = camera,
-        .lastCamMat = lastCamMat,
-        .wireClockReset = wireClockReset,
-        .showConsole = showConsole,
-        .lootEntity = lootEntity,
-        .seatButtons = consoleCtx.buttons,
-        .deeds = seatDeeds,
-        .saveWanted = saveWanted,
-        .loadWanted = loadWanted,
-        .newRunWanted = newRunWanted,
-        .newRunWipeSlot = newRunWipeSlot,
-        .newRunEnterPlaying = newRunEnterPlaying,
-        .reincarnateWanted = reincarnateWanted,
-        .runStartAutosaveWanted = runStartAutosaveWanted,
-        .pauseMenuReturnWanted = pauseMenuReturnWanted,
-        .saveLine = saveLine,
-        .saveLineCap = sizeof saveLine,
-        .deedNote = deedNote,
-        .deedNoteCap = sizeof deedNote,
-        .deedNoteAt = deedNoteAt,
-        .deedBody = deedBody};
 
     draw_loading_frame();
     if (giga::app::slot_recover(floorIo.saveSlot))
         (void)giga::app::slot_new_run(floorIo.saveSlot);
-    giga::app::birth_world(saveCtx, passport.seed);
+    giga::app::birth_world(app, passport.seed);
     fastTravel.unlock(startFloor);
-    giga::app::load_floor_initial(saveCtx, startFloor);
+    giga::app::load_floor_initial(app, startFloor);
 
     if (player == entt::null) {
         report_fatal(window, "population seeding failed to embody a player");
@@ -525,9 +436,9 @@ int main(int argc, char** argv) {
         int rw = 0, rh = 0;
         SDL_GetWindowSizeInPixels(window, &rw, &rh);
         const float aspect0 = rh > 0 ? static_cast<float>(rw) / rh : 1.0f;
-        giga::app::camera_place(camera, reg, player);
-        const CameraMatrices snap0 = compute_camera(reg, camera, aspect0);
-        if (snap0.valid) lastCamMat = snap0;
+        giga::app::camera_place(app.camera, reg, player);
+        const CameraMatrices snap0 = compute_camera(reg, app.camera, aspect0);
+        if (snap0.valid) app.lastCamMat = snap0;
     }
 
     draw_loading_frame();
@@ -537,9 +448,9 @@ int main(int argc, char** argv) {
         if (mirrorVerify) voxelMirror.verify(w0);
     }
 
-    input.set_mouselook(true);
+    app.input.set_mouselook(true);
     if (autoStand) {
-        input.set_pinned(true);
+        app.input.set_pinned(true);
         std::fprintf(stderr,
                      "[shot] ввод заколочен — мышь/стик/клавиши до камеры не "
                      "доходят\n");
@@ -554,17 +465,14 @@ int main(int argc, char** argv) {
 
     gpu::write_device_report(device, "после подъёма пассов");
 
-    game::CondView& condView = core.condView;
     game::record_floor(ledger, currentFloor);
-    shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
-    if (shell.sim_frozen()) {
-        input.set_mouselook(false);
+    app.shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
+    if (app.shell.sim_frozen()) {
+        app.input.set_mouselook(false);
         SDL_SetWindowRelativeMouseMode(window, false);
     }
 
-    game::Console console;
-    giga::app::register_shell_commands(console);
-    audio::AudioSystem audioSys;
+    giga::app::register_shell_commands(app.console);
     const bool soundOn = cliSoundSet ? cliSound : !autoStand;
     if (soundOn) {
         const char* soundProbe =
@@ -578,8 +486,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[audio] звук ВЫКЛЮЧЕН (%s) — устройство не открыто\n",
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
 
-    game::KeybindTable binds;
-    if (!game::keybind_register_defaults(binds))
+    if (!game::keybind_register_defaults(app.binds))
         std::fprintf(stderr, "[keybind] duplicate default bind REFUSED\n");
     const std::string bindsPath = giga::app::app_paths().keybinds_file();
     {
@@ -589,21 +496,10 @@ int main(int argc, char** argv) {
             const std::size_t n = std::fread(text, 1, sizeof text - 1, f);
             text[n] = '\0';
             std::fclose(f);
-            binds.parse(text);
+            app.binds.parse(text);
         }
     }
-    input.set_move_binds(game::keybind_move_binds(binds));
-    auto save_binds = [&, bindsPath]() {
-        char text[4096];
-        const std::size_t n = binds.serialize(text, sizeof text);
-        std::FILE* f = giga::app::fopen_utf8(bindsPath, "wb");
-        if (!f) return;
-        std::fwrite(text, 1, n, f);
-        std::fclose(f);
-    };
-    // The rebind capture (settings, Controls tab): index of the row waiting
-    // for a key, -1 when idle. Page index lives in UiShell::menuPage.
-    int rebindCapture = -1;
+    app.input.set_move_binds(game::keybind_move_binds(app.binds));
 
     const std::string uiCfgPath = uiCfgPathEarly;
     bool fullscreenState = false;
@@ -612,15 +508,14 @@ int main(int argc, char** argv) {
                               : (uiCfg.hasTexMipSkip
                                      ? clamp_tex_quality(uiCfg.texMipSkip + 1)
                                      : kTexQualityAuto);
-    int texMipSkipState = uiCfg.hasTexMipSkip
-                              ? uiCfg.texMipSkip
-                              : static_cast<int>(materialTex.mip_skip());
+    app.texMipSkipState =
+        uiCfg.hasTexMipSkip ? uiCfg.texMipSkip : static_cast<int>(materialTex.mip_skip());
     materialTex.set_auto_governor(texQualityState == kTexQualityAuto);
     auto save_ui_cfg = [&, uiCfgPath]() {
         UiConfig out{};
         out.crtEnabled = renderer.crtEnabled;
         out.fullscreen = fullscreenState;
-        out.texMipSkip = texMipSkipState;
+        out.texMipSkip = app.texMipSkipState;
         out.texQuality = texQualityState;
         out.hasTexQuality = true;
         out.crtScanline = renderer.scanlineIntensity;
@@ -651,12 +546,12 @@ int main(int argc, char** argv) {
     game::set_death_mode(ledger, game::death_mode_from_int(uiCfg.deathMode));
     auto draw_settings_page = [&]() {
         SettingsCtx sctx;
-        sctx.binds = &binds;
-        sctx.rebindCapture = &rebindCapture;
+        sctx.binds = &app.binds;
+        sctx.rebindCapture = &app.rebindCapture;
         sctx.crtEnabled = &renderer.crtEnabled;
         sctx.fullscreen = &fullscreenState;
         sctx.audio = &audioSys.mixer().config();
-        sctx.texMipSkip = &texMipSkipState;
+        sctx.texMipSkip = &app.texMipSkipState;
         sctx.texQuality = &texQualityState;
         sctx.crtScanline = &renderer.scanlineIntensity;
         sctx.crtCurvature = &renderer.crtCurvature;
@@ -664,7 +559,7 @@ int main(int argc, char** argv) {
         const SettingsRequest sreq = settings_ui_draw(sctx);
         if (sreq.texQualityChanged) {
             if (materialTex.apply_quality_setting(device, texQualityState)) {
-                texMipSkipState = static_cast<int>(materialTex.mip_skip());
+                app.texMipSkipState = static_cast<int>(materialTex.mip_skip());
             }
         }
         if (sreq.uiChanged) {
@@ -672,68 +567,27 @@ int main(int argc, char** argv) {
             save_ui_cfg();
         }
     };
-    bool godWanted = false;
-    consoleCtx.godWanted = &godWanted;
+    app.settingsUser = &draw_settings_page;
+    app.drawSettings = [](void* u) { (*static_cast<decltype(draw_settings_page)*>(u))(); };
+    app.consoleCtx.godWanted = &app.godWanted;
     auto project_god_onto_body = [&]() {
-        if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
+        if (app.godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
             reg.emplace<game::GodMode>(player);
     };
 
-    auto stop_audio_only = [](void* u) {
-        static_cast<audio::AudioSystem*>(u)->stop_spatial();
-    };
-    saveCtx.cbUser = &audioSys;
-    saveCtx.stopSpatialAudio = stop_audio_only;
-
-    giga::app::ConsoleShellCtx consoleShellCtx{
-        .reg = reg,
-        .pool = pool,
-        .stack = stack,
-        .noiseField = noiseField,
-        .doors = doors,
-        .condView = condView,
-        .focus = g_focus,
-        .deeds = seatDeeds,
-        .hud = hud,
-        .shell = shell,
-        .input = input,
-        .window = window,
-        .console = console,
-        .consoleCtx = consoleCtx,
-        .consoleLog = consoleLog,
-        .binds = binds,
-        .rebindCapture = rebindCapture,
-        .player = player,
-        .activeLayer = activeLayer,
-        .simTick = simTick,
-        .running = running,
-        .shotPath = shotPath,
-        .shotFramesSeen = shotState.framesSeen,
-        .script = script,
-        .showHud = showHud,
-        .showConsole = showConsole,
-        .consoleFocus = consoleFocus,
-        .saveWanted = saveWanted,
-        .loadWanted = loadWanted,
-        .interactWanted = interactWanted,
-        .lootEntity = lootEntity,
-        .deedNote = deedNote,
-        .deedNoteCap = sizeof deedNote,
-        .deedNoteAt = deedNoteAt};
-
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
-    while (running) {
+    while (app.running) {
         giga::app::crash_log_set_context(
             currentFloor, simTick, floorIo.saveSlot,
             shotPath ? "shot"
-                     : (shell.screen == AppScreen::Playing
+                     : (app.shell.screen == AppScreen::Playing
                             ? "playing"
-                            : (shell.screen == AppScreen::RunOver ? "run_over"
+                            : (app.shell.screen == AppScreen::RunOver ? "run_over"
                                                                   : "menu")));
         if (reg.valid(player)) activeLayer = reg.get<const Transform>(player).layer;
         // Б4: тело могло смениться с прошлого кадра
         project_god_onto_body();
-        bool propPassNeedsRebuild = false;
+        app.propPassNeedsRebuild = false;
 
         const auto pay_shell_debt = [&](CarveTiming* t = nullptr) {
             game::ActiveFloor& f = core.floor;
@@ -758,7 +612,7 @@ int main(int argc, char** argv) {
             f.geomEchoCells.clear();
             if (f.anchorsLost != 0) {
                 f.anchorsLost = 0;
-                propPassNeedsRebuild = true;
+                app.propPassNeedsRebuild = true;
             }
         };
         const auto geometry_changed =
@@ -777,26 +631,18 @@ int main(int argc, char** argv) {
             return woken;
         };
 
-        struct FrameBridgeCb {
-            audio::AudioSystem& audio;
-            giga::app::SaveBridgeCtx& save;
-            giga::app::LiftRideState& lift;
+        struct GeomCb {
             decltype(geometry_changed)& geom;
-            decltype(save_binds)& saveBinds;
-        } frameCb{audioSys, saveCtx, liftRide, geometry_changed, save_binds};
-        saveCtx.cbUser = &frameCb;
-        saveCtx.stopSpatialAudio = [](void* u) {
-            static_cast<FrameBridgeCb*>(u)->audio.stop_spatial();
-        };
+        } geomCb{geometry_changed};
 
         std::uint64_t now = SDL_GetPerformanceCounter();
         float frameDt = static_cast<float>((now - prevTicks) / freq);
         prevTicks = now;
 
-        giga::app::process_save_and_run_requests(saveCtx, liftRide);
-        if (consoleCtx.propsChanged) {
-            consoleCtx.propsChanged = false;
-            propPassNeedsRebuild = true;
+        giga::app::process_save_and_run_requests(app, app.lift);
+        if (app.consoleCtx.propsChanged) {
+            app.consoleCtx.propsChanged = false;
+            app.propPassNeedsRebuild = true;
         }
         {
             static std::uint64_t busDroppedSeen = 0;
@@ -810,36 +656,29 @@ int main(int argc, char** argv) {
             }
         }
 
-        giga::app::step_lift_ride_machine(saveCtx, liftRide);
+        giga::app::step_lift_ride_machine(app, app.lift);
 
-        consoleShellCtx.activeLayer = activeLayer;
-        consoleShellCtx.simTick = simTick;
-        consoleShellCtx.shotFramesSeen = shotState.framesSeen;
-        consoleShellCtx.cbUser = &frameCb;
-        consoleShellCtx.saveBinds = [](void* u) {
-            static_cast<FrameBridgeCb*>(u)->saveBinds();
-        };
-        consoleCtx.geomUser = &frameCb;
-        consoleCtx.geomChanged = [](void* u, game::GeomWriter w, LayerId l,
+        app.consoleCtx.geomUser = &geomCb;
+        app.consoleCtx.geomChanged = [](void* u, game::GeomWriter w, LayerId l,
                                     const std::vector<std::uint32_t>& cells,
                                     std::uint32_t seed) {
-            (void)static_cast<FrameBridgeCb*>(u)->geom(w, l, cells, seed, nullptr);
+            (void)static_cast<GeomCb*>(u)->geom(w, l, cells, seed, nullptr);
         };
-        giga::app::step_focus_pick(consoleShellCtx);
+        giga::app::step_focus_pick(app);
         if (frameDt > 0.1f) frameDt = 0.1f;
         if (shotStep > 0) frameDt = static_cast<float>(shotStep) * kSimDt;
-        game::console_bind(consoleCtx, core);
-        giga::app::poll_sdl_events(consoleShellCtx);
-        giga::app::step_exec_and_console_requests(consoleShellCtx);
+        game::console_bind(app.consoleCtx, core);
+        giga::app::poll_sdl_events(app);
+        giga::app::step_exec_and_console_requests(app);
 
         // The layer the player is currently on drives sim + render below.
         // activeLayer already defined at frame top
 
         if (mediumPass.ready() && activeLayer != kInvalidLayer) {
-            if (mediumLayer != activeLayer) {
-                mediumLayer = activeLayer;
+            if (app.mediumLayer != activeLayer) {
+                app.mediumLayer = activeLayer;
                 mediumPass.clear_live();
-                mediumSubstepsDone = simTick / 4;
+                app.mediumSubstepsDone = simTick / 4;
                 {
                     World& mw = stack.layer(activeLayer);
                     const std::uint8_t* mob = medium_mobile_data(mw);
@@ -872,8 +711,8 @@ int main(int argc, char** argv) {
             static std::vector<std::uint32_t> mediumPageChanged;
             mediumMaskChanged.clear();
             mediumPageChanged.clear();
-            mediumMaskChanged.swap(seamSyncMasks);
-            mediumPageChanged.swap(seamSyncPages);
+            mediumMaskChanged.swap(app.seamSyncMasks);
+            mediumPageChanged.swap(app.seamSyncPages);
             if (voxelMirror.holds(stack.layer(activeLayer)) &&
                 !voxelMirror.entry_upload_pending()) {
                 mediumPass.apply_readback(
@@ -883,7 +722,7 @@ int main(int argc, char** argv) {
                         ? core.floor.lights.mobile.mat.data()
                         : nullptr);
                 const std::uint64_t frozen = mediumPass.take_frozen_substeps();
-                mediumSubstepsDone -= std::min(frozen, mediumSubstepsDone);
+                app.mediumSubstepsDone -= std::min(frozen, app.mediumSubstepsDone);
             }
             if (!mediumPageChanged.empty())
                 (void)geometry_changed(game::GeomWriter::MediumMatter,
@@ -897,27 +736,25 @@ int main(int argc, char** argv) {
 
         }
 
-        if (shell.sim_frozen() || shotState.playerDiedEarly) {
-            simAccum = 0.0f;
+        if (app.shell.sim_frozen() || app.shotState.playerDiedEarly) {
+            app.simAccum = 0.0f;
         } else {
             // полшага сверху: N вычитаний kSimDt во float иначе дают то N-1, то N+1 тиков
-            simAccum = shotStep > 0 ? (static_cast<float>(shotStep) + 0.5f) * kSimDt
-                                    : simAccum + frameDt;
+            app.simAccum = shotStep > 0 ? (static_cast<float>(shotStep) + 0.5f) * kSimDt
+                                    : app.simAccum + frameDt;
             {
-                giga::app::camera_place(camera, reg, player);
-                const CameraMatrices bubble = compute_camera(reg, camera, 1.0f);
+                giga::app::camera_place(app.camera, reg, player);
+                const CameraMatrices bubble = compute_camera(reg, app.camera, 1.0f);
                 giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
             }
             int guard = 0;
-            while (simAccum >= kSimDt && guard++ < 8) {
-                consoleShellCtx.activeLayer = activeLayer;
-                consoleShellCtx.simTick = simTick;
+            while (app.simAccum >= kSimDt && guard++ < 8) {
                 giga::app::step_player_interact_and_ui_requests(
-                    consoleShellCtx);
-                const bool uiHolds = showConsole || shell.window != UiWindow::None;
+                    app);
+                const bool uiHolds = app.showConsole || app.shell.window != UiWindow::None;
                 game::PlayerCommand cmd{};
                 if (!uiHolds) {
-                    cmd = input.take_command(
+                    cmd = app.input.take_command(
                         reg, player,
                         stack.valid(activeLayer)
                             ? steer_frame_of(&stack.layer(activeLayer).gravity())
@@ -927,50 +764,50 @@ int main(int argc, char** argv) {
                                reg.valid(player) ? reg.try_get<const Look>(player) : nullptr) {
                     cmd.look = held->dir;
                 }
-                const bool handsLive = shell.playing() && !uiHolds;
-                if (handsLive && input.hand_left_held())
+                const bool handsLive = app.shell.playing() && !uiHolds;
+                if (handsLive && app.input.hand_left_held())
                     cmd.buttons |= game::bit(game::Button::HandL);
-                if (handsLive && input.hand_right_held())
+                if (handsLive && app.input.hand_right_held())
                     cmd.buttons |= game::bit(game::Button::HandR);
-                cmd.buttons |= std::exchange(consoleCtx.buttons, 0u);
-                if (!seatDeeds.empty()) {
-                    cmd.act = seatDeeds.front();
-                    seatDeeds.erase(seatDeeds.begin());
+                cmd.buttons |= std::exchange(app.consoleCtx.buttons, 0u);
+                if (!app.consoleCtx.deeds.empty()) {
+                    cmd.act = app.consoleCtx.deeds.front();
+                    app.consoleCtx.deeds.erase(app.consoleCtx.deeds.begin());
                 }
                 core.floor.seat.cmd = cmd;
                 game::core_tick(core);
-                game::seat_print(core, consoleCtx);
+                game::seat_print(core, app.consoleCtx);
                 std::uint32_t deedAt = core.floor.bus.deeds_begin();
                 while (const game::Fact* deed = core.floor.bus.deed_of(player, deedAt))
-                    giga::app::deed_say(consoleShellCtx, deed->outcome);
-                simAccum -= kSimDt;
+                    giga::app::deed_say(app, deed->outcome, simTick - 1);
+                app.simAccum -= kSimDt;
 
                 const std::uint64_t doneTick = simTick - 1;
-                if (deedBody != entt::null &&
-                    (!reg.valid(deedBody) || deedBody != player))
-                    deedBody = entt::null;
-                if (deedBody != entt::null &&
-                    game::serve_holding(reg, deedBody, doneTick) >= game::kVerbCount) {
-                    const auto* da = reg.try_get<const game::Acting>(deedBody);
+                if (app.deedBody != entt::null &&
+                    (!reg.valid(app.deedBody) || app.deedBody != player))
+                    app.deedBody = entt::null;
+                if (app.deedBody != entt::null &&
+                    game::serve_holding(reg, app.deedBody, doneTick) >= game::kVerbCount) {
+                    const auto* da = reg.try_get<const game::Acting>(app.deedBody);
                     const std::uint8_t ap =
                         da != nullptr
                             ? game::act_slot(*da, game::ActSlot::Body).applied
                             : 0u;
                     if (ap == 0u) {
-                        std::snprintf(deedNote, sizeof deedNote, "ПРЕРВАНО");
-                        deedNoteAt = doneTick;
+                        std::snprintf(app.deedNote, sizeof app.deedNote, "ПРЕРВАНО");
+                        app.deedNoteAt = doneTick;
                         std::fprintf(stderr, "[deed] прервано\n");
                     } else {
                         std::fprintf(stderr, "[deed] свершилось\n");
                     }
-                    deedBody = entt::null;
+                    app.deedBody = entt::null;
                 }
-                if (deedBody == entt::null && reg.valid(player) &&
+                if (app.deedBody == entt::null && reg.valid(player) &&
                     game::serve_holding(reg, player, doneTick) < game::kVerbCount)
-                    deedBody = player;
+                    app.deedBody = player;
                 const game::PinTally& pins = core.floor.tally.pins;
                 if (pins.added != 0 || pins.removed != 0) {
-                    propPassNeedsRebuild = true;
+                    app.propPassNeedsRebuild = true;
                     std::fprintf(stderr,
                                  "[твердь] t=%llu пропы на якоре: +%u −%u, "
                                  "закреплено %u, атомов %llu\n",
@@ -1047,23 +884,23 @@ int main(int argc, char** argv) {
                 if (!reg.valid(player) || reg.any_of<game::Dead, game::Corpse>(player)) {
                     if (shotPath) {
                         giga::app::shot_handle_early_player_death(
-                            shotState, shotPath, shotFrames, doneTick,
-                            currentFloor, reg, window, camera, lastCamMat);
+                            app.shotState, shotPath, app.shotFrames, doneTick,
+                            currentFloor, reg, window, app.camera, app.lastCamMat);
                     }
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
                     if (!shotPath) {
-                        giga::app::handle_player_death(saveCtx, liftRide,
+                        giga::app::handle_player_death(app, app.lift,
                                                        inputDeath);
                     }
                     break;
                 }
             }
-            if (guard >= 8 && simAccum >= kSimDt) {
+            if (guard >= 8 && app.simAccum >= kSimDt) {
                 const unsigned long long dropped =
-                    static_cast<unsigned long long>(simAccum / kSimDt);
+                    static_cast<unsigned long long>(app.simAccum / kSimDt);
                 stuckDroppedTicks += dropped;
-                simAccum = 0.0f;
+                app.simAccum = 0.0f;
                 std::fprintf(stderr,
                              "[tick] кадр не уложился в бюджет: отброшено %llu "
                              "тиков (%.0f мс сим-долга), всего за прогон %llu\n",
@@ -1078,132 +915,29 @@ int main(int argc, char** argv) {
         const vec3 worldUp = (activeLayer != kInvalidLayer)
             ? stack.layer(activeLayer).gravity().up_vector()
             : vec3{0.0f, 0.0f, 1.0f};
-        giga::app::camera_place(camera, reg, player);
-        CameraMatrices camMat = compute_camera(reg, camera, aspect);
+        giga::app::camera_place(app.camera, reg, player);
+        CameraMatrices camMat = compute_camera(reg, app.camera, aspect);
         if (camMat.valid)
-            lastCamMat = camMat;
-        else if (lastCamMat.valid)
-            camMat = lastCamMat;
+            app.lastCamMat = camMat;
+        else if (app.lastCamMat.valid)
+            camMat = app.lastCamMat;
+        app.frameDt = frameDt;
+        app.fbw = fbw;
+        app.fbh = fbh;
+        app.worldUp = worldUp;
 
         hud.begin_frame();
         {
-            consoleShellCtx.activeLayer = activeLayer;
-            consoleShellCtx.simTick = simTick;
-            game::console_bind(consoleCtx, core);
-            struct UiDispatchCb {
-                giga::app::SaveBridgeCtx& save;
-                giga::app::LiftRideState& lift;
-                decltype(draw_settings_page)& drawSettings;
-            } uiCb{saveCtx, liftRide, draw_settings_page};
-            giga::app::GameUiDispatchCtx uiCtx{
-                .reg = reg,
-                .pool = pool,
-                .player = player,
-                .activeLayer = activeLayer,
-                .currentFloor = currentFloor,
-                .simTick = simTick,
-                .frameDt = frameDt,
-                .fbw = fbw,
-                .fbh = fbh,
-                .buildKind = kBuildKind,
-                .showHud = showHud,
-                .shell = shell,
-                .introFx = introFx,
-                .input = input,
-                .window = window,
-                .running = running,
-                .registry = registry,
-                .focus = g_focus,
-                .ledger = ledger,
-                .binds = binds,
-                .rebindCapture = rebindCapture,
-                .fastTravel = fastTravel,
-                .console = console,
-                .consoleCtx = consoleCtx,
-                .showConsole = showConsole,
-                .consoleFocus = consoleFocus,
-                .consoleInput = consoleInput,
-                .consoleInputCap = sizeof consoleInput,
-                .consoleLog = consoleLog,
-                .consoleHistory = consoleHistory,
-                .consoleHistPos = consoleHistPos,
-                .invUi = invUi,
-                .lootEntity = lootEntity,
-                .camera = camera,
-                .deeds = seatDeeds,
-                .deedNote = deedNote,
-                .deedNoteAt = deedNoteAt,
-                .saveLine = saveLine,
-                .saveSlot = floorIo.saveSlot,
-                .loadWanted = loadWanted,
-                .newRunWanted = newRunWanted,
-                .newRunWipeSlot = newRunWipeSlot,
-                .newRunEnterPlaying = newRunEnterPlaying,
-                .reincarnateWanted = reincarnateWanted,
-                .pauseMenuReturnWanted = pauseMenuReturnWanted,
-                .cbUser = &uiCb,
-                .startLiftRide =
-                    [](void* u, int dst, int hub) -> bool {
-                        auto* cb = static_cast<UiDispatchCb*>(u);
-                        return giga::app::start_lift_ride(cb->save, dst, hub);
-                    },
-                .drawSettingsPage =
-                    [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
-            giga::app::draw_game_ui_dispatch(uiCtx);
+            game::console_bind(app.consoleCtx, core);
+            giga::app::draw_game_ui_dispatch(app);
         }
 
-        giga::app::RenderFrameCtx rfCtx{
-            .reg = reg,
-            .pool = pool,
-            .stack = stack,
-            .registry = registry,
-            .streamer = streamer,
-            .nav = nav,
-            .prof = g_prof,
-            .lightBridge = g_lightBridge,
-            .particleBridge = particleBridge,
-            .device = device,
-            .renderer = renderer,
-            .lightGrid = lightGrid,
-            .voxelMirror = voxelMirror,
-            .materialTex = materialTex,
-            .raymarchPass = raymarchPass,
-            .propPass = propPass,
-            .cullPass = cullPass,
-            .verletPass = verletPass,
-            .mediumPass = mediumPass,
-            .hud = hud,
-            .window = window,
-            .player = player,
-            .activeLayer = activeLayer,
-            .currentFloor = currentFloor,
-            .simTick = simTick,
-            .frameDt = frameDt,
-            .camera = camera,
-            .camMat = camMat,
-            .worldUp = worldUp,
-            .simFrozen = shell.sim_frozen() || shotState.playerDiedEarly,
-            .aoDirect = kAoDirect,
-            .running = running,
-            .exitCode = exitCode,
-            .propPassNeedsRebuild = propPassNeedsRebuild,
-            .wireClockReset = wireClockReset,
-            .texMipSkipState = texMipSkipState,
-            .mediumSubstepsDone = mediumSubstepsDone,
-            .shotPath = shotPath,
-            .shotFrames = shotFrames,
-            .mirrorVerify = mirrorVerify,
-            .cbUser = &frameCb,
-            .syncSeam =
-                [](void* u, LayerId l, bool keep) {
-                    auto* cb = static_cast<FrameBridgeCb*>(u);
-                    giga::app::sync_seam(cb->save, l, keep);
-                }};
-        giga::app::render_frame_prep_physics(renderState, rfCtx);
-        if (giga::app::render_frame_record(renderState, rfCtx)) {
+        app.simFrozen = app.shell.sim_frozen() || app.shotState.playerDiedEarly;
+        giga::app::render_frame_prep_physics(app.renderState, app);
+        if (giga::app::render_frame_record(app.renderState, app)) {
             {
                 const bool worldAudioLive =
-                    !shell.sim_frozen() && activeLayer != kInvalidLayer &&
+                    !app.shell.sim_frozen() && activeLayer != kInvalidLayer &&
                     reg.valid(player);
                 if (!worldAudioLive) audioSys.stop_spatial();
                 static const game::NoiseField kSilentNoise{};
@@ -1226,18 +960,15 @@ int main(int argc, char** argv) {
                     activeLayer != kInvalidLayer ? activeLayer : LayerId{0},
                     &agravity);
             }
-            if (giga::app::render_frame_present_and_shot(renderState, shotState,
-                                                         rfCtx)) {
-                running = false;
+            if (giga::app::render_frame_present_and_shot(app.renderState, app.shotState,
+                                                         app)) {
+                app.running = false;
             }
         }
     }
 
-    saveCtx.cbUser = &audioSys;
-    saveCtx.stopSpatialAudio = stop_audio_only;
-
-    giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
-                                   renderer, exitCode);
+    giga::app::shot_verify_on_exit(app.shotState, shotPath, app.shotFrames, device,
+                                   renderer, app.exitCode);
     gpu::write_device_report(device, "на выходе");
 
     // Завершаем фоновые потоки записи и бейка ДО разрушения статиков и Vulkan.
@@ -1246,14 +977,14 @@ int main(int argc, char** argv) {
     (void)nav.take_prebuilt();
     streamer.prebuild_cancel();
     if (!autoStand && !shotPath &&
-        (shell.screen == AppScreen::Playing ||
-         shell.screen == AppScreen::Pause) &&
-        giga::app::lift_idle(saveCtx) && reg.valid(player) &&
+        (app.shell.screen == AppScreen::Playing ||
+         app.shell.screen == AppScreen::Pause) &&
+        giga::app::lift_idle(app) && reg.valid(player) &&
         !reg.any_of<game::Dead, game::Corpse>(player)) {
-        (void)giga::app::save_run_now(saveCtx, liftRide,
+        (void)giga::app::save_run_now(app, app.lift,
                                       giga::app::AutosaveReason::CleanExit);
     }
-    giga::app::land_armed_autosave(saveCtx, liftRide);
+    giga::app::land_armed_autosave(app, app.lift);
     streamer.fold_wait();
     floorIo.flush_light_vis_store();
 
@@ -1272,5 +1003,5 @@ int main(int argc, char** argv) {
     audioSys.shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return exitCode;
+    return app.exitCode;
 }

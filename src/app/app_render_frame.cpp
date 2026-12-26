@@ -1,5 +1,8 @@
 #include "app/app_render_frame.h"
 
+#include "app/app_save_bridge.h"
+#include "app/app_state.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -25,6 +28,7 @@
 #include "game/action_table.h"
 #include "game/body_sheet.h"
 #include "game/combat.h"
+#include "game/core.h"
 #include "game/effect.h"
 #include "game/floor_stream.h"
 #include "game/rebake.h"
@@ -50,6 +54,8 @@ namespace giga::app {
 namespace {
 
 constexpr int kMaxCaptureRetries = 8;
+// Доля AO на прямом свете (ambient затеняется весь); 0.65 — контактная тень, но не пещера
+constexpr float kAoDirect = 0.65f;
 
 void ensure_shot_parent_dir(const char* shotPath) {
     if (!shotPath || !*shotPath) return;
@@ -194,19 +200,19 @@ void pace_frame_to_cap() noexcept {
 
 }
 
-void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
+void render_frame_prep_physics(RenderFrameState& st, AppState& ctx) {
     st.wireAliveFrame.clear();
     st.wirePinsFrame.clear();
-    if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer &&
+    if (ctx.verletPass.ready() && ctx.core.floor.layer != kInvalidLayer &&
         ctx.verletPass.chain_count() > 0) {
         if (const game::AntourageBake* ab =
-                ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer)) {
-            if (ctx.wireClockReset || st.wireFallFloor != ctx.currentFloor ||
-                st.wireFallLayer != ctx.activeLayer ||
+                ctx.core.streamer.antourage_at_layer(ctx.core.tower.registry, ctx.core.floor.layer)) {
+            if (ctx.wireClockReset || st.wireFallFloor != ctx.core.floor.number ||
+                st.wireFallLayer != ctx.core.floor.layer ||
                 st.wireFall.left.size() != ab->wires.size()) {
                 st.wireFall.clear();
-                st.wireFallFloor = ctx.currentFloor;
-                st.wireFallLayer = ctx.activeLayer;
+                st.wireFallFloor = ctx.core.floor.number;
+                st.wireFallLayer = ctx.core.floor.layer;
                 ctx.wireClockReset = false;
             }
             st.wirePinsFrame.reserve(ab->wires.size());
@@ -230,80 +236,80 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
 }
 
-bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
+bool render_frame_record(RenderFrameState& st, AppState& ctx) {
     ctx.renderer.set_render_scale(giga::ui_runtime_config().renderScale);
     if (!ctx.renderer.begin_frame_cmd(ctx.window)) return false;
 
     VkCommandBuffer cmd = ctx.renderer.current_cmd();
     // по модулю цикла: часы едут в сейв, а float за часы игры теряет миллисекунды и мерцание грубеет
     const float currentTimeSec =
-        static_cast<float>(ctx.simTick & (kCycleTicks - 1)) * kSimDt;
+        static_cast<float>(ctx.core.tower.passport.tick & (kCycleTicks - 1)) * kSimDt;
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::LightGrid);
     if (ctx.lightGrid.ready() && !skip_pass("lightgrid")) {
-        if (ctx.nav.take_light_swap() && ctx.nav.light_vis().valid()) {
+        if (ctx.core.floor.nav.take_light_swap() && ctx.core.floor.nav.light_vis().valid()) {
             const auto ctSw = std::chrono::steady_clock::now();
             ctx.lightGrid.upload_baked_grid(
-                ctx.nav.light_vis().cells.data(),
-                ctx.nav.light_vis().cells.size(),
-                static_cast<std::uint32_t>(ctx.nav.light_gen()));
+                ctx.core.floor.nav.light_vis().cells.data(),
+                ctx.core.floor.nav.light_vis().cells.size(),
+                static_cast<std::uint32_t>(ctx.core.floor.nav.light_gen()));
             std::fprintf(stderr,
                          "[carve] light_swap upload %.2f ms (gen %llu)\n",
                          static_cast<double>(carve_ms_since(ctSw)),
-                         static_cast<unsigned long long>(ctx.nav.light_gen()));
+                         static_cast<unsigned long long>(ctx.core.floor.nav.light_gen()));
         }
         {
             const std::vector<std::uint32_t>* patchCells = nullptr;
-            if (ctx.nav.take_light_patch(&patchCells) &&
-                ctx.nav.light_vis().valid()) {
+            if (ctx.core.floor.nav.take_light_patch(&patchCells) &&
+                ctx.core.floor.nav.light_vis().valid()) {
                 const auto ctPt = std::chrono::steady_clock::now();
                 ctx.lightGrid.upload_baked_cells(
-                    ctx.nav.light_vis().cells.data(),
-                    ctx.nav.light_vis().cells.size(), patchCells->data(),
+                    ctx.core.floor.nav.light_vis().cells.data(),
+                    ctx.core.floor.nav.light_vis().cells.size(), patchCells->data(),
                     patchCells->size(),
-                    static_cast<std::uint32_t>(ctx.nav.light_gen()));
+                    static_cast<std::uint32_t>(ctx.core.floor.nav.light_gen()));
                 std::fprintf(stderr,
                              "[carve] light_patch upload %zu cells %.2f ms "
                              "(gen %llu)\n",
                              patchCells->size(), carve_ms_since(ctPt),
-                             static_cast<unsigned long long>(ctx.nav.light_gen()));
+                             static_cast<unsigned long long>(ctx.core.floor.nav.light_gen()));
             }
         }
         const auto ctLg = std::chrono::steady_clock::now();
-        ctx.lightBridge.collect_scene_lights(ctx.lightGrid, ctx.camMat.eye,
-                                             currentTimeSec, ctx.reg,
-                                             ctx.activeLayer, ctx.simTick);
-        if (!ctx.shotPath && !ctx.simFrozen && ctx.player != entt::null &&
-            ctx.reg.valid(ctx.player)) {
+        ctx.lightBridge.collect_scene_lights(ctx.lightGrid, ctx.lastCamMat.eye,
+                                             currentTimeSec, ctx.core.floor.reg,
+                                             ctx.core.floor.layer, ctx.core.tower.passport.tick);
+        if (!ctx.shotPath && !ctx.simFrozen && ctx.core.floor.player != entt::null &&
+            ctx.core.floor.reg.valid(ctx.core.floor.player)) {
             const bool safeMode = ui_runtime_config().safeNoFlicker;
-            if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer) {
+            if (ctx.verletPass.ready() && ctx.core.floor.layer != kInvalidLayer) {
                 gpu::GpuParticle muzzleFx[64];
                 std::uint32_t muzzleCount = 0u;
                 auto push_fx = [&](const gpu::GpuParticle& p) {
                     if (muzzleCount < 64u) muzzleFx[muzzleCount++] = p;
                 };
-                auto shootView = ctx.reg.view<const game::Acting, const Transform>(
+                auto shootView = ctx.core.floor.reg.view<const game::Acting, const Transform>(
                     entt::exclude<game::Dead, game::Corpse>);
                 for (auto se : shootView) {
                     const Transform& tr = shootView.get<const Transform>(se);
-                    if (tr.layer != ctx.activeLayer) continue;
+                    if (tr.layer != ctx.core.floor.layer) continue;
                     const game::Acting& act = shootView.get<const game::Acting>(se);
                     for (int h = 0; h < 2; ++h) {
                         const game::ActWindow& w = game::act_slot(
                             act, h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR);
-                        if (!game::act_busy(w, ctx.simTick) || w.action >= game::kActionCount ||
+                        if (!game::act_busy(w, ctx.core.tower.passport.tick) || w.action >= game::kActionCount ||
                             game::kActionDelivery[w.action] != game::ActDelivery::Projectile)
                             continue;
-                        if (game::act_elapsed(w, ctx.simTick) > 2u) continue;
+                        if (game::act_elapsed(w, ctx.core.tower.passport.tick) > 2u) continue;
                         if (!muzzle_stamp_claim(g_combatPulse, se, w.startTick)) continue;
-                        const vec3 fwd = frame_fwd(game::body_sight(ctx.reg, se));
+                        const vec3 fwd = frame_fwd(game::body_sight(ctx.core.floor.reg, se));
                         const vec3 upRef = std::fabs(dot(fwd, ctx.worldUp)) > 0.96f
                                                ? vec3{1.0f, 0.0f, 0.0f}
                                                : ctx.worldUp;
                         const vec3 right = normalize(cross(fwd, upRef));
                         const vec3 up = normalize(cross(right, fwd));
                         vec3 mPos = wrap_pos(tr.pos + fwd * 0.72f, kWorldExtent);
-                        if (const BodyParts* bp = ctx.reg.try_get<const BodyParts>(se);
+                        if (const BodyParts* bp = ctx.core.floor.reg.try_get<const BodyParts>(se);
                             bp != nullptr && bp->count > 0u) {
                             for (std::uint8_t i = bp->count; i > 0u; --i) {
                                 const BodyPart& part = bp->part[i - 1u];
@@ -378,16 +384,16 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::LightGrid);
 
-    if (ctx.propPassNeedsRebuild && ctx.activeLayer != kInvalidLayer) {
+    if (ctx.propPassNeedsRebuild && ctx.core.floor.layer != kInvalidLayer) {
         const auto ctPs = std::chrono::steady_clock::now();
-        ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, ctx.activeLayer, ctx.propPass);
+        ctx.particleBridge.merge_ecs_prop_meshes(ctx.core.floor.reg, ctx.core.floor.layer, ctx.propPass);
         ctx.prof.carveT.propSkinMs += carve_ms_since(ctPs);
     }
 
     const float cullFogEnd = kWorldExtent * kFogEndFrac;
     if (!skip_pass("bodies"))
         gpu::collect_body_instances(
-            ctx.reg, ctx.activeLayer, ctx.camera, ctx.camMat.eye, cullFogEnd, ctx.propPass);
+            ctx.core.floor.reg, ctx.core.floor.layer, ctx.camera, ctx.lastCamMat.eye, cullFogEnd, ctx.propPass);
     else
         ctx.propPass.clear_dynamic();
 
@@ -395,7 +401,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Cull);
     if (!noGpuCull && ctx.cullPass.ready() && ctx.propPass.ready()) {
         ctx.propPass.set_use_gpu_culling(true);
-        const mat4 vp = mat4_mul(ctx.camMat.proj, ctx.camMat.view);
+        const mat4 vp = mat4_mul(ctx.lastCamMat.proj, ctx.lastCamMat.view);
         const std::uint32_t fIdx = ctx.renderer.currentFrame;
         const float torusPeriod = kWorldExtent;
         ctx.propPass.upload_instances(fIdx);
@@ -403,7 +409,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             const std::uint32_t count = ctx.propPass.range_count(r);
             if (count == 0) continue;
             ctx.cullPass.record_cull(
-                cmd, vp, ctx.camMat.eye, cullFogEnd, torusPeriod,
+                cmd, vp, ctx.lastCamMat.eye, cullFogEnd, torusPeriod,
                 ctx.propPass.instance_buffer(fIdx),
                 ctx.propPass.range_offset_bytes(r), count,
                 ctx.propPass.mesh(gpu::range_mesh(r)).lo,
@@ -423,10 +429,10 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         if (st.pushBodies.capacity() < gpu::kMaxPushBodies)
             st.pushBodies.reserve(gpu::kMaxPushBodies);
         for (auto e :
-             ctx.reg.view<const Transform, const AABB, const Renderable>()) {
-            if (ctx.reg.all_of<StaticPropTag>(e)) continue;
-            const Transform& tr = ctx.reg.get<const Transform>(e);
-            if (tr.layer != ctx.activeLayer) continue;
+             ctx.core.floor.reg.view<const Transform, const AABB, const Renderable>()) {
+            if (ctx.core.floor.reg.all_of<StaticPropTag>(e)) continue;
+            const Transform& tr = ctx.core.floor.reg.get<const Transform>(e);
+            if (tr.layer != ctx.core.floor.layer) continue;
             st.pushBodies.push_back(vec4{tr.pos.x, tr.pos.y, tr.pos.z, 0.9f});
             if (st.pushBodies.size() >= gpu::kMaxPushBodies) break;
         }
@@ -437,7 +443,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::SimPhysics);
     const float gpuSimDt = std::min(ctx.frameDt, 2.0f / 60.0f);
-    if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer &&
+    if (ctx.verletPass.ready() && ctx.core.floor.layer != kInvalidLayer &&
         ctx.verletPass.chain_count() > 0 && !st.wirePinsFrame.empty()) {
         const auto wireN = static_cast<std::uint32_t>(st.wirePinsFrame.size());
         ctx.verletPass.write_wire_alive(st.wireAliveFrame.data(), wireN);
@@ -445,24 +451,24 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
 
     const bool mirrorCurrent =
-        ctx.activeLayer != kInvalidLayer &&
-        ctx.voxelMirror.holds(ctx.stack.layer(ctx.activeLayer));
+        ctx.core.floor.layer != kInvalidLayer &&
+        ctx.voxelMirror.holds(ctx.core.floor.stack.layer(ctx.core.floor.layer));
     if (mirrorCurrent)
-        ctx.mediumPass.drain_wakes(ctx.stack.layer(ctx.activeLayer),
+        ctx.mediumPass.drain_wakes(ctx.core.floor.stack.layer(ctx.core.floor.layer),
                                    ctx.voxelMirror);
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::VoxelFlush);
     const auto ctVf = std::chrono::steady_clock::now();
     if (mirrorCurrent)
         ctx.voxelMirror.flush(cmd, ctx.renderer.currentFrame,
-                              ctx.stack.layer(ctx.activeLayer));
+                              ctx.core.floor.stack.layer(ctx.core.floor.layer));
     ctx.prof.carveT.flushMs = carve_ms_since(ctVf);
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::VoxelFlush);
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Medium);
     if (ctx.mediumPass.ready() && !mirrorCurrent) {
-        ctx.mediumSubstepsDone = ctx.simTick / 4;
+        ctx.mediumSubstepsDone = ctx.core.tower.passport.tick / 4;
     } else if (ctx.mediumPass.ready()) {
-        const std::uint64_t mediumTarget = ctx.simTick / 4;
+        const std::uint64_t mediumTarget = ctx.core.tower.passport.tick / 4;
         std::uint64_t owed = mediumTarget > ctx.mediumSubstepsDone
                                  ? mediumTarget - ctx.mediumSubstepsDone
                                  : 0;
@@ -477,7 +483,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             owed = kMediumMaxPerFrame;
         }
         const CellStep md =
-            regime_down(ctx.stack.layer(ctx.activeLayer).gravity().regime);
+            regime_down(ctx.core.floor.stack.layer(ctx.core.floor.layer).gravity().regime);
         ctx.mediumPass.record_substeps(
             cmd, static_cast<std::uint32_t>(owed), md, ctx.mediumSubstepsDone,
             ctx.renderer.currentFrame, ctx.voxelMirror.flush_gen());
@@ -508,19 +514,19 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
     ctx.prof.carveT = CarveTiming{};
 
-    if (ctx.activeLayer != kInvalidLayer) {
+    if (ctx.core.floor.layer != kInvalidLayer) {
         ctx.verletPass.record_sim(
-            cmd, gpuSimDt, ctx.stack.layer(ctx.activeLayer).gravity().global);
+            cmd, gpuSimDt, ctx.core.floor.stack.layer(ctx.core.floor.layer).gravity().global);
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::SimPhysics);
 
     gpu::CubePush push{};
-    push.viewProj = mat4_mul(ctx.camMat.proj, ctx.camMat.view);
-    push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
+    push.viewProj = mat4_mul(ctx.lastCamMat.proj, ctx.lastCamMat.view);
+    push.camPos = vec4{ctx.lastCamMat.eye.x, ctx.lastCamMat.eye.y, ctx.lastCamMat.eye.z, 0.0f};
     float psi01 = 1.0f;
-    if (const game::RpgStats* rs = game::body_sheet(ctx.reg, ctx.pool, ctx.player).rpg) {
+    if (const game::RpgStats* rs = game::body_sheet(ctx.core.floor.reg, ctx.core.tower.pool, ctx.core.floor.player).rpg) {
         const float cap = static_cast<float>(std::max<std::uint16_t>(
-            game::body_ceiling(ctx.reg, ctx.player, game::Quantity::Psimax, ctx.simTick), 1u));
+            game::body_ceiling(ctx.core.floor.reg, ctx.core.floor.player, game::Quantity::Psimax, ctx.core.tower.passport.tick), 1u));
         psi01 = std::clamp(static_cast<float>(rs->psi) / cap, 0.0f, 1.0f);
     }
     const bool isShot = (ctx.shotPath != nullptr && *ctx.shotPath != '\0');
@@ -543,7 +549,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     push.fog = vec4{kWorldExtent * kFogStartFrac * march_fog_mul(),
                     kWorldExtent * kFogEndFrac * march_fog_mul(),
                     march_measure_mode(), static_cast<float>(fogFlags)};
-    push.torus = vec4{kWorldExtent, ctx.aoDirect, 0.0f, currentTimeSec};
+    push.torus = vec4{kWorldExtent, kAoDirect, 0.0f, currentTimeSec};
 
     const VkExtent2D frameExtent = ctx.renderer.scene_extent();
 
@@ -599,28 +605,28 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 }
 
 bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
-                                   RenderFrameCtx& ctx) {
+                                   AppState& ctx) {
     shot_wall_record(shot);
     if (!ctx.shotPath && shot.wallSeen != 0u && (shot.wallSeen & 255u) == 0u &&
-        ctx.simTick != shot.wallLineTick) {
-        shot.wallLineTick = ctx.simTick;
-        live_frame_line(shot, ctx.renderer, ctx.simTick);
+        ctx.core.tower.passport.tick != shot.wallLineTick) {
+        shot.wallLineTick = ctx.core.tower.passport.tick;
+        live_frame_line(shot, ctx.renderer, ctx.core.tower.passport.tick);
     }
     const bool presented = ctx.renderer.end_frame(ctx.window);
 
     if (ctx.mirrorVerify && (++st.mirrorFrame % 300u) == 0u &&
-        ctx.activeLayer != kInvalidLayer &&
+        ctx.core.floor.layer != kInvalidLayer &&
         !ctx.voxelMirror.entry_upload_pending()) {
-        if (ctx.syncSeam) ctx.syncSeam(ctx.cbUser, ctx.activeLayer, true);
-        ctx.voxelMirror.verify(ctx.stack.layer(ctx.activeLayer));
+        sync_seam(ctx, ctx.core.floor.layer, true);
+        ctx.voxelMirror.verify(ctx.core.floor.stack.layer(ctx.core.floor.layer));
         const MaskAuditStats ma =
-            audit_mask_law(ctx.stack.layer(ctx.activeLayer));
+            audit_mask_law(ctx.core.floor.stack.layer(ctx.core.floor.layer));
         std::fprintf(stderr,
                      "[canon] этаж %d: рыхлых атомов %zu, из них без "
                      "бита %zu (ОПЁРТЫХ %zu) | БИТОВ НАД НЕ-ТВЁРДЫМ "
                      "%zu в %zu клетках | неподвижной материи без "
                      "бита %zu\n",
-                     ctx.currentFloor, ma.loose, ma.loose_unlaid,
+                     ctx.core.floor.number, ma.loose, ma.loose_unlaid,
                      ma.loose_unlaid_supported, ma.ghost_bits, ma.ghost_cells,
                      ma.static_unmasked);
     }
@@ -678,7 +684,7 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
         gpu::capture_save(ctx.device, ctx.renderer, shot.cap, ctx.shotPath);
     shot.requested = false;
     std::fprintf(stderr, "shot: %s -> %s (floor %d, %d frames)\n",
-                 ok ? "saved" : "FAILED", ctx.shotPath, ctx.currentFloor,
+                 ok ? "saved" : "FAILED", ctx.shotPath, ctx.core.floor.number,
                  shot.framesSeen);
     if (ok) {
         shot.saved = true;

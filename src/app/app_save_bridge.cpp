@@ -1,5 +1,8 @@
 #include "app/app_save_bridge.h"
 
+#include "app/app_state.h"
+#include "app/app_window.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -15,6 +18,7 @@
 #include "app/app_paths.h"
 #include "app/crash_log.h"
 #include "app/settings_ui.h"
+#include "audio/audio_system.h"
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/core.h"
@@ -73,10 +77,10 @@ void format_npc_full_name(const game::NpcPool& pool, game::NpcId id, char* out,
     }
 }
 
-void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
-    game::set_run_dead(ctx.ledger, true);
+void mark_run_dead_on_disk(AppState& ctx, LiftRideState& lift) {
+    game::set_run_dead(ctx.core.tower.passport.ledger, true);
     lift.rideAutosaveArmed = false;
-    ctx.streamer.fold_wait();
+    ctx.core.streamer.fold_wait();
     const int slot = ctx.floorIo.saveSlot;
     if (slot_occupied(slot)) {
         char runPath[1024];
@@ -84,10 +88,10 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
         game::SaveState deadSnap{};
         game::SaveError err = game::SaveError::None;
         if (FloorIoState::read_run(deadSnap, runPath, err)) {
-            game::set_death_mode(deadSnap.passport.ledger, game::death_mode(ctx.ledger));
+            game::set_death_mode(deadSnap.passport.ledger, game::death_mode(ctx.core.tower.passport.ledger));
             game::set_run_dead(deadSnap.passport.ledger, true);
-            deadSnap.passport.ledger.deathCount = ctx.ledger.deathCount;
-            (void)ctx.floorIo.commit_run(deadSnap, ctx.tower.deltas);
+            deadSnap.passport.ledger.deathCount = ctx.core.tower.passport.ledger.deathCount;
+            (void)ctx.floorIo.commit_run(deadSnap, ctx.core.tower.deltas);
             std::vector<std::uint8_t> deadBytes;
             game::save_write(deadSnap, deadBytes);
             (void)slot_backup_quicksave(slot, deadBytes);
@@ -96,51 +100,51 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     SlotMetaInfo meta{};
     if (!slot_read_meta(slot, meta) || !meta.valid) {
-        meta.floor = ctx.currentFloor;
+        meta.floor = ctx.core.floor.number;
         meta.valid = true;
     }
-    meta.simTick = ctx.simTick;
+    meta.simTick = ctx.core.tower.passport.tick;
     std::snprintf(meta.reason, sizeof meta.reason, "%s", "ironman_dead");
     meta.runDead = true;
     (void)slot_write_meta(slot, meta);
     crash_log_breadcrumb("run", "ironman_slot_closed");
 }
 
-void menu_start_playing(SaveBridgeCtx& ctx) {
+void menu_start_playing(AppState& ctx) {
     ctx.shell.screen = AppScreen::Playing;
     ctx.shell.menuPage = 0;
     sync_mouse_capture(ctx.input, ctx.window, true);
-    crash_log_set_context(ctx.currentFloor, ctx.simTick, ctx.floorIo.saveSlot,
+    crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick, ctx.floorIo.saveSlot,
                           "playing");
 }
 
-void stop_spatial_audio(SaveBridgeCtx& ctx) {
-    if (ctx.stopSpatialAudio) ctx.stopSpatialAudio(ctx.cbUser);
+void stop_spatial_audio(AppState& ctx) {
+    ctx.audio.stop_spatial();
 }
 
-void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
+void schedule_ride_autosave(AppState& ctx, LiftRideState& lift) {
     if (!game::core_world_fold(ctx.core, ctx.runState)) return;
     lift.rideAutosaveSnap = ctx.runState;
     lift.rideAutosaveAlive =
-        ctx.pool.hp(game::npc_handle_id(ctx.runState.passport.seat)) > 0;
+        ctx.core.tower.pool.hp(game::npc_handle_id(ctx.runState.passport.seat)) > 0;
     lift.rideAutosaveArmed = true;
 }
 
-void upload_props(SaveBridgeCtx& ctx, LayerId layer) {
+void upload_props(AppState& ctx, LayerId layer) {
     if (!ctx.propPass.ready()) return;
-    const game::AntourageBake* ab = ctx.streamer.antourage_at_layer(ctx.registry, layer);
-    ctx.particleBridge.merge_ecs_prop_meshes(ctx.reg, layer, ctx.propPass);
+    const game::AntourageBake* ab = ctx.core.streamer.antourage_at_layer(ctx.core.tower.registry, layer);
+    ctx.particleBridge.merge_ecs_prop_meshes(ctx.core.floor.reg, layer, ctx.propPass);
     ctx.particleBridge.upload_wires(ctx.verletPass, ab);
 }
 
-void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
+void arrive_upload(AppState& ctx, LiftRideState& lift, LayerId nl,
                    bool chunked = false) {
     const auto tU0 = std::chrono::steady_clock::now();
     if (chunked)
-        ctx.voxelMirror.upload_entry_begin(ctx.stack.layer(nl));
+        ctx.voxelMirror.upload_entry_begin(ctx.core.floor.stack.layer(nl));
     else
-        ctx.voxelMirror.upload_all(ctx.stack.layer(nl));
-    if (ctx.mirrorVerify && !chunked) ctx.voxelMirror.verify(ctx.stack.layer(nl));
+        ctx.voxelMirror.upload_all(ctx.core.floor.stack.layer(nl));
+    if (ctx.mirrorVerify && !chunked) ctx.voxelMirror.verify(ctx.core.floor.stack.layer(nl));
     const auto tU1 = std::chrono::steady_clock::now();
     upload_props(ctx, nl);
     const auto tU2 = std::chrono::steady_clock::now();
@@ -151,53 +155,53 @@ void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                  elapsed_ms(tU0, tU1), elapsed_ms(tU1, tU2), elapsed_ms(tU2, tU3));
 }
 
-void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
+void clear_shell_state(AppState& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
     ctx.lootEntity = entt::null;
-    ctx.seatButtons = 0;
-    ctx.deeds.clear();
+    ctx.consoleCtx.buttons = 0;
+    ctx.consoleCtx.deeds.clear();
     ctx.saveWanted = false;
     lift.rideAutosaveArmed = false;
-    if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
+    ctx.deedNote[0] = '\0';
     ctx.deedNoteAt = 0;
     ctx.deedBody = entt::null;
 }
 
 // только когда этаж уходит: живой этаж без этих очередей будит всё вещество заново
-void clear_floor_state(SaveBridgeCtx& ctx) {
-    ctx.doorDirty.clear();
-    ctx.doorDirtyBuilt.clear();
-    ctx.doorDirtyBuiltLayer = kInvalidLayer;
+void clear_floor_state(AppState& ctx) {
+    ctx.core.floor.doorDirty.clear();
+    ctx.core.floor.doorDirtyBuilt.clear();
+    ctx.core.floor.doorDirtyBuiltLayer = kInvalidLayer;
     ctx.mediumLayer = kInvalidLayer;
     if (ctx.mediumPass.ready()) ctx.mediumPass.clear_live();
     ctx.wireClockReset = true;
 }
 
-GravityFrame player_frame(const SaveBridgeCtx& ctx) {
+GravityFrame player_frame(const AppState& ctx) {
     return steer_frame_of(
-        &ctx.stack.layer(ctx.reg.get<const Transform>(ctx.player).layer).gravity());
+        &ctx.core.floor.stack.layer(ctx.core.floor.reg.get<const Transform>(ctx.core.floor.player).layer).gravity());
 }
 
 }
 
-void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
+void birth_world(AppState& ctx, std::uint32_t worldSeed) {
     game::world_birth(ctx.core, worldSeed);
 }
 
-void load_floor_initial(SaveBridgeCtx& ctx, int floorNo) {
-    crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
+void load_floor_initial(AppState& ctx, int floorNo) {
+    crash_log_set_floor_seed(ctx.core.tower.floors.seed_of(floorNo));
     (void)game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc);
-    if (ctx.player == entt::null) return;
-    const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
+    if (ctx.core.floor.player == entt::null) return;
+    const LayerId l0 = ctx.core.floor.reg.get<const Transform>(ctx.core.floor.player).layer;
     ctx.lightBridge.floor_entered();
     upload_props(ctx, l0);
 }
 
 // keep=false — этаж уходит: его клетки чужому этажу кадра не отдаём
-void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep) {
+void sync_seam(AppState& ctx, LayerId layer, bool keep) {
     if (!ctx.mediumPass.ready() || layer == kInvalidLayer) return;
-    World& w = ctx.stack.layer(layer);
+    World& w = ctx.core.floor.stack.layer(layer);
     if (!ctx.voxelMirror.holds(w) || ctx.voxelMirror.entry_upload_pending())
         return;
     if (!ctx.mediumPass.sync_world(
@@ -215,12 +219,12 @@ void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep) {
     }
 }
 
-bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
+bool save_run_now(AppState& ctx, LiftRideState& lift,
                   AutosaveReason reason) {
     lift.rideAutosaveArmed = false;
     const auto tFill0 = std::chrono::steady_clock::now();
     if (!game::core_world_fold(ctx.core, ctx.runState)) return false;
-    const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
+    const LayerId pl = ctx.core.floor.reg.get<const Transform>(ctx.core.floor.player).layer;
     sync_seam(ctx, pl, true);
     const auto tFill1 = std::chrono::steady_clock::now();
 
@@ -238,8 +242,8 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
         const bool manualProtected =
             hasMeta && std::strcmp(prevMeta.reason, "manual") == 0;
         const game::NpcId seatId = game::npc_handle_id(ctx.runState.passport.seat);
-        const int seatHp = ctx.pool.hp(seatId);
-        const int seatMaxHp = game::max_hp(ctx.pool.rpg(seatId), ctx.pool.body(seatId));
+        const int seatHp = ctx.core.tower.pool.hp(seatId);
+        const int seatMaxHp = game::max_hp(ctx.core.tower.pool.rpg(seatId), ctx.core.tower.pool.body(seatId));
         const bool criticallyHurt = seatMaxHp > 0 && seatHp * 100 <= seatMaxHp * 35;
         if (hasRun && (manualProtected || criticallyHurt)) {
             std::fprintf(
@@ -257,7 +261,7 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
     std::fprintf(stderr, "[save] run: fill %.0f | свёртка этажа %.0f ms\n",
                  elapsed_ms(tFill0, tFill1),
                  elapsed_ms(tFill1, std::chrono::steady_clock::now()));
-    const bool ok = ctx.floorIo.commit_run(ctx.runState, ctx.tower.deltas);
+    const bool ok = ctx.floorIo.commit_run(ctx.runState, ctx.core.tower.deltas);
     if (ok) {
         const char* metaTag = reason == AutosaveReason::Manual
                                   ? "manual"
@@ -272,13 +276,13 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
     return ok;
 }
 
-void land_armed_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
+void land_armed_autosave(AppState& ctx, LiftRideState& lift) {
     // Недолетевший автосейв прошлой поездки ложится до записи этажа: иначе снимок встретит этаж новее себя
     if (!lift.rideAutosaveArmed) return;
     lift.rideAutosaveArmed = false;
     if (!lift.rideAutosaveAlive) return;
-    ctx.streamer.fold_wait();
-    if (ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.tower.deltas)) {
+    ctx.core.streamer.fold_wait();
+    if (ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.core.tower.deltas)) {
         (void)slot_write_meta(
             ctx.floorIo.saveSlot,
             build_slot_meta(lift.rideAutosaveSnap, "lift_arrival"));
@@ -288,37 +292,37 @@ void land_armed_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
 }
 
-void leave_current_floor(SaveBridgeCtx& ctx, LiftRideState& lift,
+void leave_current_floor(AppState& ctx, LiftRideState& lift,
                          LayerId leaveLayer) {
     land_armed_autosave(ctx, lift);
     sync_seam(ctx, leaveLayer, false);
     game::core_floor_fold(ctx.core, true);
-    ctx.nav.forget_live_graph();
+    ctx.core.floor.nav.forget_live_graph();
 }
 
-bool lift_idle(const SaveBridgeCtx& ctx) {
+bool lift_idle(const AppState& ctx) {
     const game::LiftState& l = ctx.core.floor.lift;
     return l.phase == game::LiftPhase::Idle &&
            l.wantFloor == game::FloorRegistry::kNoFloor;
 }
 
-void lift_abort(SaveBridgeCtx& ctx) {
+void lift_abort(AppState& ctx) {
     game::LiftState& l = ctx.core.floor.lift;
     if (l.phase != game::LiftPhase::Idle) {
-        (void)ctx.nav.take_prebuilt();
-        ctx.streamer.prebuild_cancel();
+        (void)ctx.core.floor.nav.take_prebuilt();
+        ctx.core.streamer.prebuild_cancel();
     }
     const bool handoff = l.handoff;
     l = game::LiftState{};
     l.handoff = handoff;
 }
 
-bool start_lift_ride(SaveBridgeCtx& ctx, int dst, int hub) {
+bool start_lift_ride(AppState& ctx, int dst, int hub) {
     if (!lift_idle(ctx)) return false;
     game::LiftState& l = ctx.core.floor.lift;
     l.wantFloor = dst;
     l.wantHub = hub;
-    crash_log_set_context(ctx.currentFloor, ctx.simTick, ctx.floorIo.saveSlot,
+    crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick, ctx.floorIo.saveSlot,
                           "lift");
     crash_log_breadcrumb("lift", "start_lift_ride");
     return true;
@@ -326,8 +330,8 @@ bool start_lift_ride(SaveBridgeCtx& ctx, int dst, int hub) {
 
 namespace {
 
-std::uint32_t roll_world_seed(const SaveBridgeCtx& ctx) {
-    if (ctx.hasCliSeed) return ctx.cliSeed;
+std::uint32_t roll_world_seed(const AppState& ctx) {
+    if (ctx.cli.hasWorldSeed) return ctx.cli.worldSeed;
     const std::uint64_t t = static_cast<std::uint64_t>(
         std::chrono::system_clock::now().time_since_epoch().count());
     return hash_u32(static_cast<std::uint32_t>(t) ^
@@ -336,14 +340,14 @@ std::uint32_t roll_world_seed(const SaveBridgeCtx& ctx) {
 
 }
 
-void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
+void reset_to_new_run(AppState& ctx, LiftRideState& lift, bool wipeSlot,
                       bool enterPlaying) {
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
-    ctx.nav.cancel();
-    ctx.nav.settle(ctx.simTick);
+    ctx.core.floor.nav.cancel();
+    ctx.core.floor.nav.settle(ctx.core.tower.passport.tick);
     lift_abort(ctx);
     lift.rideAutosaveArmed = false;
-    ctx.streamer.fold_wait();
+    ctx.core.streamer.fold_wait();
     ctx.floorIo.flush_light_vis_store();
     if (wipeSlot) {
         char dir[1024];
@@ -355,40 +359,40 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
         if (wipeSlot || enterPlaying || !slot_occupied(ctx.floorIo.saveSlot))
             (void)slot_new_run(ctx.floorIo.saveSlot);
     }
-    ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                        ctx.currentFloor);
-    ctx.reg.clear();
-    ctx.bus.init();
-    game::noise_clear(ctx.noiseField);
+    ctx.core.streamer.unload(ctx.core.floor.stack, ctx.core.tower.registry, ctx.core.floor.reg, ctx.core.tower.pool,
+                        ctx.core.floor.number);
+    ctx.core.floor.reg.clear();
+    ctx.core.floor.bus.init();
+    game::noise_clear(ctx.core.floor.noise);
     stop_spatial_audio(ctx);
-    birth_world(ctx, wipeSlot ? roll_world_seed(ctx) : ctx.passport.seed);
+    birth_world(ctx, wipeSlot ? roll_world_seed(ctx) : ctx.core.tower.passport.seed);
 
-    ctx.currentFloor = ctx.startFloor;
+    ctx.core.floor.number = ctx.startFloor;
     ctx.runState = game::SaveState{};
-    game::set_death_mode(ctx.ledger,
+    game::set_death_mode(ctx.core.tower.passport.ledger,
                          game::death_mode_from_int(ui_runtime_config().deathMode));
-    game::set_run_dead(ctx.ledger, false);
-    ctx.ledger.deathCount = 0u;
-    game::record_floor(ctx.ledger, ctx.currentFloor);
+    game::set_run_dead(ctx.core.tower.passport.ledger, false);
+    ctx.core.tower.passport.ledger.deathCount = 0u;
+    game::record_floor(ctx.core.tower.passport.ledger, ctx.core.floor.number);
     ctx.simAccum = 0.0f;
-    ctx.triggers.init();
-    ctx.fastTravel.unlock(ctx.startFloor);
+    ctx.core.floor.triggers.init();
+    ctx.core.tower.fastTravel.unlock(ctx.startFloor);
     ctx.reincarnateWanted = false;
     ctx.runStartAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
-    ctx.activeLayer = kInvalidLayer;
-    if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
+    ctx.core.floor.layer = kInvalidLayer;
+    ctx.saveLine[0] = '\0';
     clear_shell_state(ctx, lift);
     clear_floor_state(ctx);
     ctx.loadWanted = false;
 
     load_floor_initial(ctx, ctx.startFloor);
-    if (ctx.reg.valid(ctx.player)) {
-        ctx.activeLayer = ctx.reg.get<const Transform>(ctx.player).layer;
+    if (ctx.core.floor.reg.valid(ctx.core.floor.player)) {
+        ctx.core.floor.layer = ctx.core.floor.reg.get<const Transform>(ctx.core.floor.player).layer;
         draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
-        ctx.voxelMirror.upload_all(ctx.stack.layer(ctx.activeLayer));
+        ctx.voxelMirror.upload_all(ctx.core.floor.stack.layer(ctx.core.floor.layer));
         if (ctx.mirrorVerify)
-            ctx.voxelMirror.verify(ctx.stack.layer(ctx.activeLayer));
+            ctx.voxelMirror.verify(ctx.core.floor.stack.layer(ctx.core.floor.layer));
     }
     ctx.camera = CameraSeat{};
     ctx.lastCamMat = CameraMatrices{};
@@ -399,34 +403,31 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
         ctx.shell.screen = AppScreen::Menu;
         ctx.shell.menuPage = 0;
         sync_mouse_capture(ctx.input, ctx.window, false);
-        crash_log_set_context(ctx.currentFloor, ctx.simTick,
+        crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick,
                               ctx.floorIo.saveSlot, "menu");
     }
 }
 
-void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
-    ctx.streamer.fold_wait();
+void perform_load_run(AppState& ctx, LiftRideState& lift) {
+    ctx.core.streamer.fold_wait();
     ctx.floorIo.flush_light_vis_store();
     ctx.loadWanted = false;
     if ((ctx.shell.screen == AppScreen::Playing ||
          ctx.shell.screen == AppScreen::Pause ||
          ctx.shell.screen == AppScreen::RunOver) &&
-        game::death_mode(ctx.ledger) == game::DeathMode::IronMan) {
-        if (ctx.saveLine && ctx.saveLineCap > 0)
-            std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                          "откат запрещён в режиме «Одна жизнь»");
-        if (ctx.deedNote && ctx.deedNoteCap > 0)
-            std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                          "Откат запрещён в режиме «Одна жизнь»");
-        ctx.deedNoteAt = ctx.simTick;
-        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        game::death_mode(ctx.core.tower.passport.ledger) == game::DeathMode::IronMan) {
+        std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                      "откат запрещён в режиме «Одна жизнь»");
+        std::snprintf(ctx.deedNote, sizeof ctx.deedNote,
+                      "Откат запрещён в режиме «Одна жизнь»");
+        ctx.deedNoteAt = ctx.core.tower.passport.tick;
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
         return;
     }
     if (!slot_recover(ctx.floorIo.saveSlot)) {
-        if (ctx.saveLine && ctx.saveLineCap > 0)
-            std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                          "загрузка отклонена: снимок слота не дописан (диск)");
-        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                      "загрузка отклонена: снимок слота не дописан (диск)");
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
         return;
     }
 
@@ -434,10 +435,9 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         SlotMetaInfo preMeta{};
         if (slot_read_meta(ctx.floorIo.saveSlot, preMeta) && preMeta.valid &&
             preMeta.runDead) {
-            if (ctx.saveLine && ctx.saveLineCap > 0)
-                std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                              "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
-            std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+            std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                          "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
+            std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
             return;
         }
     }
@@ -477,47 +477,43 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         }
     }
     if (!readOk) {
-        if (ctx.saveLine && ctx.saveLineCap > 0) {
-            if (err == game::SaveError::None)
-                std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                              "нет файла сохранения (%s)", runPath);
-            else
-                std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                              "загрузка отклонена: %s",
-                              game::save_error_text(err));
-        }
-        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        if (err == game::SaveError::None)
+            std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                          "нет файла сохранения (%s)", runPath);
+        else
+            std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                          "загрузка отклонена: %s",
+                          game::save_error_text(err));
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
         return;
     }
     if (game::run_dead(in.passport.ledger)) {
-        if (ctx.saveLine && ctx.saveLineCap > 0)
-            std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                          "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
-        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                      "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
         return;
     }
     if (!game::floor_claim(in.passport.floor)) {
-        if (ctx.saveLine && ctx.saveLineCap > 0)
-            std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                          "загрузка отклонена: этаж %d не зарегистрирован",
-                          in.passport.floor);
-        std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+        std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                      "загрузка отклонена: этаж %d не зарегистрирован",
+                      in.passport.floor);
+        std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
         return;
     }
-    ctx.nav.cancel();
-    ctx.nav.settle(ctx.simTick);
+    ctx.core.floor.nav.cancel();
+    ctx.core.floor.nav.settle(ctx.core.tower.passport.tick);
     lift_abort(ctx);
     (void)slot_continue(ctx.floorIo.saveSlot);
     clear_shell_state(ctx, lift);
     clear_floor_state(ctx);
 
-    ctx.bus.clear();
+    ctx.core.floor.bus.clear();
 
-    ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                           ctx.currentFloor);
-    ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                        ctx.currentFloor);
-    ctx.floorIo.read_deltas(ctx.tower.floors, ctx.tower.deltas);
+    ctx.core.streamer.keep_only(ctx.core.floor.stack, ctx.core.tower.registry, ctx.core.floor.reg, ctx.core.tower.pool,
+                           ctx.core.floor.number);
+    ctx.core.streamer.unload(ctx.core.floor.stack, ctx.core.tower.registry, ctx.core.floor.reg, ctx.core.tower.pool,
+                        ctx.core.floor.number);
+    ctx.floorIo.read_deltas(ctx.core.tower.floors, ctx.core.tower.deltas);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
     const game::FloorUp up = game::core_world_up(ctx.core, in);
     if (up.player == entt::null) {
@@ -525,76 +521,75 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                      in.passport.floor);
         return;
     }
-    const LayerId nl = ctx.activeLayer;
+    const LayerId nl = ctx.core.floor.layer;
     ctx.lightBridge.floor_entered();
     crash_log_set_floor_seed(
-        ctx.tower.floors.seed_of(ctx.currentFloor));
-    game::noise_clear(ctx.noiseField);
+        ctx.core.tower.floors.seed_of(ctx.core.floor.number));
+    game::noise_clear(ctx.core.floor.noise);
     stop_spatial_audio(ctx);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
     upload_props(ctx, nl);
-    ctx.voxelMirror.upload_all(ctx.stack.layer(nl));
-    if (ctx.mirrorVerify) ctx.voxelMirror.verify(ctx.stack.layer(nl));
+    ctx.voxelMirror.upload_all(ctx.core.floor.stack.layer(nl));
+    if (ctx.mirrorVerify) ctx.voxelMirror.verify(ctx.core.floor.stack.layer(nl));
 
-    if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player)) {
-        const vec3& lp = ctx.reg.get<const Transform>(ctx.player).pos;
+    if (ctx.core.floor.reg.valid(ctx.core.floor.player) && ctx.core.floor.reg.all_of<Look>(ctx.core.floor.player)) {
+        const vec3& lp = ctx.core.floor.reg.get<const Transform>(ctx.core.floor.player).pos;
         const LookAngles la =
-            camera_angles(ctx.reg.get<const Look>(ctx.player).dir, player_frame(ctx));
+            camera_angles(ctx.core.floor.reg.get<const Look>(ctx.core.floor.player).dir, player_frame(ctx));
         std::fprintf(
             stderr, "[load] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
             static_cast<double>(lp.x), static_cast<double>(lp.y),
             static_cast<double>(lp.z), static_cast<double>(la.yaw),
             static_cast<double>(la.pitch));
     }
-    if (ctx.saveLine && ctx.saveLineCap > 0)
-        std::snprintf(ctx.saveLine, ctx.saveLineCap, "Загружено");
-    std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
+    std::snprintf(ctx.saveLine, sizeof ctx.saveLine, "Загружено");
+    std::fprintf(stderr, "[load] %s\n", ctx.saveLine);
     crash_log_breadcrumb("save", "load_run");
     if (ctx.shell.screen != AppScreen::Playing) menu_start_playing(ctx);
 }
 
-void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
+void handle_player_death(AppState& ctx, LiftRideState& lift,
                          const game::InputDeath& info) {
-    game::record_host_death(ctx.ledger);
+    game::record_host_death(ctx.core.tower.passport.ledger);
     ctx.reincarnateWanted = false;
 
-    ctx.nav.cancel();
+    ctx.core.floor.nav.cancel();
     if (!lift_idle(ctx)) {
-        ctx.nav.settle(ctx.simTick);
+        ctx.core.floor.nav.settle(ctx.core.tower.passport.tick);
         lift_abort(ctx);
     }
     ctx.runStartAutosaveWanted = false;
     clear_shell_state(ctx, lift);
 
-    const game::DeathMode mode = game::death_mode(ctx.ledger);
+    const game::DeathMode mode = game::death_mode(ctx.core.tower.passport.ledger);
     DeathSummary ds{};
     ds.mode = mode;
     ds.cause = info.cause;
     std::snprintf(ds.killer, sizeof ds.killer, "%s", info.killer);
-    ds.floor = ctx.currentFloor;
-    ds.deepestFloor = ctx.ledger.deepestFloor;
-    ds.playerDeaths = ctx.ledger.deathCount;
-    ds.survivedTicks = ctx.simTick;
+    ds.floor = ctx.core.floor.number;
+    ds.deepestFloor = ctx.core.tower.passport.ledger.deepestFloor;
+    ds.playerDeaths = ctx.core.tower.passport.ledger.deathCount;
+    ds.survivedTicks = ctx.core.tower.passport.tick;
     ds.prevNpcId = info.id;
     std::snprintf(ds.prevName, sizeof ds.prevName, "%s", info.name);
 
     if (mode == game::DeathMode::Reincarnate) {
         const std::uint32_t runSeed =
-            ctx.tower.floors.seed_of(ctx.currentFloor) ^
-            static_cast<std::uint32_t>(ctx.simTick);
+            ctx.core.tower.floors.seed_of(ctx.core.floor.number) ^
+            static_cast<std::uint32_t>(ctx.core.tower.passport.tick);
         const World* activeW =
-            (ctx.activeLayer != kInvalidLayer && ctx.stack.valid(ctx.activeLayer))
-                ? &ctx.stack.layer(ctx.activeLayer)
+            (ctx.core.floor.layer != kInvalidLayer && ctx.core.floor.stack.valid(ctx.core.floor.layer))
+                ? &ctx.core.floor.stack.layer(ctx.core.floor.layer)
                 : nullptr;
         const game::ReincarnatePick pick = game::reincarnate_pick_host(
-            ctx.pool, game::foe_masks(ctx.tower.factionRel), ctx.currentFloor,
-            info.id, runSeed, ctx.ledger.deathCount, &ctx.registry, &ctx.reg, activeW);
+            ctx.core.tower.pool, game::foe_masks(ctx.core.tower.factionRel), ctx.core.floor.number,
+            info.id, runSeed, ctx.core.tower.passport.ledger.deathCount, &ctx.core.tower.registry, &ctx.core.floor.reg, activeW);
         if (!pick.houseExtinct && pick.hostId != game::kInvalidNpc) {
             ds.canReincarnate = true;
             ds.nextHostId = pick.hostId;
             ds.nextHostFloor = pick.targetFloor;
-            ds.nextHostFaction = ctx.pool.faction(pick.hostId);
-            format_npc_full_name(ctx.pool, pick.hostId, ds.nextHostName,
+            ds.nextHostFaction = ctx.core.tower.pool.faction(pick.hostId);
+            format_npc_full_name(ctx.core.tower.pool, pick.hostId, ds.nextHostName,
                                  sizeof ds.nextHostName);
             std::fprintf(stderr,
                          "[jg1] reincarnate candidate: npc=%u floor=%d "
@@ -626,46 +621,45 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
     ctx.shell.enter_death_screen(ds);
     ctx.input.set_mouselook(false);
     if (ctx.window) SDL_SetWindowRelativeMouseMode(ctx.window, false);
-    crash_log_set_context(ctx.currentFloor, ctx.simTick, ctx.floorIo.saveSlot,
+    crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick, ctx.floorIo.saveSlot,
                           "run_over");
 }
 
-bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
-    if (ctx.shell.screen != AppScreen::RunOver || game::run_dead(ctx.ledger))
+bool perform_reincarnate(AppState& ctx, LiftRideState& lift) {
+    if (ctx.shell.screen != AppScreen::RunOver || game::run_dead(ctx.core.tower.passport.ledger))
         return false;
-    if (ctx.activeLayer == kInvalidLayer || !ctx.stack.valid(ctx.activeLayer))
+    if (ctx.core.floor.layer == kInvalidLayer || !ctx.core.floor.stack.valid(ctx.core.floor.layer))
         return false;
 
     const game::NpcId prevNpc = ctx.shell.death.prevNpcId;
     const game::NpcId forcedHost = ctx.shell.death.nextHostId;
     const std::uint32_t runSeed =
-        ctx.tower.floors.seed_of(ctx.currentFloor) ^
-        static_cast<std::uint32_t>(ctx.simTick);
+        ctx.core.tower.floors.seed_of(ctx.core.floor.number) ^
+        static_cast<std::uint32_t>(ctx.core.tower.passport.tick);
 
     clear_shell_state(ctx, lift);
 
     const game::ReincarnateResult res = game::reincarnate_transfer(
-        ctx.reg, ctx.pool, game::foe_masks(ctx.tower.factionRel),
-        ctx.stack.layer(ctx.activeLayer), ctx.activeLayer, ctx.currentFloor,
-        prevNpc, runSeed, ctx.ledger.deathCount, &ctx.registry, forcedHost);
+        ctx.core.floor.reg, ctx.core.tower.pool, game::foe_masks(ctx.core.tower.factionRel),
+        ctx.core.floor.stack.layer(ctx.core.floor.layer), ctx.core.floor.layer, ctx.core.floor.number,
+        prevNpc, runSeed, ctx.core.tower.passport.ledger.deathCount, &ctx.core.tower.registry, forcedHost);
 
     if (res.houseExtinct || !res.ok || res.hostId == game::kInvalidNpc) {
         ctx.shell.death.houseExtinct = true;
         ctx.shell.death.runDead = true;
         ctx.shell.death.canReincarnate = false;
         mark_run_dead_on_disk(ctx, lift);
-        if (ctx.saveLine && ctx.saveLineCap > 0)
-            std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                          "В Доме больше некому проснуться.");
+        std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                      "В Доме больше некому проснуться.");
         return false;
     }
 
     if (res.needFloorSwitch) {
         const int dstFloor = static_cast<int>(res.targetFloor);
         draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
-        leave_current_floor(ctx, lift, ctx.activeLayer);
-        ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                            ctx.currentFloor);
+        leave_current_floor(ctx, lift, ctx.core.floor.layer);
+        ctx.core.streamer.unload(ctx.core.floor.stack, ctx.core.tower.registry, ctx.core.floor.reg, ctx.core.tower.pool,
+                            ctx.core.floor.number);
         clear_floor_state(ctx);
 
         const game::FloorUp up = game::core_floor_up(ctx.core, dstFloor, res.hostId);
@@ -673,46 +667,42 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
             ctx.shell.death.canReincarnate = false;
             return false;
         }
-        const LayerId nl = ctx.activeLayer;
-        ctx.fastTravel.unlock(dstFloor);
-        game::record_floor(ctx.ledger, dstFloor);
-        game::noise_clear(ctx.noiseField);
+        const LayerId nl = ctx.core.floor.layer;
+        ctx.core.tower.fastTravel.unlock(dstFloor);
+        game::record_floor(ctx.core.tower.passport.ledger, dstFloor);
+        game::noise_clear(ctx.core.floor.noise);
         stop_spatial_audio(ctx);
         ctx.lightBridge.floor_entered();
         arrive_upload(ctx, lift, nl, false);
     } else {
-        ctx.player = res.newPlayer;
+        ctx.core.floor.player = res.newPlayer;
         if (res.freshlyEmbodied) {
-            ctx.streamer.add_body(ctx.registry, ctx.currentFloor, ctx.player);
-            game::place_body_safely(ctx.reg, ctx.stack.layer(ctx.activeLayer),
-                                    ctx.player);
+            ctx.core.streamer.add_body(ctx.core.tower.registry, ctx.core.floor.number, ctx.core.floor.player);
+            game::place_body_safely(ctx.core.floor.reg, ctx.core.floor.stack.layer(ctx.core.floor.layer),
+                                    ctx.core.floor.player);
         }
     }
 
     char hostName[64] = {};
-    format_npc_full_name(ctx.pool, res.hostId, hostName, sizeof hostName);
-    const std::uint16_t fac = ctx.pool.faction(res.hostId);
+    format_npc_full_name(ctx.core.tower.pool, res.hostId, hostName, sizeof hostName);
+    const std::uint16_t fac = ctx.core.tower.pool.faction(res.hostId);
     const char* facName = game::faction_name(fac);
-    if (ctx.deedNote && ctx.deedNoteCap > 0) {
-        std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                      "Пробуждение: %s (%s, этаж %d)",
-                      hostName[0] != '\0' ? hostName : "Жилец Дома",
-                      facName, ctx.currentFloor);
-        ctx.deedNoteAt = ctx.simTick;
-    }
-    if (ctx.saveLine && ctx.saveLineCap > 0) {
-        std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                      "Переселение #%u: %s (этаж %d)",
-                      static_cast<unsigned>(ctx.ledger.deathCount),
-                      hostName[0] != '\0' ? hostName : "Жилец Дома",
-                      ctx.currentFloor);
-    }
+    std::snprintf(ctx.deedNote, sizeof ctx.deedNote,
+                  "Пробуждение: %s (%s, этаж %d)",
+                  hostName[0] != '\0' ? hostName : "Жилец Дома",
+                  facName, ctx.core.floor.number);
+    ctx.deedNoteAt = ctx.core.tower.passport.tick;
+    std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                  "Переселение #%u: %s (этаж %d)",
+                  static_cast<unsigned>(ctx.core.tower.passport.ledger.deathCount),
+                  hostName[0] != '\0' ? hostName : "Жилец Дома",
+                  ctx.core.floor.number);
     std::fprintf(stderr,
                  "[jg1] reincarnated into npc=%u (%s, faction=%u, floor=%d, "
                  "deaths=%u)\n",
                  static_cast<unsigned>(res.hostId), hostName,
-                 static_cast<unsigned>(fac), ctx.currentFloor,
-                 static_cast<unsigned>(ctx.ledger.deathCount));
+                 static_cast<unsigned>(fac), ctx.core.floor.number,
+                 static_cast<unsigned>(ctx.core.tower.passport.ledger.deathCount));
 
     menu_start_playing(ctx);
     if (!ctx.autoStand && !ctx.shotPath)
@@ -720,7 +710,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
     return true;
 }
 
-void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
+void process_save_and_run_requests(AppState& ctx, LiftRideState& lift) {
     if (ctx.reincarnateWanted) {
         ctx.reincarnateWanted = false;
         (void)perform_reincarnate(ctx, lift);
@@ -736,21 +726,19 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.saveWanted && lift_idle(ctx)) {
         ctx.saveWanted = false;
         if (save_run_now(ctx, lift, AutosaveReason::Manual)) {
-            if (ctx.saveLine && ctx.saveLineCap > 0)
-                std::snprintf(ctx.saveLine, ctx.saveLineCap, "Сохранено");
+            std::snprintf(ctx.saveLine, sizeof ctx.saveLine, "Сохранено");
         } else {
             char runPath[1024];
             ctx.floorIo.run_save_path(runPath, sizeof runPath);
-            if (ctx.saveLine && ctx.saveLineCap > 0)
-                std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                              "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s",
-                              runPath);
+            std::snprintf(ctx.saveLine, sizeof ctx.saveLine,
+                          "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s",
+                          runPath);
         }
-        std::fprintf(stderr, "[save] %s\n", ctx.saveLine ? ctx.saveLine : "");
-        if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player)) {
-            const vec3& sp = ctx.reg.get<const Transform>(ctx.player).pos;
+        std::fprintf(stderr, "[save] %s\n", ctx.saveLine);
+        if (ctx.core.floor.reg.valid(ctx.core.floor.player) && ctx.core.floor.reg.all_of<Look>(ctx.core.floor.player)) {
+            const vec3& sp = ctx.core.floor.reg.get<const Transform>(ctx.core.floor.player).pos;
             const LookAngles sa =
-                camera_angles(ctx.reg.get<const Look>(ctx.player).dir, player_frame(ctx));
+                camera_angles(ctx.core.floor.reg.get<const Look>(ctx.core.floor.player).dir, player_frame(ctx));
             std::fprintf(
                 stderr,
                 "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
@@ -760,18 +748,17 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         }
     } else if (ctx.saveWanted && !lift_idle(ctx)) {
         ctx.saveWanted = false;
-        if (ctx.deedNote && ctx.deedNoteCap > 0)
-            std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                          "Подождите окончания поездки на лифте");
-        ctx.deedNoteAt = ctx.simTick;
+        std::snprintf(ctx.deedNote, sizeof ctx.deedNote,
+                      "Подождите окончания поездки на лифте");
+        ctx.deedNoteAt = ctx.core.tower.passport.tick;
     }
     if (ctx.loadWanted) {
         perform_load_run(ctx, lift);
     }
     if (ctx.pauseMenuReturnWanted && lift_idle(ctx)) {
         ctx.pauseMenuReturnWanted = false;
-        if (!ctx.autoStand && !ctx.shotPath && ctx.reg.valid(ctx.player) &&
-            !ctx.reg.any_of<game::Dead, game::Corpse>(ctx.player)) {
+        if (!ctx.autoStand && !ctx.shotPath && ctx.core.floor.reg.valid(ctx.core.floor.player) &&
+            !ctx.core.floor.reg.any_of<game::Dead, game::Corpse>(ctx.core.floor.player)) {
             (void)save_run_now(ctx, lift, AutosaveReason::CleanExit);
         }
         ctx.newRunWanted = true;
@@ -779,26 +766,26 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.newRunEnterPlaying = false;
     }
     if (ctx.runStartAutosaveWanted && lift_idle(ctx) &&
-        ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
-        !ctx.reg.any_of<game::Dead, game::Corpse>(ctx.player)) {
+        ctx.shell.playing() && ctx.core.floor.reg.valid(ctx.core.floor.player) &&
+        !ctx.core.floor.reg.any_of<game::Dead, game::Corpse>(ctx.core.floor.player)) {
         ctx.runStartAutosaveWanted = false;
         (void)save_run_now(ctx, lift, AutosaveReason::RunStart);
     }
 }
 
-void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
+void step_lift_ride_machine(AppState& ctx, LiftRideState& lift) {
     game::LiftState& l = ctx.core.floor.lift;
     if (l.phase == game::LiftPhase::Seam && !l.seamSynced) {
         land_armed_autosave(ctx, lift);
-        sync_seam(ctx, ctx.activeLayer, false);
+        sync_seam(ctx, ctx.core.floor.layer, false);
         l.seamSynced = true;
     }
     if (l.phase == game::LiftPhase::Upload && !l.uploaded) {
         const auto tS = std::chrono::steady_clock::now();
-        game::record_floor(ctx.ledger, ctx.currentFloor);
+        game::record_floor(ctx.core.tower.passport.ledger, ctx.core.floor.number);
         stop_spatial_audio(ctx);
-        crash_log_set_floor_seed(ctx.tower.floors.seed_of(ctx.currentFloor));
-        arrive_upload(ctx, lift, ctx.activeLayer, true);
+        crash_log_set_floor_seed(ctx.core.tower.floors.seed_of(ctx.core.floor.number));
+        arrive_upload(ctx, lift, ctx.core.floor.layer, true);
         std::fprintf(stderr, "[lift] swap: upload %.0f ms\n",
                      elapsed_ms(tS, std::chrono::steady_clock::now()));
         l.uploaded = true;
@@ -806,12 +793,12 @@ void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
     l.shellHold = ctx.mediumPass.wakes_pending() ||
                   ctx.voxelMirror.entry_upload_pending();
     if (ctx.voxelMirror.entry_upload_pending())
-        ctx.voxelMirror.upload_entry_step(ctx.stack.layer(ctx.activeLayer));
-    if (lift.rideAutosaveArmed && ctx.streamer.fold_ready()) {
+        ctx.voxelMirror.upload_entry_step(ctx.core.floor.stack.layer(ctx.core.floor.layer));
+    if (lift.rideAutosaveArmed && ctx.core.streamer.fold_ready()) {
         lift.rideAutosaveArmed = false;
         bool ok = false;
         if (lift.rideAutosaveAlive) {
-            ok = ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.tower.deltas);
+            ok = ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.core.tower.deltas);
             if (ok) {
                 (void)slot_write_meta(
                     ctx.floorIo.saveSlot,

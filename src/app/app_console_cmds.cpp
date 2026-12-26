@@ -1,5 +1,9 @@
 #include "app/app_console_cmds.h"
 
+#include "app/app_state.h"
+#include "app/app_ui_dispatch.h"
+#include "app/app_window.h"
+
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
@@ -8,11 +12,13 @@
 #include <cstring>
 #include <utility>
 
+#include "app/app_paths.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
 #include "game/body_pose.h"
 #include "game/condition.h"
 #include "game/container.h"
+#include "game/core.h"
 #include "game/door.h"
 #include "game/embody.h"
 #include "game/focus.h"
@@ -64,16 +70,23 @@ bool cmd_request(game::ConsoleContext& ctx, int, const char* const* argv, char* 
 
 }
 
-void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r) {
+void deed_say(AppState& ctx, game::DeedRefusal r, std::uint64_t tick) {
     if (r == game::DeedRefusal::None) {
-        if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
+        ctx.deedNote[0] = '\0';
         return;
     }
-    if (ctx.deedNote && ctx.deedNoteCap > 0) {
-        std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s",
-                      game::deed_refusal_text(r));
-    }
-    ctx.deedNoteAt = ctx.simTick;
+    std::snprintf(ctx.deedNote, sizeof ctx.deedNote, "%s",
+                  game::deed_refusal_text(r));
+    ctx.deedNoteAt = tick;
+}
+
+void save_binds(const game::KeybindTable& binds) {
+    char text[4096];
+    const std::size_t n = binds.serialize(text, sizeof text);
+    std::FILE* f = fopen_utf8(app_paths().keybinds_file(), "wb");
+    if (!f) return;
+    std::fwrite(text, 1, n, f);
+    std::fclose(f);
 }
 
 void register_shell_commands(game::Console& console) {
@@ -83,18 +96,18 @@ void register_shell_commands(game::Console& console) {
     if (!ok) std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
 }
 
-void step_focus_pick(ConsoleShellCtx& ctx) {
-    if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
-        const Frame sight = game::body_sight(ctx.reg, ctx.player);
-        ctx.focus = game::focus_pick(ctx.reg, ctx.stack.layer(ctx.activeLayer),
-                                     ctx.activeLayer, sight.pos, frame_fwd(sight),
-                                     game::body_reach(ctx.reg, ctx.player), ctx.player);
+void step_focus_pick(AppState& ctx) {
+    if (ctx.core.floor.reg.valid(ctx.core.floor.player) && ctx.core.floor.layer != kInvalidLayer) {
+        const Frame sight = game::body_sight(ctx.core.floor.reg, ctx.core.floor.player);
+        ctx.focus = game::focus_pick(ctx.core.floor.reg, ctx.core.floor.stack.layer(ctx.core.floor.layer),
+                                     ctx.core.floor.layer, sight.pos, frame_fwd(sight),
+                                     game::body_reach(ctx.core.floor.reg, ctx.core.floor.player), ctx.core.floor.player);
     } else {
         ctx.focus = game::Focus{};
     }
 }
 
-void poll_sdl_events(ConsoleShellCtx& ctx) {
+void poll_sdl_events(AppState& ctx) {
     const UiConfig& ucfg = ui_runtime_config();
     ctx.input.set_sensitivity(ucfg.mouseSensitivity);
     ctx.input.set_invert_y(ucfg.invertY);
@@ -151,7 +164,7 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                         static_cast<std::uint16_t>(e.key.scancode));
                 }
                 ctx.rebindCapture = -1;
-                if (ctx.saveBinds) ctx.saveBinds(ctx.cbUser);
+                save_binds(ctx.binds);
                 ctx.input.set_move_binds(game::keybind_move_binds(ctx.binds));
             } else {
                 const bool wantText = ImGui::GetIO().WantTextInput;
@@ -182,10 +195,10 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
     }
 }
 
-void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
+void step_exec_and_console_requests(AppState& ctx) {
     char line[256];
     char msg[256];
-    if (ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
+    if (ctx.shell.playing() && ctx.core.floor.reg.valid(ctx.core.floor.player) &&
         game::script_step(ctx.console, ctx.consoleCtx, ctx.script, line, sizeof line, msg,
                           sizeof msg)) {
         ctx.consoleLog.push_back(std::string("> ") + line);
@@ -199,7 +212,7 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
         std::fprintf(stderr,
                      "[shot] пауза ОТКЛОНЕНА — измеряем, а не играем "
                      "(кадр %d)\n",
-                     ctx.shotFramesSeen);
+                     ctx.shotState.framesSeen);
     } else if (has(ConsoleRequest::Menu) &&
                (ctx.shell.screen == AppScreen::Playing ||
                 ctx.shell.screen == AppScreen::Pause)) {
@@ -246,17 +259,17 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     if (has(ConsoleRequest::Interact)) ctx.interactWanted = true;
 }
 
-void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
+void step_player_interact_and_ui_requests(AppState& ctx) {
     if (ctx.interactWanted) {
         ctx.interactWanted = false;
-        if (ctx.reg.valid(ctx.player)) {
+        if (ctx.core.floor.reg.valid(ctx.core.floor.player)) {
             bool handled = false;
             const bool aimedEnt =
-                ctx.focus.valid() && ctx.reg.valid(ctx.focus.entity);
+                ctx.focus.valid() && ctx.core.floor.reg.valid(ctx.focus.entity);
             const Entity aimed = aimedEnt ? ctx.focus.entity : entt::null;
 
             if (aimedEnt && ctx.focus.kind == game::InteractKind::Corpse &&
-                ctx.reg.all_of<game::Corpse>(aimed)) {
+                ctx.core.floor.reg.all_of<game::Corpse>(aimed)) {
                 handled = true;
                 ctx.lootEntity = aimed;
                 ctx.shell.window = UiWindow::Inventory;
@@ -266,23 +279,22 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             if (!handled) {
                 const Entity bestBox =
                     (aimedEnt && ctx.focus.kind == game::InteractKind::Crate &&
-                     ctx.reg.all_of<game::Container>(aimed))
+                     ctx.core.floor.reg.all_of<game::Container>(aimed))
                         ? aimed
                         : entt::null;
                 const game::CondId lock =
                     bestBox != entt::null
-                        ? game::container_lock(ctx.reg, bestBox)
+                        ? game::container_lock(ctx.core.floor.reg, bestBox)
                         : game::kNoCond;
                 if (bestBox != entt::null &&
                     !game::cond_eval(
-                        {.view = &ctx.condView,
-                         .self = {ctx.player},
-                         .item = game::need_item_of(ctx.reg, bestBox)},
+                        {.view = &ctx.core.condView,
+                         .self = {ctx.core.floor.player},
+                         .item = game::need_item_of(ctx.core.floor.reg, bestBox)},
                         lock)) {
                     handled = true;
-                    if (ctx.deedNote && ctx.deedNoteCap > 0)
-                        std::snprintf(ctx.deedNote, ctx.deedNoteCap, "Заперто.");
-                    ctx.deedNoteAt = ctx.simTick;
+                    std::snprintf(ctx.deedNote, sizeof ctx.deedNote, "Заперто.");
+                    ctx.deedNoteAt = ctx.core.tower.passport.tick;
                     std::fprintf(stderr, "[замок] отказ: условие %s ложно\n",
                                  game::kCondIds[lock]);
                 } else if (bestBox != entt::null) {
@@ -296,14 +308,14 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 }
             }
 
-            if (!handled && ctx.activeLayer != kInvalidLayer) {
+            if (!handled && ctx.core.floor.layer != kInvalidLayer) {
                 if (aimedEnt && ctx.focus.kind == game::InteractKind::Switch) {
                     handled = true;
-                    const auto* sw = ctx.reg.try_get<const game::Interactable>(aimed);
+                    const auto* sw = ctx.core.floor.reg.try_get<const game::Interactable>(aimed);
                     const bool on =
-                        sw != nullptr && game::group_on(ctx.stack.layer(ctx.activeLayer),
-                                                        ctx.doors, sw->group);
-                    deed_on(ctx.deeds, aimed, game::kVerbSwitch, on ? 0u : 1u);
+                        sw != nullptr && game::group_on(ctx.core.floor.stack.layer(ctx.core.floor.layer),
+                                                        ctx.core.floor.doors, sw->group);
+                    deed_on(ctx.consoleCtx.deeds, aimed, game::kVerbSwitch, on ? 0u : 1u);
                 }
                 if (!handled && aimedEnt &&
                     ctx.focus.kind == game::InteractKind::LiftPanel) {
@@ -313,28 +325,28 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                                            ctx.shell.window == UiWindow::None &&
                                            !ctx.showConsole);
                     game::noise_publish(
-                        ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
+                        ctx.core.floor.noise, ctx.core.floor.layer, ctx.focus.pos,
                         game::sound_noise(game::SoundRow::TerminalKey),
                         game::noise_actor_token(static_cast<std::uint32_t>(
-                            entt::to_integral(ctx.player))));
+                            entt::to_integral(ctx.core.floor.player))));
                     handled = true;
                 }
                 if (!handled && aimedEnt &&
-                    ctx.reg.all_of<game::Pickup>(aimed)) {
-                    deed_on(ctx.deeds, aimed, game::kVerbTake);
+                    ctx.core.floor.reg.all_of<game::Pickup>(aimed)) {
+                    deed_on(ctx.consoleCtx.deeds, aimed, game::kVerbTake);
                     handled = true;
                 }
             }
 
             if (!handled && aimedEnt &&
                 ctx.focus.kind == game::InteractKind::Serve &&
-                ctx.activeLayer != kInvalidLayer) {
+                ctx.core.floor.layer != kInvalidLayer) {
                 handled = true;
-                const auto* nrF = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-                const auto* ia = ctx.reg.try_get<const game::Interactable>(aimed);
-                if (nrF != nullptr && ctx.pool.valid(nrF->id) &&
+                const auto* nrF = ctx.core.floor.reg.try_get<const game::NpcRef>(ctx.core.floor.player);
+                const auto* ia = ctx.core.floor.reg.try_get<const game::Interactable>(aimed);
+                if (nrF != nullptr && ctx.core.tower.pool.valid(nrF->id) &&
                     ia != nullptr) {
-                    deed_on(ctx.deeds, aimed, game::serve_interact_verb(ia->row));
+                    deed_on(ctx.consoleCtx.deeds, aimed, game::serve_interact_verb(ia->row));
                 }
             }
         }

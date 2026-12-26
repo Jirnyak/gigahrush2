@@ -1,36 +1,16 @@
 #pragma once
 
-#include <climits>
-#include <chrono>
 #include <cstdint>
 #include <vector>
 
-#include "core/math.h"
 #include "ecs/registry.h"
-#include "game/antourage/antourage.h"
-#include "render/screenshot.h"
-#include "sim/camera.h"
-#include "world/level_stack.h"
 
 struct SDL_Window;
 
 namespace giga {
-namespace game {
-class FloorRegistry;
-class NpcPool;
-class FloorStreamer;
-class RebakeScheduler;
-}
+struct CameraMatrices;
+struct CameraSeat;
 namespace gpu {
-class GpuCullPass;
-class GpuLightGrid;
-class GpuMediumPass;
-class ImGuiLayer;
-class MaterialTextures;
-class PropPass;
-class RaymarchPass;
-class VerletPass;
-class VoxelMirror;
 struct VulkanDevice;
 struct VulkanRenderer;
 }
@@ -38,93 +18,16 @@ struct VulkanRenderer;
 
 namespace giga::app {
 
-struct AppProfState;
-class LightBridgeState;
-class ParticleBridgeState;
+struct AppState;
+struct RenderFrameState;
+struct ShotCaptureState;
 
-struct ShotCaptureState {
-    gpu::Capture cap{};
-    int framesSeen = 0;
-    int retries = 0;
-    bool requested = false;
-    bool saved = false;
-    bool playerDiedEarly = false;
-    float wallMs[256] = {};
-    std::uint32_t wallSeen = 0;
-    float wallFirstMs = -1.0f;
-    std::chrono::steady_clock::time_point wallLast{};
-    bool wallTicking = false;
-    std::uint64_t wallLineTick = 0;
-};
+void render_frame_prep_physics(RenderFrameState& st, AppState& ctx);
 
-struct RenderFrameState {
-    game::FallClock wireFall{};
-    int wireFallFloor = INT_MIN;
-    LayerId wireFallLayer = kInvalidLayer;
-    std::vector<std::uint8_t> wireAliveFrame;
-    std::vector<std::uint8_t> wirePinsFrame;
-    std::vector<vec4> pushBodies;
-    std::uint32_t mirrorFrame = 0;
-};
-
-struct RenderFrameCtx {
-    Registry& reg;
-    const game::NpcPool& pool;
-    LevelStack& stack;
-    game::FloorRegistry& registry;
-    game::FloorStreamer& streamer;
-    game::RebakeScheduler& nav;
-
-    AppProfState& prof;
-    LightBridgeState& lightBridge;
-    ParticleBridgeState& particleBridge;
-
-    gpu::VulkanDevice& device;
-    gpu::VulkanRenderer& renderer;
-    gpu::GpuLightGrid& lightGrid;
-    gpu::VoxelMirror& voxelMirror;
-    gpu::MaterialTextures& materialTex;
-    gpu::RaymarchPass& raymarchPass;
-    gpu::PropPass& propPass;
-    gpu::GpuCullPass& cullPass;
-    gpu::VerletPass& verletPass;
-    gpu::GpuMediumPass& mediumPass;
-    gpu::ImGuiLayer& hud;
-
-    SDL_Window* window = nullptr;
-    Entity player = entt::null;
-    LayerId activeLayer = kInvalidLayer;
-    int currentFloor = 0;
-    std::uint64_t simTick = 0;
-    float frameDt = 0.0f;
-
-    const CameraSeat& camera;
-    const CameraMatrices& camMat;
-    vec3 worldUp{0.0f, 0.0f, 1.0f};
-    bool simFrozen = false;
-    float aoDirect = 0.65f;
-
-    bool& running;
-    int& exitCode;
-    bool& propPassNeedsRebuild;
-    bool& wireClockReset;
-    int& texMipSkipState;
-    std::uint64_t& mediumSubstepsDone;
-
-    const char* shotPath = nullptr;
-    int& shotFrames;
-    bool mirrorVerify = false;
-
-    void* cbUser = nullptr;
-    void (*syncSeam)(void*, LayerId, bool) = nullptr;
-};
-
-void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx);
-
-bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx);
+bool render_frame_record(RenderFrameState& st, AppState& ctx);
 
 bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
-                                   RenderFrameCtx& ctx);
+                                   AppState& ctx);
 
 void shot_handle_early_player_death(ShotCaptureState& shot,
                                     const char* shotPath, int& shotFrames,

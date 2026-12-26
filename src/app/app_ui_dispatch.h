@@ -8,25 +8,12 @@
 
 #include "core/text.h"
 #include "ecs/registry.h"
-#include "game/npc_pool.h"
 #include "input/text/console.h"
-#include "sim/camera.h"
-#include "world/level_stack.h"
 
 struct SDL_Window;
 
 namespace giga {
 class InputState;
-struct IntroFx;
-struct InvUiState;
-struct UiShell;
-namespace game {
-struct FastTravelState;
-class FloorRegistry;
-struct Focus;
-class KeybindTable;
-struct RunLedger;
-}
 namespace gpu {
 class ImGuiLayer;
 struct VulkanRenderer;
@@ -35,71 +22,10 @@ struct VulkanRenderer;
 
 namespace giga::app {
 
-struct GameUiDispatchCtx {
-    Registry& reg;
-    game::NpcPool& pool;
-    Entity player = entt::null;
-    LayerId activeLayer = kInvalidLayer;
-    int currentFloor = 0;
-    std::uint64_t simTick = 0;
-    float frameDt = 0.0f;
-    int fbw = 0;
-    int fbh = 0;
-    const char* buildKind = "";
-    bool showHud = false;
+struct AppState;
 
-    UiShell& shell;
-    IntroFx& introFx;
-    InputState& input;
-    SDL_Window* window = nullptr;
-    bool& running;
+void draw_game_ui_dispatch(AppState& ctx);
 
-    const game::FloorRegistry& registry;
-    const game::Focus& focus;
-    const game::RunLedger& ledger;
-    const game::KeybindTable& binds;
-    int& rebindCapture;
-    const game::FastTravelState& fastTravel;
-
-    game::Console& console;
-    game::ConsoleContext& consoleCtx;
-    bool& showConsole;
-    bool& consoleFocus;
-    char* consoleInput = nullptr;
-    std::size_t consoleInputCap = 0;
-    std::vector<std::string>& consoleLog;
-    std::vector<std::string>& consoleHistory;
-    int& consoleHistPos;
-
-    InvUiState& invUi;
-    Entity& lootEntity;
-    const CameraSeat& camera;
-    std::vector<game::Deed>& deeds;
-
-    const char* deedNote = nullptr;
-    std::uint64_t deedNoteAt = 0;
-    const char* saveLine = nullptr;
-
-
-    int& saveSlot;
-    bool& loadWanted;
-    bool& newRunWanted;
-    bool& newRunWipeSlot;
-    bool& newRunEnterPlaying;
-    bool& reincarnateWanted;
-    bool& pauseMenuReturnWanted;
-
-    void* cbUser = nullptr;
-    bool (*startLiftRide)(void*, int dst, int hub) = nullptr;
-    void (*drawSettingsPage)(void*) = nullptr;
-};
-
-void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
-                        SDL_Window* window, bool autoStand);
-
-void draw_game_ui_dispatch(GameUiDispatchCtx& ctx);
-
-void sync_mouse_capture(InputState& input, SDL_Window* window, bool on);
 void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
              std::uint32_t amount = 0, std::uint8_t slot = 0);
 template <class Ctx>
