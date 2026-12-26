@@ -59,6 +59,7 @@
 #include "sim/physics.h"
 #include "sim/rigid.h"
 #include "world/gravity.h"
+#include "world/support_judge.h"
 #include "world/surface.h"
 
 namespace giga::game {
@@ -305,11 +306,6 @@ void sort_unique(std::vector<std::uint32_t>& cells) {
 void anomaly_pay_debt(Core& c, std::uint32_t seed) {
     ActiveFloor& f = c.floor;
     if (!f.anomalyGeometry.empty()) {
-        // твёрдое без опоры судит тот же суд, что после карва: иначе нарост висел бы в воздухе
-        (void)detach_judge_cells(world_of(c), f.anomalyGeometry.data(),
-                                 f.anomalyGeometry.size(), f.carveScratch, f.carveResult);
-        f.anomalyGeometry.insert(f.anomalyGeometry.end(), f.carveResult.dirtyCells.begin(),
-                                 f.carveResult.dirtyCells.end());
         sort_unique(f.anomalyGeometry);
         (void)core_geometry_changed(c, GeomWriter::Anomaly, f.layer, f.anomalyGeometry, seed);
     }
@@ -385,14 +381,14 @@ void step_sound_cue(Core& c) {
 
 void step_equip_forget(Core& c) { equip_forget_step(c.floor.reg, c.tower.pool); }
 
-void step_big_judge(Core& c) {
+void step_support(Core& c) {
     c.floor.judgeDirty.clear();
-    big_judge_step(world_of(c), c.floor.judgeDirty);
+    support_judge_step(world_of(c), c.floor.judgeDirty);
 }
 
-void step_big_judge_debt(Core& c) {
+void step_support_debt(Core& c) {
     if (!c.floor.judgeDirty.empty())
-        (void)core_geometry_changed(c, GeomWriter::JudgeBig, c.floor.layer,
+        (void)core_geometry_changed(c, GeomWriter::Judge, c.floor.layer,
                                     c.floor.judgeDirty, 0x5EEDBEEFu);
 }
 
@@ -929,8 +925,8 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"noise", step_noise},
     {"sound_cue", step_sound_cue},
     {"equip_forget", step_equip_forget},
-    {"big_judge", step_big_judge},
-    {"big_judge_debt", step_big_judge_debt},
+    {"support", step_support},
+    {"support_debt", step_support_debt},
     {"objects", step_objects},
     {"perceive", step_perceive},
     {"brains", step_brains},

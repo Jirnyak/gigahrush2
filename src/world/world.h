@@ -5,6 +5,7 @@
 #include "world/mask.h"
 #include "world/macro_grid.h"
 #include "world/subfield.h"
+#include "world/support.h"
 
 namespace giga {
 
@@ -18,7 +19,8 @@ public:
           fields_(std::move(o.fields_)),
           subfields_(std::move(o.subfields_)),
           gravity_(std::move(o.gravity_)),
-          masks_(std::move(o.masks_)) {
+          masks_(std::move(o.masks_)),
+          support_(std::move(o.support_)) {
         invalidate_slots();
         o.invalidate_slots();
     }
@@ -29,6 +31,7 @@ public:
         subfields_ = std::move(o.subfields_);
         gravity_ = std::move(o.gravity_);
         masks_ = std::move(o.masks_);
+        support_ = std::move(o.support_);
         invalidate_slots();
         o.invalidate_slots();
         return *this;
@@ -45,6 +48,8 @@ public:
 
     FloorMasks& masks() { return masks_; }
     const FloorMasks& masks() const { return masks_; }
+
+    SupportCourt& support() { return support_; }
 
     SubField<CellType>* cached_sub_material() {
         if (slots_.subFieldsCount != subfields_.count()) sync_subfields();
@@ -167,6 +172,7 @@ private:
     SubFieldRegistry subfields_;
     GravityField gravity_;
     FloorMasks masks_;
+    SupportCourt support_;
     FieldSlots slots_;
 };
 

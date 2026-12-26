@@ -30,11 +30,9 @@ struct CarveOp {
 
 struct CarveResult {
     std::vector<CarvedVoxel> destroyed;
-    std::vector<CarvedVoxel> detached;
     std::vector<std::uint32_t> dirtyCells;
     void clear() {
         destroyed.clear();
-        detached.clear();
         dirtyCells.clear();
     }
 };
@@ -47,32 +45,10 @@ struct StrikeAtom {
 };
 
 struct CarveScratch {
-    // open addressing, stores key+1, 0=empty
-    std::vector<std::uint32_t> slots;
-    // run id per slot (valid where slots!=0)
-    std::vector<std::uint32_t> runs;
-    std::vector<std::uint32_t> used;
-
-    // --- кэш иерархического судьи (живёт одну развёртку: маски не меняются,
-    // конверсия трогает только материалы) --------------------------------
-
-    // open addressing: cell+1
-    std::vector<std::uint32_t> cellSlotKey;
-    std::vector<std::uint32_t> cellSlotVal;
-    std::vector<std::uint32_t> cellSlotUsed;
-    std::vector<std::uint32_t> partFirst;
-    std::vector<std::uint16_t> partCount;
-    // 8 слов маски на компонент
-    std::vector<std::uint64_t> compWords;
-    // BFS узлов: (cell<<8)|comp
-    std::vector<std::uint32_t> nodeQueue;
-
     std::vector<std::uint32_t> strikeCellCount;
     std::vector<std::uint32_t> strikeCells;
     std::vector<StrikeAtom> strikeAtoms;
 };
-
-inline constexpr std::int32_t kDetachNodeBudget = 512;
 
 std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
                          std::uint32_t bit);
@@ -113,16 +89,5 @@ int pour_matter(World& w, const vec3& pos, CellType mat, int count,
 
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out);
-
-std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,
-                                std::size_t n, CarveScratch& scratch,
-                                CarveResult& out);
-
-void collect_mobile_support_cells(const World& w,
-                                  std::vector<std::uint32_t>& out);
-
-void big_judge_reset();
-
-void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut);
 
 }

@@ -843,6 +843,20 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         const bool pageSame = firstDiff == kPageWords64;
         if (f->remote(ci)) mirror.remote_end(*f, ci);
         if (pageSame && maskSame) return;
+        if (!maskSame) {
+            // до копии страницы: у ушедшего атома вещество — прежнее, у вставшего — пришедшее
+            SupportCourt& court = world.support();
+            for (std::size_t k = 0; k < kSubMaskWords; ++k)
+                for (std::uint64_t x = m.words[k] ^ incoming.words[k]; x != 0ull; x &= x - 1ull) {
+                    const int b = std::countr_zero(x);
+                    const std::size_t bit = k * 64u + static_cast<std::size_t>(b);
+                    CellType mat = pg[bit];
+                    if (((incoming.words[k] >> b) & 1ull) != 0ull)
+                        std::memcpy(&mat, np + bit * sizeof(CellType), sizeof(CellType));
+                    if (material_bears_load(mat))
+                        court.touch(place_of_index(ci, static_cast<int>(bit)).key);
+                }
+        }
         if (!pageSame) {
             const std::size_t offBytes = firstDiff * 8u;
             std::memcpy(pgBytes + offBytes, np + offBytes,

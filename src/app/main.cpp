@@ -79,7 +79,6 @@
 #include "render/raymarch_pass.h"
 #include "sim/camera.h"
 #include "sim/presence.h"
-#include "world/destruct.h"
 #include "world/level_stack.h"
 #include "game/rebake.h"
 
@@ -876,8 +875,6 @@ int main(int argc, char** argv) {
             if (mediumLayer != activeLayer) {
                 mediumLayer = activeLayer;
                 mediumPass.clear_live();
-                // очередь дел указывала в уехавший этаж
-                big_judge_reset();
                 mediumSubstepsDone = simTick / 4;
                 {
                     World& mw = stack.layer(activeLayer);
@@ -904,36 +901,6 @@ int main(int argc, char** argv) {
                                      "medium woken on layer switch "
                                      "(скан %.1f ms, wake %.1f ms)\n",
                                      wet.size(), alarmScanMs, wakeMs);
-                    }
-                    {
-                        static std::vector<std::uint32_t> mobileCells;
-                        const auto tJudge = std::chrono::steady_clock::now();
-                        collect_mobile_support_cells(mw, mobileCells);
-                        const double judgeCollectMs =
-                            std::chrono::duration<double, std::milli>(
-                                std::chrono::steady_clock::now() - tJudge)
-                                .count();
-                        std::fprintf(stderr,
-                                     "[judge] collect_mobile_support_cells: "
-                                     "%zu клеток, %.1f ms\n",
-                                     mobileCells.size(), judgeCollectMs);
-                        if (!mobileCells.empty()) {
-                            static CarveScratch judgeScratch;
-                            static CarveResult judgeResult;
-                            const std::int32_t judged = detach_judge_cells(
-                                mw, mobileCells.data(), mobileCells.size(),
-                                judgeScratch, judgeResult);
-                            std::fprintf(stderr,
-                                         "[judge] entry sweep: %zu cells, "
-                                         "%d converted\n",
-                                         mobileCells.size(), judged);
-                            if (judged > 0) {
-                                geometry_changed(game::GeomWriter::JudgeEntry,
-                                                 activeLayer,
-                                                 judgeResult.dirtyCells,
-                                                 0x5EEDBEEFu);
-                            }
-                        }
                     }
                 }
             }

@@ -31,7 +31,6 @@
 #include "render/prop_pass.h"
 #include "render/voxel_mirror.h"
 #include "sim/camera.h"
-#include "world/destruct.h"
 
 namespace giga::app {
 
@@ -167,14 +166,13 @@ void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.deedBody = entt::null;
 }
 
-// только когда этаж уходит: живой этаж без этих очередей теряет суд опоры и будит всё вещество заново
+// только когда этаж уходит: живой этаж без этих очередей будит всё вещество заново
 void clear_floor_state(SaveBridgeCtx& ctx) {
     ctx.doorDirty.clear();
     ctx.doorDirtyBuilt.clear();
     ctx.doorDirtyBuiltLayer = kInvalidLayer;
     ctx.mediumLayer = kInvalidLayer;
     if (ctx.mediumPass.ready()) ctx.mediumPass.clear_live();
-    big_judge_reset();
     ctx.wireClockReset = true;
 }
 

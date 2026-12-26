@@ -243,7 +243,7 @@ core/wrap           -    1      этаж
 world/anchor        -    6      этаж
 world/atom_box      -    38     этаж
 world/clearance     -    11     этаж
-world/destruct      -    2/35   этаж
+world/destruct      -    2      этаж
 world/field         -    4      этаж
 world/field_names   -    4      этаж
 world/floor_awaken  -    2      этаж
@@ -261,6 +261,8 @@ world/medium        -    2      этаж
 world/nav           -    11     этаж
 world/stand         -    11     этаж
 world/subfield      -    4      этаж
+world/support       -    35     этаж
+world/support_judge -    35     этаж
 world/surface       -    11     этаж
 world/types         -    1      этаж
 world/world         -    1      этаж

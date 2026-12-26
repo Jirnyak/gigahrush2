@@ -137,7 +137,6 @@ void console_bind(ConsoleContext& ctx, Core& core) {
     ctx.floors = &core.tower.registry;
     ctx.streamer = &core.streamer;
     ctx.carves = &core.floor.combatCarves;
-    ctx.carveScratch = &core.floor.carveScratch;
     ctx.player = core.floor.player;
     ctx.currentFloor = core.floor.number;
     ctx.tick = core.tower.passport.tick;

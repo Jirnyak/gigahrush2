@@ -8,10 +8,6 @@
 #include "game/player_command.h"
 #include "world/level_stack.h"
 
-namespace giga {
-struct CarveScratch;
-}
-
 namespace giga::game {
 
 struct CarveProposalQueue;
@@ -30,7 +26,6 @@ struct ConsoleContext {
     FloorRegistry* floors = nullptr;
     FloorStreamer* streamer = nullptr;
     CarveProposalQueue* carves = nullptr;
-    CarveScratch* carveScratch = nullptr;
     Entity player = entt::null;
     int currentFloor = 0;
     std::uint64_t tick = 0;

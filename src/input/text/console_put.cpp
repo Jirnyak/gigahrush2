@@ -538,7 +538,6 @@ bool put_matter(const PutCall& c) {
     // в шаре на атом шире кубиков заведомо не меньше заказа: обход оболочек кончается всегда
     const int span = static_cast<int>(r) + 2;
     std::vector<std::uint32_t> cells;
-    bool solid = false;
     std::uint32_t tried = 0;
     std::uint32_t written = 0;
     for (int shell = 0; tried < c.count; ++shell)
@@ -550,7 +549,7 @@ bool put_matter(const PutCall& c) {
                     const int a[3] = {home[0] + i, home[1] + j, home[2] + k};
                     if (write_matter_atom(c.world, a[0] >> 3, a[1] >> 3, a[2] >> 3, a[0] & 7,
                                           a[1] & 7, a[2] & 7, static_cast<CellType>(c.row),
-                                          &cells, nullptr, &solid))
+                                          &cells))
                         ++written;
                 }
     if (written == 0) {
@@ -558,17 +557,8 @@ bool put_matter(const PutCall& c) {
                       c.count);
         return false;
     }
-    const auto once = [&] {
-        std::sort(cells.begin(), cells.end());
-        cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
-    };
-    once();
-    CarveResult fell;
-    if (solid && detach_judge_cells(c.world, cells.data(), cells.size(), *c.ctx.carveScratch,
-                                    fell) > 0) {
-        cells.insert(cells.end(), fell.dirtyCells.begin(), fell.dirtyCells.end());
-        once();
-    }
+    std::sort(cells.begin(), cells.end());
+    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
     c.ctx.geomChanged(c.ctx.geomUser, GeomWriter::Brush, c.layer, cells,
                       static_cast<std::uint32_t>(c.ctx.tick));
     return reply(c, written, wrap_pos(mid, kWorldExtent), "");
@@ -703,8 +693,7 @@ bool cmd_put(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         }
     }
     if (!has_player(ctx) || ctx.pool == nullptr || ctx.stack == nullptr ||
-        ctx.floors == nullptr || ctx.streamer == nullptr || ctx.carveScratch == nullptr ||
-        ctx.geomChanged == nullptr) {
+        ctx.floors == nullptr || ctx.streamer == nullptr || ctx.geomChanged == nullptr) {
         std::snprintf(out, cap, "put: no live player or floor wiring");
         return false;
     }
