@@ -9,7 +9,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kContainerKindCount = 61u;
+inline constexpr std::uint8_t kContainerKindCount = 25u;
 
 enum class ContainerKind : std::uint8_t {
     PublicBox,
@@ -20,59 +20,23 @@ enum class ContainerKind : std::uint8_t {
     TechnicalCloset,
     MilitaryLocker,
     ResidentialCloset,
-    NiiLocker,
     ShelterReserve,
     ContrabandStash,
     KitchenCupboard,
     SwitchboardBox,
-    BoilerBox,
     PlumberCloset,
     MedCabinet,
     TenantPantry,
     GuardLocker,
     WorkshopCabinet,
-    DepotToolBay,
-    DepotFuelCrib,
-    DepotFreightCar,
-    HydroSeedVault,
-    HydroSanitaryLock,
-    HydroNiiBench,
-    ConduitCaissonStash,
     ConduitAirlockCache,
     ConduitLiquidatorDrop,
-    InfirmaryTriageTray,
-    InfirmaryPharmaSafe,
-    InfirmaryQuarantineBin,
-    SubstationRelayRack,
     SubstationHvLocker,
-    SubstationCableDrum,
-    SlaughterhouseVault,
     ReactorCoreSafe,
-    MetroLocker,
-    BazaarLockbox,
-    BazaarContrabandCrate,
-    MetroArmoryBox,
-    SlaughterColdLocker,
-    ReactorDeconCase,
-    BoilerTurbine,
-    BoilerFuelLocker,
-    BoilerSteamChest,
-    CollectorSump,
-    CollectorDiverCache,
-    CollectorAcidLocker,
-    ArchiveVault,
-    ArchiveTapeRack,
-    ArchiveCryoCase,
-    ArchiveSysopDesk,
     BlameRelayPod,
     PadicFuseStash,
     KhrushiCourtyardCache,
     KhrushiBasementStash,
-    ClinicBioLocker,
-    VentRelayCabinet,
-    LaundryDeconChest,
-    CantinaRationFreezer,
-    CryoVaultSafe,
     Count
 };
 
@@ -101,112 +65,40 @@ inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
     {"military_locker", interact_row("locked_locker"), 21, 115, "ШКАФ ЛИКВИДАЦИИ"},
     // жилая кладовка: паёк, вода, бытовые мелочи, записки и мелкие наличные
     {"residential_closet", interact_row("crate"), 22, 12, "ЖИЛАЯ КЛАДОВКА"},
-    // лабораторный шкаф НИИ ОВС под замком: реагенты, тара проб, детекторы и спецмедицина
-    {"nii_locker", interact_row("locked_locker"), 23, 130, "ШКАФ НИИ ОВС"},
     // неприкосновенный запас гермоубежища ГО: вода, консервы, фильтры и аптечки
-    {"shelter_reserve", interact_row("crate"), 24, 55, "ЗАПАС ГО"},
+    {"shelter_reserve", interact_row("crate"), 23, 55, "ЗАПАС ГО"},
     // подпольный схрон рынка: контрабанда, подделки, кустарный ствол и наличные
-    {"contraband_stash", interact_row("crate"), 25, 60, "СХРОН РЫНКА"},
+    {"contraband_stash", interact_row("crate"), 24, 60, "СХРОН РЫНКА"},
     // шкаф пищеблока и общей кухни: концентрат, крупы, кипяток, чай и нож
-    {"kitchen_cupboard", interact_row("crate"), 26, 8, "ПИЩЕБЛОК"},
+    {"kitchen_cupboard", interact_row("crate"), 25, 8, "ПИЩЕБЛОК"},
     // щитовая блока: пробки-автоматы, медный провод, пускатели и паяльники
-    {"switchboard_box", interact_row("crate"), 31, 35, "ЩИТОВАЯ"},
-    // ящик котельной и теплоузла: лом, слесарный инструмент, кислота, вода и сменные рапорты
-    {"boiler_box", interact_row("crate"), 32, 35, "КОТЕЛЬНАЯ"},
+    {"switchboard_box", interact_row("crate"), 30, 35, "ЩИТОВАЯ"},
     // подсобка сантехника: труборез, трубные ключи, пакля, эпоксидка и прокладки
-    {"plumber_closet", interact_row("crate"), 33, 35, "САНТЕХНИКА"},
+    {"plumber_closet", interact_row("crate"), 31, 35, "САНТЕХНИКА"},
     // шкаф медкабинета и санчасти: аптечки АИ-2, бинты, зелёнка, нашатырь и уголь
-    {"med_cabinet", interact_row("medicine_cabinet"), 34, 60, "МЕДКАБИНЕТ"},
+    {"med_cabinet", interact_row("medicine_cabinet"), 32, 60, "МЕДКАБИНЕТ"},
     // кладовка жильца: сгущёнка, галеты, килька, цикорий, записки и наличные
-    {"tenant_pantry", interact_row("crate"), 35, 18, "КЛАДОВКА ЖИЛЬЦА"},
+    {"tenant_pantry", interact_row("crate"), 33, 18, "КЛАДОВКА ЖИЛЬЦА"},
     // шкаф дежурки и поста ГО под замком: фонарь ФОС, рация, ствол, аптечка и пропуска
-    {"guard_locker", interact_row("locked_locker"), 36, 85, "ДЕЖУРКА"},
+    {"guard_locker", interact_row("locked_locker"), 34, 85, "ДЕЖУРКА"},
     // инструментальный шкаф цеха: паяльники, труборезы, электроды, смазка и запчасти
-    {"workshop_cabinet", interact_row("crate"), 37, 45, "ШКАФ ЦЕХА"},
-    // ремдок путевого подземного депо: костыли, болторезы, электроды и трубные ключи
-    {"depot_tool_bay", interact_row("crate"), 76, 45, "РЕМДОК ДЕПО"},
-    // склад ГСМ подземного депо под замком: топливо, напалм, смазка и ожоговый гель
-    {"depot_fuel_crib", interact_row("locked_locker"), 77, 90, "ГСМ ДЕПО"},
-    // грузовой контейнер путей депо: консервы, сгущёнка, инструмент и накладные
-    {"depot_freight_car", interact_row("crate"), 78, 35, "ГРУЗОВОЙ КОНТЕЙНЕР"},
-    // семенной ящик гидропоники: субстрат, грибная масса, концентраты и вода
-    {"hydro_seed_vault", interact_row("crate"), 79, 22, "СЕМЕННОЙ ЯЩИК"},
-    // саншлюз био-оранжереи: ингаляторы от спор, мази, фильтры ИП-4 и уголь
-    {"hydro_sanitary_lock", interact_row("medicine_cabinet"), 80, 70, "САНШЛЮЗ БИОБЛОКА"},
-    // лабораторный шкаф НИИ в оранжерее под замком: пробы, реагенты, шприцы и бланки
-    {"hydro_nii_bench", interact_row("locked_locker"), 81, 120, "ЛАБШКАФ ОРАНЖЕРЕИ"},
-    // кессонный ящик глубинного ствола: герметик, клинья, фильтры, ФОС и патроны
-    {"conduit_caisson_stash", interact_row("crate"), 82, 80, "КЕССОННЫЙ ЯЩИК"},
+    {"workshop_cabinet", interact_row("crate"), 35, 45, "ШКАФ ЦЕХА"},
     // сейф гермоглубинного ствола под замком: боевой ствол, броня, АИ-2 и ордера
-    {"conduit_airlock_cache", interact_row("safe"), 83, 150, "СЕЙФ ГЕРМОСТВОЛА"},
+    {"conduit_airlock_cache", interact_row("safe"), 64, 150, "СЕЙФ ГЕРМОСТВОЛА"},
     // аварийная закладка ликвидации в глубинном стволе под замком: химброня, ИП-4, гранаты и ствол
-    {"conduit_liquidator_drop", interact_row("locked_locker"), 84, 145, "ЗАКЛАДКА ГУСЛ"},
-    // сортировочный шкаф санчасти: бинты, жгуты, зелёнка, уголь и нашатырь
-    {"infirmary_triage_tray", interact_row("medicine_cabinet"), 85, 30, "СОРТИРОВОЧНЫЙ ШКАФ"},
-    // аптечный сейф строгого учёта под замком: морфин, АИ-2, ПСИ-стабилизаторы и спирт
-    {"infirmary_pharma_safe", interact_row("safe"), 86, 140, "АПТЕЧНЫЙ СЕЙФ"},
-    // карантинный бокс санчасти: дезрастворы, ингаляторы, фартуки и щипцы
-    {"infirmary_quarantine_bin", interact_row("crate"), 87, 75, "КАРАНТИННЫЙ БОКС"},
-    // релейная стойка подстанции: пускатели ПМЕ-211, микросхемы и пробки-автоматы
-    {"substation_relay_rack", interact_row("crate"), 88, 55, "РЕЛЕЙНАЯ СТОЙКА"},
+    {"conduit_liquidator_drop", interact_row("locked_locker"), 65, 145, "ЗАКЛАДКА ГУСЛ"},
     // высоковольтный шкаф подстанции под замком: диэлектрики, паяльники, ФОС и энергоячейки
-    {"substation_hv_locker", interact_row("locked_locker"), 89, 150, "ВЫСОКОВОЛЬТНЫЙ ШКАФ"},
-    // кабельный ящик подстанции: медный провод, изолента, трубки и инструмент
-    {"substation_cable_drum", interact_row("crate"), 90, 35, "КАБЕЛЬНЫЙ ЯЩИК"},
-    // сейф убойного цеха под замком: Сердечный Зажим Шва, ПСИ-стабилизаторы, фильтры ИП-4, элитная броня и накладные
-    {"slaughterhouse_vault", interact_row("safe"), 91, 200, "СЕЙФ УБОЙНОГО ЦЕХА"},
+    {"substation_hv_locker", interact_row("locked_locker"), 66, 150, "ВЫСОКОВОЛЬТНЫЙ ШКАФ"},
     // глубинный сейф реакторного блока под замком: редкие заводские чертежи, энергоячейки и артефакты Шва
-    {"reactor_core_safe", interact_row("safe"), 92, 230, "СЕЙФ БЩУ РЕАКТОРА"},
-    // шкаф старой станции метро под замком: пропуска, ФОС, перевязка, инструмент и накладные
-    {"metro_locker", interact_row("locked_locker"), 93, 70, "ШКАФ ДЕЖУРНОГО МЕТРО"},
-    // запертый ларь подземного рынка под замком: контрабанда, редкие запчасти, патроны и наличные
-    {"bazaar_lockbox", interact_row("locked_locker"), 94, 90, "КАССОВЫЙ ЯЩИК БАЗАРА"},
-    // двойное дно тары с подземного рынка: под галетами спрятано то, что везут мимо досмотра
-    {"bazaar_contraband_crate", interact_row("crate"), 95, 60, "ЯЩИК КОНТРАБАНДЫ"},
-    // запас старой станции метро под замком: нарезное, спецпатроны, броня и ракетница
-    {"metro_armory_box", interact_row("locked_locker"), 96, 125, "ОРУЖЕЙНЫЙ ЯЩИК МЕТРО"},
-    // морозильный шкаф убойного цеха: мясные туши, пробы, ножи, брезент и наличные с реализации
-    {"slaughter_cold_locker", interact_row("locked_locker"), 97, 50, "ХОЛОДНЫЙ ШКАФ ЦЕХА"},
-    // ящик саншлюза БЩУ реактора: сменное бельё, ИП-4, дозиметры и пакеты для грязного
-    {"reactor_decon_case", interact_row("crate"), 98, 100, "ЯЩИК ДЕЗАКТИВАЦИИ"},
-    // турбинный шкаф котельной под замком: трубные ключи, электроды, топливо, манометры и защитные перчатки
-    {"boiler_turbine", interact_row("locked_locker"), 62, 75, "ТУРБИННЫЙ ШКАФ"},
-    // топливный шкаф теплоузла под замком: канистры горючего, смазка, асбест, паяльник и огнемётный запас
-    {"boiler_fuel_locker", interact_row("locked_locker"), 63, 100, "ТОПЛИВНЫЙ ШКАФ"},
-    // паровой ремкомплект котельной: кипяток, противоожоговый гель, прокладки, пакля и герметик
-    {"boiler_steam_chest", interact_row("crate"), 64, 40, "ПАРОВОЙ ЯЩИК"},
-    // дренажный ящик затопленного коллектора: реагенты, горючее, фильтры воды, лом и элементы пояса
-    {"collector_sump", interact_row("crate"), 65, 50, "ДРЕНАЖНЫЙ ЯЩИК"},
-    // тайник водолаза затопленного коллектора под замком: гарпун, фонарь ФОС, Медный Якорь, бирки маршрута и заметки обходчика
-    {"collector_diver_cache", interact_row("locked_locker"), 66, 170, "ТАЙНИК ВОДОЛАЗА"},
-    // химшкаф кислотного шлюза под замком: щёлочь, фартук, скребок, пробирки и редкая химзащита
-    {"collector_acid_locker", interact_row("locked_locker"), 67, 110, "ХИМШКАФ ШЛЮЗА"},
-    // сейфовый стеллаж спецархива под замком: закрытые ордера, Глазница Веретара, редкие заводские чертежи, ПСИ-стабилизаторы и ключи
-    {"archive_vault", interact_row("safe"), 68, 215, "СЕЙФ СПЕЦАРХИВА"},
-    // стойка магнитных лент машзала ЭВМ: микросхемы, экраны, клавиатуры, катушки и техсхемы
-    {"archive_tape_rack", interact_row("crate"), 69, 55, "СТОЙКА ЛЕНТ ЭВМ"},
-    // криоконтейнер спецархива под замком: противогазы, ингаляторы, кислота, энергоячейки и Глазница Веретара
-    {"archive_cryo_case", interact_row("locked_locker"), 70, 180, "КРИОКОНТЕЙНЕР"},
-    // стол оператора машзала ЭВМ: кофе, цикорий, паяльник, перфокарты, опись потерь и мелкие рубли
-    {"archive_sysop_desk", interact_row("crate"), 71, 25, "СТОЛ ОПЕРАТОРА ЭВМ"},
+    {"reactor_core_safe", interact_row("safe"), 67, 230, "СЕЙФ БЩУ РЕАКТОРА"},
     // релейная капсула пустых залов Перехода под замком: рации, Глазница Веретара, шифровки реле, батареи и заряды пролома
-    {"blame_relay_pod", interact_row("safe"), 72, 200, "РЕЛЕЙНАЯ КАПСУЛА"},
+    {"blame_relay_pod", interact_row("safe"), 60, 200, "РЕЛЕЙНАЯ КАПСУЛА"},
     // подпольный тайник за щитком старого Падика: пробки, фальшивые пропуска, меловые памятки, спирт и рубли
-    {"padic_fuse_stash", interact_row("crate"), 73, 45, "ТАЙНИК ЗА ЩИТКОМ"},
+    {"padic_fuse_stash", interact_row("crate"), 61, 45, "ТАЙНИК ЗА ЩИТКОМ"},
     // дворовый схрон жилых Хрущей: консервы, бинты, фонарь, записки жильцов и карманная наличность
-    {"khrushi_courtyard_cache", interact_row("crate"), 74, 20, "ДВОРОВЫЙ СХРОН"},
+    {"khrushi_courtyard_cache", interact_row("crate"), 62, 20, "ДВОРОВЫЙ СХРОН"},
     // подвальная кладовка жилых Хрущей: лом, бутылки кислоты, вода для тушения, записки и хозяйственный запас
-    {"khrushi_basement_stash", interact_row("crate"), 75, 25, "ПОДВАЛЬНЫЙ СХРОН"},
-    // биошкаф вивария закрытого корпуса под замком: реагенты, газовые пробы, ПСИ-стабилизатор, ингаляторы и АИ-2
-    {"clinic_bio_locker", interact_row("locked_locker"), 99, 150, "БИОШКАФ ВИВАРИЯ"},
-    // шкаф клапанов и реле Вентбашни: пускатели ПМЕ-211, схемы реле, электроинструмент, болторезы и фильтры
-    {"vent_relay_cabinet", interact_row("crate"), 100, 60, "ШКАФ РЕЛЕ ТЯГИ"},
-    // дезъящик фабрики-прачечной: дезрастворы, щёлочь, мешок извести, ткани, заплаты ОЗК и сменная защита
-    {"laundry_decon_chest", interact_row("crate"), 101, 65, "ЯЩИК ДЕЗКАМЕРЫ"},
-    // складской холодильник большой столовой: чёрные сухпаи, тушёнка, сгущёнка, техспирт, ножи и термосы
-    {"cantina_ration_freezer", interact_row("crate"), 102, 30, "ХОЛОДИЛЬНИК ПАЙКОВ"},
-    // гермосейф Криосвода под замком: криофильтры ИП-4, замороженные пробы, Дары Шва, редкие заводские чертежи и спецпатроны
-    {"cryo_vault_safe", interact_row("safe"), 103, 220, "СЕЙФ КРИОСВОДА"},
+    {"khrushi_basement_stash", interact_row("crate"), 63, 25, "ПОДВАЛЬНЫЙ СХРОН"},
 };
 
 inline const ContainerDef& container_def(ContainerKind k) {
