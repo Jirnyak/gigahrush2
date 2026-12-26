@@ -3,7 +3,6 @@
 #include <string>
 
 #include "core/math.h"
-#include "sim/camera.h"
 
 namespace giga::app {
 
@@ -22,10 +21,6 @@ struct CliOptions {
     float customPitch = -0.5f;
     const char* execScript = nullptr;
     bool noCrt = false;
-    bool vrMode = false;
-    float vrIpd = kDefaultIpd;
-    bool cliVrSet = false;
-    bool cliIpdSet = false;
     bool mirrorVerify = false;
     bool profWanted = false;
     const char* profPath = nullptr;

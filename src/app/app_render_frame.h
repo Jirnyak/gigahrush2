@@ -100,11 +100,8 @@ struct RenderFrameCtx {
 
     const CameraSeat& camera;
     const CameraMatrices& camMat;
-    const StereoCameraMatrices& stereoCam;
     vec3 worldUp{0.0f, 0.0f, 1.0f};
-    bool stereoFrame = false;
     bool simFrozen = false;
-    float vrIpd = kDefaultIpd;
     float aoDirect = 0.65f;
 
     bool& running;

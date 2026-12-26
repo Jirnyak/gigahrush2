@@ -35,22 +35,6 @@ struct CameraSeat {
 
 CameraMatrices compute_camera(const Registry& reg, const CameraSeat& cam, float aspect);
 
-struct StereoCameraMatrices {
-    CameraMatrices left;
-    CameraMatrices right;
-    bool valid = false;
-};
-
-// Средний межзрачковый взрослого ≈ 63–64 мм: база стерео из антропометрии, не на вкус
-inline constexpr float kDefaultIpd = 0.064f;
-
-// Края взрослой выборки IPD: шире база не «усиливает 3D», а врёт о масштабе мира
-inline constexpr float kMinIpd = 0.050f;
-inline constexpr float kMaxIpd = 0.078f;
-
-StereoCameraMatrices compute_stereo_camera(const Registry& reg, const CameraSeat& cam,
-                                           float eyeAspect, float ipd = kDefaultIpd);
-
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
 
 struct LookAngles {

@@ -88,18 +88,4 @@ CameraMatrices compute_camera(const Registry& reg, const CameraSeat& cam, float 
                            quat_rotate(at.q, vec3{0.0f, 0.0f, 1.0f}), cam.fovY, aspect);
 }
 
-StereoCameraMatrices compute_stereo_camera(const Registry& reg, const CameraSeat& cam,
-                                           float eyeAspect, float ipd) {
-    StereoCameraMatrices out;
-    Frame at;
-    if (!camera_frame(reg, cam, at)) return out;
-    const vec3 fwd = quat_rotate(at.q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 up = quat_rotate(at.q, vec3{0.0f, 0.0f, 1.0f});
-    const vec3 half = quat_rotate(at.q, vec3{0.0f, -1.0f, 0.0f}) * (ipd * 0.5f);
-    out.left = camera_matrices(wrap_pos(at.pos - half, kWorldExtent), fwd, up, cam.fovY, eyeAspect);
-    out.right = camera_matrices(wrap_pos(at.pos + half, kWorldExtent), fwd, up, cam.fovY, eyeAspect);
-    out.valid = true;
-    return out;
-}
-
 }

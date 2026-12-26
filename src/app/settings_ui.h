@@ -6,7 +6,6 @@
 
 #include "input/keybind.h"
 #include "render/crt_style.h"
-#include "sim/camera.h"
 
 namespace giga {
 
@@ -31,8 +30,6 @@ inline float clamp_render_scale(float v) noexcept {
 
 struct UiConfig {
     bool crtEnabled = true;
-    bool vrMode = false;
-    float vrIpd = kDefaultIpd;
     bool fullscreen = false;
     int texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
     int texQuality = kTexQualityAuto;
@@ -42,8 +39,6 @@ struct UiConfig {
     float volMaster = 0.8f;
     float volSfx = 1.0f;
     bool hasCrt = false;
-    bool hasVr = false;
-    bool hasIpd = false;
     bool hasFullscreen = false;
     bool hasTexMipSkip = false;
     bool hasTexQuality = false;
@@ -77,9 +72,6 @@ struct SettingsCtx {
     // Индекс ждущей клавиши (-1 покой): захват выполняет event-loop, чтобы не ломать порядок ввода.
     int* rebindCapture = nullptr;
     bool* crtEnabled = nullptr;
-    // Без трекинга головы — две картинки рядом для SBS-мониторов.
-    bool* vrMode = nullptr;
-    float* vrIpd = nullptr;
     bool* fullscreen = nullptr;
     audio::AudioConfig* audio = nullptr;
     int* texMipSkip = nullptr;

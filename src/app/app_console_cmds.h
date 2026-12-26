@@ -21,9 +21,7 @@ namespace game {
 struct CondView;
 class Console;
 struct Doors;
-class EventBus;
 struct ExecScript;
-struct FloorColumn;
 struct Focus;
 class KeybindTable;
 struct NoiseField;
@@ -58,10 +56,8 @@ struct ConsoleShellCtx {
     Registry& reg;
     game::NpcPool& pool;
     LevelStack& stack;
-    game::EventBus& bus;
     game::NoiseField& noiseField;
     game::Doors& doors;
-    const game::FloorColumn& floors;
     game::CondView& condView;
     game::Focus& focus;
     std::vector<game::Deed>& deeds;
@@ -80,7 +76,6 @@ struct ConsoleShellCtx {
 
     Entity& player;
     LayerId activeLayer = kInvalidLayer;
-    int currentFloor = 0;
     std::uint64_t simTick = 0;
     bool& running;
 

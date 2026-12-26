@@ -26,7 +26,6 @@
 #include "app/app_ui_dispatch.h"
 #include "app/cpuid_guard.h"
 #include "app/crash_log.h"
-#include "app/hud_ui.h"
 #include "app/save_slot.h"
 #include "app/settings_ui.h"
 #include "core/math.h"
@@ -50,7 +49,6 @@
 #include "game/light_bake.h"
 #include "game/prop_system.h"
 #include "game/geom_writer.h"
-#include "game/perceive.h"
 #include "game/item_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
@@ -63,7 +61,6 @@
 #include "render/verlet_pass.h"
 #include "render/prop_pass.h"
 
-#include "render/gpu_timer.h"
 #include "render/gpu_light_grid.h"
 
 #include "render/gpu_cull_pass.h"
@@ -147,10 +144,6 @@ int main(int argc, char** argv) {
     game::ExecScript script{.rest = cli.execScript};
     bool showHud = false;
     const bool noCrt = cli.noCrt;
-    bool vrMode = cli.vrMode;
-    float vrIpd = cli.vrIpd;
-    const bool cliVrSet = cli.cliVrSet;
-    const bool cliIpdSet = cli.cliIpdSet;
     const bool mirrorVerify = cli.mirrorVerify;
     const char* saveDirCli = cli.saveDirCli;
     const bool windowFront = cli.windowFront;
@@ -369,7 +362,6 @@ int main(int argc, char** argv) {
     Registry& reg = core.floor.reg;
     game::NpcPool& pool = core.tower.pool;
     game::EventBus& bus = core.floor.bus;
-    game::Chronicle& chron = core.tower.chron;
     game::TriggerSystem& triggers = core.floor.triggers;
     game::NoiseField& noiseField = core.floor.noise;
     game::FloorRegistry& registry = core.tower.registry;
@@ -642,8 +634,6 @@ int main(int argc, char** argv) {
     materialTex.set_auto_governor(texQualityState == kTexQualityAuto);
     auto save_ui_cfg = [&, uiCfgPath]() {
         UiConfig out{};
-        out.vrMode = vrMode;
-        out.vrIpd = vrIpd;
         out.crtEnabled = renderer.crtEnabled;
         out.fullscreen = fullscreenState;
         out.texMipSkip = texMipSkipState;
@@ -659,8 +649,6 @@ int main(int argc, char** argv) {
     };
     if (uiCfgLoaded) {
         if (uiCfg.hasCrt && !noCrt) renderer.crtEnabled = uiCfg.crtEnabled;
-        if (uiCfg.hasVr && !cliVrSet) vrMode = uiCfg.vrMode;
-        if (uiCfg.hasIpd && !cliIpdSet) vrIpd = uiCfg.vrIpd;
         if (uiCfg.hasFullscreen) fullscreenState = uiCfg.fullscreen;
         renderer.scanlineIntensity = uiCfg.crtScanline;
         renderer.crtCurvature = uiCfg.crtCurvature;
@@ -682,8 +670,6 @@ int main(int argc, char** argv) {
         sctx.binds = &binds;
         sctx.rebindCapture = &rebindCapture;
         sctx.crtEnabled = &renderer.crtEnabled;
-        sctx.vrMode = &vrMode;
-        sctx.vrIpd = &vrIpd;
         sctx.fullscreen = &fullscreenState;
         sctx.audio = &audioSys.mixer().config();
         sctx.texMipSkip = &texMipSkipState;
@@ -719,10 +705,8 @@ int main(int argc, char** argv) {
         .reg = reg,
         .pool = pool,
         .stack = stack,
-        .bus = bus,
         .noiseField = noiseField,
         .doors = doors,
-        .floors = core.tower.floors,
         .condView = condView,
         .focus = g_focus,
         .deeds = seatDeeds,
@@ -737,7 +721,6 @@ int main(int argc, char** argv) {
         .rebindCapture = rebindCapture,
         .player = player,
         .activeLayer = activeLayer,
-        .currentFloor = currentFloor,
         .simTick = simTick,
         .running = running,
         .shotPath = shotPath,
@@ -848,7 +831,6 @@ int main(int argc, char** argv) {
         giga::app::step_lift_ride_machine(saveCtx, liftRide);
 
         consoleShellCtx.activeLayer = activeLayer;
-        consoleShellCtx.currentFloor = currentFloor;
         consoleShellCtx.simTick = simTick;
         consoleShellCtx.shotFramesSeen = shotState.framesSeen;
         consoleShellCtx.cbUser = &frameCb;
@@ -947,7 +929,6 @@ int main(int argc, char** argv) {
             int guard = 0;
             while (simAccum >= kSimDt && guard++ < 8) {
                 consoleShellCtx.activeLayer = activeLayer;
-                consoleShellCtx.currentFloor = currentFloor;
                 consoleShellCtx.simTick = simTick;
                 giga::app::step_player_interact_and_ui_requests(
                     consoleShellCtx);
@@ -1130,20 +1111,10 @@ int main(int argc, char** argv) {
             lastCamMat = camMat;
         else if (lastCamMat.valid)
             camMat = lastCamMat;
-        const float eyeAspect =
-            fbh > 0 ? (static_cast<float>(fbw) * 0.5f) / fbh : 1.0f;
-        StereoCameraMatrices stereoCam =
-            vrMode ? compute_stereo_camera(reg, camera, eyeAspect, vrIpd)
-                   : StereoCameraMatrices{};
-        // Если пара не собралась (нет камеры) — 3D нечем рисовать, кадр
-        // остаётся моно, а не чёрным.
-        const bool stereoFrame = vrMode && stereoCam.valid;
-        renderer.stereo3d = stereoFrame;
 
         hud.begin_frame();
         {
             consoleShellCtx.activeLayer = activeLayer;
-            consoleShellCtx.currentFloor = currentFloor;
             consoleShellCtx.simTick = simTick;
             game::console_bind(consoleCtx, core);
             struct UiDispatchCb {
@@ -1154,7 +1125,6 @@ int main(int argc, char** argv) {
             giga::app::GameUiDispatchCtx uiCtx{
                 .reg = reg,
                 .pool = pool,
-                .stack = stack,
                 .player = player,
                 .activeLayer = activeLayer,
                 .currentFloor = currentFloor,
@@ -1163,7 +1133,6 @@ int main(int argc, char** argv) {
                 .fbw = fbw,
                 .fbh = fbh,
                 .buildKind = kBuildKind,
-                .stereoFrame = stereoFrame,
                 .showHud = showHud,
                 .shell = shell,
                 .introFx = introFx,
@@ -1171,14 +1140,10 @@ int main(int argc, char** argv) {
                 .window = window,
                 .running = running,
                 .registry = registry,
-                .floors = core.tower.floors,
                 .focus = g_focus,
                 .ledger = ledger,
-                .chron = chron,
                 .binds = binds,
                 .rebindCapture = rebindCapture,
-                .condView = condView,
-                .bus = bus,
                 .fastTravel = fastTravel,
                 .console = console,
                 .consoleCtx = consoleCtx,
@@ -1192,7 +1157,6 @@ int main(int argc, char** argv) {
                 .invUi = invUi,
                 .lootEntity = lootEntity,
                 .camera = camera,
-                .camMat = camMat,
                 .deeds = seatDeeds,
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
@@ -1244,11 +1208,8 @@ int main(int argc, char** argv) {
             .frameDt = frameDt,
             .camera = camera,
             .camMat = camMat,
-            .stereoCam = stereoCam,
             .worldUp = worldUp,
-            .stereoFrame = stereoFrame,
             .simFrozen = shell.sim_frozen() || shotState.playerDiedEarly,
-            .vrIpd = vrIpd,
             .aoDirect = kAoDirect,
             .running = running,
             .exitCode = exitCode,

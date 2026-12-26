@@ -21,11 +21,7 @@ struct IntroFx;
 struct InvUiState;
 struct UiShell;
 namespace game {
-class Chronicle;
-struct CondView;
-class EventBus;
 struct FastTravelState;
-struct FloorColumn;
 class FloorRegistry;
 struct Focus;
 class KeybindTable;
@@ -42,7 +38,6 @@ namespace giga::app {
 struct GameUiDispatchCtx {
     Registry& reg;
     game::NpcPool& pool;
-    LevelStack& stack;
     Entity player = entt::null;
     LayerId activeLayer = kInvalidLayer;
     int currentFloor = 0;
@@ -51,7 +46,6 @@ struct GameUiDispatchCtx {
     int fbw = 0;
     int fbh = 0;
     const char* buildKind = "";
-    bool stereoFrame = false;
     bool showHud = false;
 
     UiShell& shell;
@@ -61,14 +55,10 @@ struct GameUiDispatchCtx {
     bool& running;
 
     const game::FloorRegistry& registry;
-    const game::FloorColumn& floors;
     const game::Focus& focus;
     const game::RunLedger& ledger;
-    game::Chronicle& chron;
     const game::KeybindTable& binds;
     int& rebindCapture;
-    const game::CondView& condView;
-    game::EventBus& bus;
     const game::FastTravelState& fastTravel;
 
     game::Console& console;
@@ -84,7 +74,6 @@ struct GameUiDispatchCtx {
     InvUiState& invUi;
     Entity& lootEntity;
     const CameraSeat& camera;
-    const CameraMatrices& camMat;
     std::vector<game::Deed>& deeds;
 
     const char* deedNote = nullptr;

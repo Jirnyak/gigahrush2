@@ -95,7 +95,6 @@ struct VulkanRenderer {
     VkRenderPass postRenderPass = VK_NULL_HANDLE;
 
     bool crtEnabled = true;
-    bool stereo3d = false;
     float chromaticAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
     float crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
     float scanlineIntensity = crt::CrtConfigLimits::kScanlineDef;
