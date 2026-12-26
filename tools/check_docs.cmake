@@ -1,4 +1,5 @@
-# СУД ВХОДНЫХ ДОКУМЕНТОВ: названный путь существует, в AGENTS.md нет дат, строк не больше потолка.
+# СУД ВХОДНЫХ ДОКУМЕНТОВ: названный путь существует, в AGENTS.md нет дат, строк не больше потолка;
+# документы ядра не называют доки контента.
 # Чего прибор не видит: смысл текста; путь, написанный без обратных кавычек и без ссылки.
 #
 # Запуск отдельно:  cmake -DGIGA_ROOT=$PWD -P tools/check_docs.cmake
@@ -14,6 +15,11 @@ set(GIGA_AGENTS_LINES_CEILING 500)
 # Чертёж BASIS.md называет и то, чего в дереве ещё нет, поэтому под суд путей не идёт.
 set(DOCS_FILES "AGENTS.md" "NEXT_SESSION.md")
 set(DOCS_FAILURES "")
+# Документы ядра доки контента не называют (решение 326): над долгом — храповик, число только вниз.
+# Док контента узнают по адресу; голый каталог `Docs/` ссылкой не считается: его называет сам закон.
+set(GIGA_DOCS_CONTENT_REFS_CEILING 45)
+set(DOCS_CONTENT_RE "^(Docs/.|src/game/.*[.]md$|assets/.*[.]md$|tools/tts_voiceover/.|(markoaudit/plans/)?(marko-|khrushnet-|stealth[.]md))")
+set(DOCS_OUTSIDE "GEMINI.md" "LICENSE.md")
 
 # Пути документа: цели ссылок `](путь)` и слова в обратных кавычках, похожие на путь дерева.
 # Слово со звёздочкой или пробелом путём не считается; голое `имя.csv` ищется в data/.
@@ -53,7 +59,19 @@ function(docs_dates text out)
     set(${out} "${_n}" PARENT_SCOPE)
 endfunction()
 
+# Какие доки контента назвал документ; путь из plans/ идёт от корня.
+function(docs_content text out)
+    string(REPLACE "../" "" text "${text}")
+    docs_refs("${text}" _r)
+    list(FILTER _r INCLUDE REGEX "${DOCS_CONTENT_RE}")
+    set(${out} "${_r}" PARENT_SCOPE)
+endfunction()
+
 # ---- самопроверка на фикстурах, обе полярности ----------------------------------
+docs_content("`Docs/`, `Docs/a.md`, [п](../../src/game/floors/x/x.md), `stealth.md`, `src/game/floors/x/x.h`, `floors.md`" _fx_c)
+if(NOT "${_fx_c}" STREQUAL "src/game/floors/x/x.md;Docs/a.md;stealth.md")
+    list(APPEND DOCS_FAILURES "САМОПРОВЕРКА: доки контента = '${_fx_c}'")
+endif()
 docs_refs("см. [план](markoaudit/plans/x.md#a) и [сайт](https://a.b), `tools/y.py`, `data/*.csv`, `perks.csv`, `SKELETON.md`, `cmake -P tools/z.cmake`" _fx)
 if(NOT "${_fx}" STREQUAL "markoaudit/plans/x.md;tools/y.py;data/perks.csv;SKELETON.md")
     list(APPEND DOCS_FAILURES "САМОПРОВЕРКА: разбор путей = '${_fx}'")
@@ -86,6 +104,35 @@ if(_refs_total LESS 20)
     list(APPEND DOCS_FAILURES "путей во входных документах найдено ${_refs_total} — разбор ослеп")
 endif()
 
+# ---- ядро не называет контент ------------------------------------------------------
+# Документ ядра — всякий .md корня и планов, кроме писем и планов marko: новый попадает под суд сам.
+file(GLOB _core RELATIVE "${GIGA_ROOT}" "${GIGA_ROOT}/*.md" "${GIGA_ROOT}/markoaudit/*.md" "${GIGA_ROOT}/markoaudit/plans/*.md")
+list(FILTER _core EXCLUDE REGEX "/([^/]*marko[^/]*|khrushnet-[^/]*|stealth|team-letter-[^/]*|note-[^/]*)[.]md$")
+list(REMOVE_ITEM _core ${DOCS_OUTSIDE})
+list(LENGTH _core _core_n)
+set(_content_n 0)
+set(_content_root 0)
+set(_content_where "")
+foreach(_d IN LISTS _core)
+    file(READ "${GIGA_ROOT}/${_d}" _t)
+    docs_content("${_t}" _c)
+    list(LENGTH _c _n)
+    math(EXPR _content_n "${_content_n} + ${_n}")
+    if(_n GREATER 0)
+        list(APPEND _content_where "${_d} ${_n}")
+        if(NOT _d MATCHES "/")
+            math(EXPR _content_root "${_content_root} + ${_n}")
+        endif()
+    endif()
+endforeach()
+if(_content_n GREATER GIGA_DOCS_CONTENT_REFS_CEILING)
+    list(JOIN _content_where ", " _content_where)
+    list(APPEND DOCS_FAILURES "документы ядра называют доки контента ${_content_n} раз > потолка ${GIGA_DOCS_CONTENT_REFS_CEILING} (${_content_where}) — нужное впиши своими словами, упоминание сними")
+endif()
+if(_core_n LESS 20)
+    list(APPEND DOCS_FAILURES "документов ядра найдено ${_core_n} — перечень ослеп")
+endif()
+
 set(_lines 0)
 if(EXISTS "${GIGA_ROOT}/AGENTS.md")
     file(READ "${GIGA_ROOT}/AGENTS.md" _a)
@@ -112,4 +159,4 @@ if(_n_fail GREATER 0)
     endforeach()
     message(FATAL_ERROR "GIGA_DOCS=FAIL violations=${_n_fail}")
 endif()
-message("GIGA_DOCS=PASS docs=${_docs_n} refs=${_refs_total} agents_lines=${_lines}/${GIGA_AGENTS_LINES_CEILING} dates=0")
+message("GIGA_DOCS=PASS docs=${_docs_n} refs=${_refs_total} agents_lines=${_lines}/${GIGA_AGENTS_LINES_CEILING} dates=0 core_docs=${_core_n} content_refs=${_content_n}/${GIGA_DOCS_CONTENT_REFS_CEILING} root=${_content_root}")
