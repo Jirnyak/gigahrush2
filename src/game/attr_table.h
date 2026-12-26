@@ -46,7 +46,6 @@ inline constexpr std::array<AttrLaw, kQuantityCount> kAttrLaws = {{
     AttrLaw{EffectOp::Pct, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // psi
     AttrLaw{EffectOp::Pct, {0.0f, 0.0f, 0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // sightrange
     AttrLaw{EffectOp::Pct, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // sightfov
-    AttrLaw{EffectOp::Pct, {0.0f, 0.0f, 0.0f, 0.0f, 0.03f, 0.0f, 0.0f, 0.0f}},  // hearing
     AttrLaw{EffectOp::Inv, {0.0f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // visibility
     AttrLaw{EffectOp::Inv, {0.0f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // noise
     AttrLaw{EffectOp::Pct, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // darksight
@@ -79,7 +78,6 @@ inline constexpr std::array<const char*, kQuantityCount> kAttrLawRu = {{
     "",
     "Дальность зрения",
     "",
-    "Острота слуха",
     "Заметность",
     "Шумность",
     "",

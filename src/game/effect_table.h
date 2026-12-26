@@ -13,7 +13,7 @@ namespace giga::game {
 
 using EffectId = std::uint16_t;
 inline constexpr EffectId kNoEffect = 0xFFFFu;
-inline constexpr std::size_t kEffectCount = 717;
+inline constexpr std::size_t kEffectCount = 711;
 
 struct EffectDef {
     Quantity quantity;
@@ -701,7 +701,6 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 0u, kNoCond},  // t10_cha_xp: перк порога 10 (харизма): +25% опыта за дела и поручения
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, kNoCond},  // t10_cha_upkeep: перк порога 10 (харизма): -23% расхода еды и воды
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.4f, 0u, kNoCond},  // t10_wil_psi: перк порога 10 (воля): +40% запаса ПСИ
-    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.28f, 0u, kNoCond},  // t10_wil_hearing: перк порога 10 (воля): +28% остроты слуха
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.42f, 0u, kNoCond},  // t10_end_upkeep: перк порога 10 (выносливость): -30% расхода еды и воды
     EffectDef{Quantity::Climb, EffectOp::Pct, 0.28f, 0u, kNoCond},  // t10_end_force: перк порога 10 (выносливость): +28% скорости лазанья
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.38f, 0u, kNoCond},  // t10_vit_hp: перк порога 10 (живучесть): +38% запаса здоровья
@@ -720,22 +719,17 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::SightFov, EffectOp::Pct, 0.15f, 0u, kNoCond},  // stealth_fov_1: перк восприятия: +15% ширины угла обзора
     EffectDef{Quantity::SightFov, EffectOp::Pct, 0.15f, 0u, kNoCond},  // stealth_fov_2: ранг 2 перка восприятия: ещё +15% ширины угла обзора
     EffectDef{Quantity::SightFov, EffectOp::Pct, 0.18f, 0u, kNoCond},  // stealth_fov_3: ранг 3 перка восприятия: ещё +18% ширины угла обзора
-    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.18f, 0u, kNoCond},  // stealth_hear_1: перк восприятия: +18% остроты слуха сквозь стены
-    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.18f, 0u, kNoCond},  // stealth_hear_2: ранг 2 перка восприятия: ещё +18% остроты слуха
-    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.22f, 0u, kNoCond},  // stealth_hear_3: ранг 3 перка восприятия: ещё +22% остроты слуха
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 27},  // origin_trait_clerk: дарёный перк начала: +10% опыта у терминала и на посту
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 9},  // origin_trait_liquidator: дарёный перк начала: -12% трат еды и воды в противогазе ИП-4
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 13},  // origin_trait_resident: дарёный перк начала: -11% трат еды и воды в гермозоне
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 22},  // origin_trait_labtech: дарёный перк начала: +12% запаса ПСИ в мастерской и у приборов
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, kNoCond},  // origin_trait_worker: дарёный перк начала: +12% переносимого веса
     EffectDef{Quantity::Noise, EffectOp::Inv, 0.14f, 0u, kNoCond},  // origin_trait_thief: дарёный перк начала: -12% шумности шагов
-    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.12f, 0u, kNoCond},  // origin_trait_novice: дарёный перк начала: +12% остроты слуха
     EffectDef{Quantity::Visibility, EffectOp::Inv, 0.14f, 0u, kNoCond},  // origin_trait_stray: дарёный перк начала: -12% заметности в коридорах
     EffectDef{Quantity::Noise, EffectOp::Inv, 0.25f, 0u, kNoCond},  // hyb_ghost_noise: билд-перк лазутчика: -20% шумности шагов
     EffectDef{Quantity::Visibility, EffectOp::Inv, 0.22f, 0u, kNoCond},  // hyb_ghost_vis: билд-перк лазутчика: -18% заметности
     EffectDef{Quantity::SightRange, EffectOp::Pct, 0.22f, 0u, kNoCond},  // hyb_sentry_sight: билд-перк разведчика: +22% дальности зрения
     EffectDef{Quantity::SightFov, EffectOp::Pct, 0.2f, 0u, kNoCond},  // hyb_sentry_fov: билд-перк разведчика: +20% угла обзора
-    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.2f, 0u, kNoCond},  // hyb_sentry_hear: билд-перк разведчика: +20% остроты слуха
     EffectDef{Quantity::Noise, EffectOp::Inv, 0.25f, 0u, kNoCond},  // hyb_ambush_noise: билд-перк засады: -20% шумности шагов
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, kNoCond},  // hyb_ambush_melee: билд-перк засады: +24% ближнего урона
     EffectDef{Quantity::Visibility, EffectOp::Inv, 0.32f, 0u, kNoCond},  // hyb_blind_vis: старший билд-перк лазутчика: -24% заметности
@@ -1421,7 +1415,6 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "t10_cha_xp",
     "t10_cha_upkeep",
     "t10_wil_psi",
-    "t10_wil_hearing",
     "t10_end_upkeep",
     "t10_end_force",
     "t10_vit_hp",
@@ -1440,22 +1433,17 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "stealth_fov_1",
     "stealth_fov_2",
     "stealth_fov_3",
-    "stealth_hear_1",
-    "stealth_hear_2",
-    "stealth_hear_3",
     "origin_trait_clerk",
     "origin_trait_liquidator",
     "origin_trait_resident",
     "origin_trait_labtech",
     "origin_trait_worker",
     "origin_trait_thief",
-    "origin_trait_novice",
     "origin_trait_stray",
     "hyb_ghost_noise",
     "hyb_ghost_vis",
     "hyb_sentry_sight",
     "hyb_sentry_fov",
-    "hyb_sentry_hear",
     "hyb_ambush_noise",
     "hyb_ambush_melee",
     "hyb_blind_vis",
@@ -1506,7 +1494,7 @@ inline constexpr std::array<std::uint8_t, kEffectCount> kEffectTimedSlot = {{
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
     kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
-    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
+    kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot, kNoTimedSlot,
 }};
 
 } // namespace giga::game
