@@ -3,7 +3,6 @@
 
 #include "app/app_save_bridge.h"
 #include "app/app_state.h"
-#include "app/app_window.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -92,10 +91,6 @@ const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
     const char* name =
         kb ? SDL_GetScancodeName(static_cast<SDL_Scancode>(kb->scancode)) : "";
     return (name && *name) ? name : "?";
-}
-
-void sync_mouse_capture(AppState& ctx, bool on) {
-    giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
 }
 
 void draw_playing_hud(const AppState& ctx) {
@@ -235,7 +230,6 @@ void draw_elevator_modal(AppState& ctx) {
                     return;
                 if (!start_lift_ride(ctx, floor, cabin)) return;
                 ctx.shell.close_window();
-                if (ctx.shell.playing() && !ctx.showConsole) sync_mouse_capture(ctx, true);
             };
 
             bool keyNavMoved = false;
@@ -350,11 +344,7 @@ void draw_elevator_modal(AppState& ctx) {
         }
     }
     ImGui::End();
-    if (!elevOpen) {
-        ctx.shell.close_window();
-        if (ctx.shell.playing() && !ctx.showConsole)
-            sync_mouse_capture(ctx, true);
-    }
+    if (!elevOpen) ctx.shell.close_window();
 }
 
 constexpr float kMenuBtnW = 260.0f;
@@ -642,13 +632,9 @@ void draw_game_ui_dispatch(AppState& ctx) {
     }
 
     if (ctx.showConsole) {
-        const bool wasOpen = ctx.showConsole;
-            draw_console_ui(&ctx.showConsole, &ctx.consoleFocus, ctx.consoleInput,
+        draw_console_ui(&ctx.showConsole, &ctx.consoleFocus, ctx.consoleInput,
                         sizeof ctx.consoleInput, ctx.console, ctx.consoleCtx,
                         ctx.consoleLog, ctx.consoleHistory, ctx.consoleHistPos);
-        if (wasOpen && !ctx.showConsole && ctx.shell.playing() &&
-            ctx.shell.window == UiWindow::None)
-            sync_mouse_capture(ctx, true);
     }
 
     draw_inventory_modal(ctx);

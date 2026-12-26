@@ -121,6 +121,7 @@ struct AppState {
 
     UiShell shell;
     bool showConsole = false;
+    bool cursorFree = false;
     bool consoleFocus = false;
     bool showHud = false;
     Entity lootEntity = entt::null;
@@ -184,6 +185,10 @@ struct AppState {
 
     void* settingsUser = nullptr;
     void (*drawSettings)(void*) = nullptr;
+
+    bool hands_free() const {
+        return shell.playing() && shell.window == UiWindow::None && !showConsole;
+    }
 };
 
 }

@@ -2,7 +2,6 @@
 
 #include "app/app_state.h"
 #include "app/app_ui_dispatch.h"
-#include "app/app_window.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -126,7 +125,7 @@ void poll_sdl_events(AppState& ctx) {
                 ctx.shell.menuPage = 0;
                 ctx.rebindCapture = -1;
             }
-            sync_mouse_capture(ctx.input, ctx.window, false);
+            ctx.cursorFree = true;
         }
         if (ctx.shell.screen == AppScreen::Intro &&
             (e.type == SDL_EVENT_KEY_DOWN ||
@@ -218,42 +217,23 @@ void step_exec_and_console_requests(AppState& ctx) {
                 ctx.shell.screen == AppScreen::Pause)) {
         if (ctx.showConsole) {
             ctx.showConsole = false;
-            sync_mouse_capture(ctx.input, ctx.window,
-                               ctx.shell.playing() && ctx.shell.window == UiWindow::None);
         } else if (ctx.shell.playing() && ctx.shell.window != UiWindow::None) {
             ctx.shell.close_window();
-            sync_mouse_capture(ctx.input, ctx.window, !ctx.showConsole);
         } else {
             ctx.shell.screen = ctx.shell.screen == AppScreen::Pause
                                    ? AppScreen::Playing
                                    : AppScreen::Pause;
             ctx.shell.menuPage = 0;
             if (ctx.shell.playing()) ctx.rebindCapture = -1;
-            sync_mouse_capture(ctx.input, ctx.window,
-                               ctx.shell.playing() &&
-                                   ctx.shell.window == UiWindow::None &&
-                                   !ctx.showConsole);
         }
     }
     if (has(ConsoleRequest::Hud)) ctx.showHud = !ctx.showHud;
     if (has(ConsoleRequest::Console)) {
         ctx.showConsole = !ctx.showConsole;
         ctx.consoleFocus = ctx.showConsole;
-        if (ctx.showConsole) {
-            sync_mouse_capture(ctx.input, ctx.window, false);
-        } else if (ctx.shell.playing() && ctx.shell.window == UiWindow::None) {
-            sync_mouse_capture(ctx.input, ctx.window, true);
-        }
     }
-    if (has(ConsoleRequest::Mouselook) && ctx.shell.playing())
-        sync_mouse_capture(ctx.input, ctx.window, !ctx.input.mouselook());
-    if (has(ConsoleRequest::Inventory)) {
-        ctx.shell.toggle(UiWindow::Inventory);
-        sync_mouse_capture(ctx.input, ctx.window,
-                           ctx.shell.playing() &&
-                               ctx.shell.window == UiWindow::None &&
-                               !ctx.showConsole);
-    }
+    if (has(ConsoleRequest::Mouselook) && ctx.hands_free()) ctx.cursorFree = !ctx.cursorFree;
+    if (has(ConsoleRequest::Inventory)) ctx.shell.toggle(UiWindow::Inventory);
     if (has(ConsoleRequest::Save)) ctx.saveWanted = true;
     if (has(ConsoleRequest::Load)) ctx.loadWanted = true;
     if (has(ConsoleRequest::Interact)) ctx.interactWanted = true;
@@ -273,7 +253,6 @@ void step_player_interact_and_ui_requests(AppState& ctx) {
                 handled = true;
                 ctx.lootEntity = aimed;
                 ctx.shell.window = UiWindow::Inventory;
-                sync_mouse_capture(ctx.input, ctx.window, false);
             }
 
             if (!handled) {
@@ -303,8 +282,7 @@ void step_player_interact_and_ui_requests(AppState& ctx) {
                         std::fprintf(stderr, "[замок] открыт: условие %s\n",
                                      game::kCondIds[lock]);
                     ctx.lootEntity = bestBox;
-                        ctx.shell.window = UiWindow::Inventory;
-                    sync_mouse_capture(ctx.input, ctx.window, false);
+                    ctx.shell.window = UiWindow::Inventory;
                 }
             }
 
@@ -320,10 +298,6 @@ void step_player_interact_and_ui_requests(AppState& ctx) {
                 if (!handled && aimedEnt &&
                     ctx.focus.kind == game::InteractKind::LiftPanel) {
                     ctx.shell.toggle(UiWindow::Elevator);
-                    sync_mouse_capture(ctx.input, ctx.window,
-                                       ctx.shell.playing() &&
-                                           ctx.shell.window == UiWindow::None &&
-                                           !ctx.showConsole);
                     game::noise_publish(
                         ctx.core.floor.noise, ctx.core.floor.layer, ctx.focus.pos,
                         game::sound_noise(game::SoundRow::TerminalKey),

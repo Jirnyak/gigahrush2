@@ -113,7 +113,6 @@ void mark_run_dead_on_disk(AppState& ctx, LiftRideState& lift) {
 void menu_start_playing(AppState& ctx) {
     ctx.shell.screen = AppScreen::Playing;
     ctx.shell.menuPage = 0;
-    sync_mouse_capture(ctx.input, ctx.window, true);
     crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick, ctx.floorIo.saveSlot,
                           "playing");
 }
@@ -402,7 +401,6 @@ void reset_to_new_run(AppState& ctx, LiftRideState& lift, bool wipeSlot,
     } else {
         ctx.shell.screen = AppScreen::Menu;
         ctx.shell.menuPage = 0;
-        sync_mouse_capture(ctx.input, ctx.window, false);
         crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick,
                               ctx.floorIo.saveSlot, "menu");
     }
@@ -619,8 +617,6 @@ void handle_player_death(AppState& ctx, LiftRideState& lift,
     }
 
     ctx.shell.enter_death_screen(ds);
-    ctx.input.set_mouselook(false);
-    if (ctx.window) SDL_SetWindowRelativeMouseMode(ctx.window, false);
     crash_log_set_context(ctx.core.floor.number, ctx.core.tower.passport.tick, ctx.floorIo.saveSlot,
                           "run_over");
 }

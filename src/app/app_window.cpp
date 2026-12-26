@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
-#include "input/input.h"
+#include "app/app_state.h"
 #include "render/crt_style.h"
 #include "render/gpu_timer.h"
 #include "render/imgui_layer.h"
@@ -41,9 +41,14 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
     renderer.end_frame(window);
 }
 
-void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
-    input.set_mouselook(on);
-    if (window) SDL_SetWindowRelativeMouseMode(window, on);
+void apply_mouse_capture(AppState& ctx) {
+    const bool free = ctx.hands_free();
+    if (!free) ctx.cursorFree = false;
+    const bool want = free && !ctx.cursorFree;
+    // Только при смене: каждый set_mouselook(false) чистит нажатое, а новый захват взводит защиту от скачка
+    if (ctx.input.mouselook() == want) return;
+    ctx.input.set_mouselook(want);
+    if (ctx.window) SDL_SetWindowRelativeMouseMode(ctx.window, want);
 }
 
 }

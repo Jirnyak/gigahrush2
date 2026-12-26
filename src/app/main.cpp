@@ -670,6 +670,7 @@ int main(int argc, char** argv) {
         game::console_bind(app.consoleCtx, core);
         giga::app::poll_sdl_events(app);
         giga::app::step_exec_and_console_requests(app);
+        giga::app::apply_mouse_capture(app);
 
         // The layer the player is currently on drives sim + render below.
         // activeLayer already defined at frame top
@@ -925,6 +926,7 @@ int main(int argc, char** argv) {
         app.fbw = fbw;
         app.fbh = fbh;
         app.worldUp = worldUp;
+        giga::app::apply_mouse_capture(app);
 
         hud.begin_frame();
         {
