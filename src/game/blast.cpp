@@ -61,7 +61,7 @@ void charge_step(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
         float fillKg = 0.0f, blastMps = 0.0f;
         if (const PropOf* po = reg.try_get<const PropOf>(e);
             po != nullptr && prop_valid(po->id)) {
-            const PropDef& pd = prop_def(po->id);
+            const auto& pd = prop_def(po->id);
             blastMps = prop_blast_mps(pd);
             fillKg = static_cast<float>(pd.fillG) * 0.001f;
             fillMat = pd.fillMatId;
@@ -245,7 +245,7 @@ static void detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         if (pt.layer != layer) continue;
         const PropOf& po = reg.get<const PropOf>(p);
         if (!prop_valid(po.id)) continue;
-        const PropDef& pd = prop_def(po.id);
+        const auto& pd = prop_def(po.id);
         const float dx = wrap_delta_f(at.x, pt.pos.x, kWorldExtent);
         const float dy = wrap_delta_f(at.y, pt.pos.y, kWorldExtent);
         const float dz = wrap_delta_f(at.z, pt.pos.z, kWorldExtent);

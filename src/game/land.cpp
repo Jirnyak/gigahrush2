@@ -110,7 +110,7 @@ void land_thing(Registry& reg, const HitSinks& s, Entity e, Entity owner, const 
         break_body_part(reg, e, owner);
         return;
     }
-    const PropDef& pd = prop_def(po->id);
+    const auto& pd = prop_def(po->id);
     if (prop_blast_mps(pd) > 0.0f) {
         arm_now(reg, e, source);
         return;
