@@ -21,7 +21,9 @@
         же дерева (так делает tools\\win\\green.bat после build.bat); при несохранённых правках
         отслеживаемых файлов отметка не ставится
 
-Дерево закрепляется, когда подошла очередь: чужой коммит во время проверки её не отменяет.
+Коммит и дерево закрепляются, когда подошла очередь; потолки сверяются с этим же коммитом. Чужой
+коммит во время проверки её не срывает: отметку получает закреплённое, а если голова за это время
+ушла, прибор говорит об этом и называет команду пуша закреплённого коммита.
 Копия и каталог сборки живут в ~/.cache/giga-green/<имя>-<хеш пути>/ и переиспользуются:
 переписываются только изменившиеся файлы, сборка идёт инкрементно. Копия одна, второй запуск
 ждёт первого. Предупреждение компилятора в этой сборке — ошибка: закон «ноль предупреждений».
@@ -218,6 +220,24 @@ def board_line(build):
     return found[-1].strip() if found else "НЕТ строки GIGA_LADDER в журнале ctest"
 
 
+def head_moved(head, paths):
+    """Голова ушла, пока шла проверка: чья теперь отметка и что с ней делать."""
+    now = git("rev-parse", "HEAD")
+    if now == head:
+        return
+    ahead = subprocess.run(["git", "-C", REPO, "merge-base", "--is-ancestor", head, now]).returncode == 0
+    how = "вперёд на %s коммит(ов)" % git("rev-list", "--count", head + ".." + now) if ahead else "в сторону"
+    print("green_stamp: пока шла проверка, голова ушла %s: %s -> %s" % (how, head[:9], now[:9]))
+    if paths:
+        print("green_stamp: срез проверен поверх %s; его коммит на новой голове — другое дерево, "
+              "пуш попросит отметку головы" % head[:9])
+    elif ahead:
+        print("green_stamp: отметка стоит у %s, у новой головы её нет. Пушить проверенное: "
+              "git push origin %s:main" % (head[:9], head[:9]))
+    else:
+        print("green_stamp: %s больше не предок головы — отметка осталась у него, пушить нечего" % head[:9])
+
+
 def keep_binary(build, dest):
     name = "giga_headless" + (".exe" if os.name == "nt" else "")
     target = os.path.join(dest, name)
@@ -233,20 +253,17 @@ def check(cache, head, tree, what):
     print("green_stamp: копия %s — обновлено файлов %d, убрано %d" % (what, changed, removed), flush=True)
     build = os.path.join(cache, "build")
 
-    # Гейт потолков сверяет копию с HEAD через git папки: первым, пока HEAD тот же, что закреплён.
+    # Гейт потолков сверяет копию с закреплённым коммитом через git папки: живую HEAD он не читает.
     index, env = scratch_index(cache, head)
     env.update(GIT_DIR=git("rev-parse", "--absolute-git-dir"), GIT_WORK_TREE=src)
-    step = "гейт ceilings: копия против HEAD"
+    step = "гейт ceilings: копия против %s" % head[:9]
     try:
-        code = run(step, ["cmake", "-DGIGA_ROOT=" + src, "-P",
+        code = run(step, ["cmake", "-DGIGA_ROOT=" + src, "-DGIGA_CEILINGS_BASE=" + head, "-P",
                           os.path.join(src, "tools", "check_ceilings.cmake")], log, env)
     finally:
         drop(index)
     if code != 0:
         return failed(step, log)
-    if git("rev-parse", "HEAD") != head:
-        print("green_stamp: HEAD сменился за секунды гейта потолков, а он сверяет копию с HEAD — запусти снова")
-        return 1
 
     configure = ["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release",
                  "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"]
@@ -337,6 +354,7 @@ def main():
         print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
         if paths:
             print("green_stamp: коммит этих же файлов на этой голове уже отмечен — второй прогон не нужен")
+        head_moved(head, paths)
         return 0
     finally:
         queue.close()

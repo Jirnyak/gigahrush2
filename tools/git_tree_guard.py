@@ -11,7 +11,9 @@
 `list` и `show`; `reset --hard`; `clean` без `-n`; `checkout`, `restore` и `rm` с путём `.`;
 `checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`; `push` дерева без
 отметки зелёной полной проверки (её ставит tools/green_stamp.py; пачка из одних `.md` отметки
-не требует); `push` в одной строке с командой, двигающей HEAD (`commit`, `pull`, `rebase` и
+не требует; судят тот коммит, который пушат, — источник refspec, без него HEAD: отмеченный
+коммит уходит строкой `git push origin <хеш>:main`, даже когда голова уже ушла вперёд);
+`push` в одной строке с командой, двигающей HEAD (`commit`, `pull`, `rebase` и
 родня): голову сторож судит до запуска строки. То же правило отметки вне исполнителя включает
 git-хук tools/hooks/pre-push.
 
@@ -319,6 +321,31 @@ def push_blocked(folder, commit="HEAD", base=None):
     return "у дерева " + (commit if commit == "HEAD" else commit[:9]) + " " + NO_STAMP
 
 
+PUSH_VALUE_FLAGS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+PUSH_WHOLE = {"--all", "--mirror", "--tags", "--branches"}
+
+
+def pushed_commits(args):
+    """Что пушат, по словам команды: источник каждого refspec; без refspec — HEAD."""
+    words, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in PUSH_VALUE_FLAGS:
+            skip = True
+        elif a in PUSH_WHOLE:
+            return ["HEAD"]
+        elif not a.startswith("-"):
+            words.append(a)
+    out = []
+    for spec in words[1:]:
+        src = spec.lstrip("+").split(":", 1)[0]
+        # `:ветка` удаляет ветку на той стороне: дерева, которое судить, у такого пуша нет.
+        if src:
+            out.append("HEAD" if "$" in src or "`" in src else src)
+    return out if words[1:] else ["HEAD"]
+
+
 def pre_push(lines, folder):
     """Хук git pre-push: строки «локальная ссылка, её хеш, удалённая ссылка, её хеш»."""
     for line in lines:
@@ -418,7 +445,9 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
             shorts, longs, _ = split_args(words[i + 1:])
             if "--dry-run" in longs or "n" in shorts:
                 continue
-            reason = SAME_LINE % moved[0] if moved else push_judge(folder)
+            reason = SAME_LINE % moved[0] if moved else None
+            for commit in [] if reason else pushed_commits(words[i + 1:]):
+                reason = reason or push_judge(folder, commit)
             if reason:
                 return "git " + " ".join(words[i:]), reason, "push"
     return None
@@ -485,16 +514,16 @@ def selftest():
     for line, want in [(c, True) for c in CASES_BANNED] + [(c, False) for c in CASES_ALLOWED]:
         try:
             got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False,
-                               lambda folder: None) is not None
+                               lambda folder, commit: None) is not None
         except Exception as error:
             fails.append("%r: разбор упал — %s" % (line, error))
             continue
         if got != want:
             fails.append("%r: ждали %s" % (line, "отказ" if want else "пропуск"))
     if first_banned("git commit -m x", "/r", "/r", fake_top, fake_dir, lambda folder: True,
-                    lambda folder: None) is not None:
+                    lambda folder, commit: None) is not None:
         fails.append("коммит без путей во время слияния должен проходить")
-    no_stamp = lambda folder: "нет отметки"
+    no_stamp = lambda folder, commit: "нет отметки"
     for line, want in (("git push origin main", True), ("git push", True), ("cd /r && git push mirror main", True),
                        ("git push --dry-run origin main", False), ("git push -n", False),
                        ("git -C /o push", False), ("git fetch origin", False)):
@@ -507,9 +536,25 @@ def selftest():
                  ("git push && git commit -m x -- a.cpp", False), ("git commit -m x -- a.cpp && git push -n", False),
                  ("git -C /o commit -m x -- a.cpp && git push", False), ("git status && git push", False))
     for line, want in same_line:
-        got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False, lambda folder: None) is not None
+        got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False, lambda folder, commit: None) is not None
         if got != want:
             fails.append("%r при отметке: ждали %s" % (line, "отказ" if want else "пропуск"))
+    # Судят то, что пушат: отметка стоит у abc1234, живая HEAD ушла вперёд и отметки не имеет.
+    pinned = lambda folder, commit: None if commit == "abc1234" else "нет отметки"
+    by_commit = (("git push origin abc1234:main", False), ("git push origin +abc1234:refs/heads/main", False),
+                 ("git push -o ci.skip origin abc1234:main", False), ("git push origin :old", False),
+                 ("git push", True), ("git push origin", True), ("git push origin main", True),
+                 ("git push origin HEAD:main", True), ("git push origin deadbee:main", True),
+                 ("git push origin abc1234:main other:x", True), ("git push --all origin", True),
+                 ("git push origin $X:main", True), ("git push origin abc1234:main --tags", True))
+    for line, want in by_commit:
+        got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False, pinned) is not None
+        if got != want:
+            fails.append("%r при отметке у abc1234: ждали %s" % (line, "отказ" if want else "пропуск"))
+    head_only = lambda folder, commit: None if commit == "HEAD" else "нет отметки"
+    if first_banned("git push origin $X:main", "/r", "/r", fake_top, fake_dir, lambda folder: False,
+                    head_only) is not None:
+        fails.append("источник refspec с переменной оболочки должен судиться как HEAD")
     hook = "off"
     try:
         settings = json.load(open(os.path.join(GUARD_ROOT, ".claude", "settings.json"), encoding="utf-8"))
@@ -526,7 +571,8 @@ def selftest():
     if fails:
         print("GIT_GUARD=FAIL violations=%d" % len(fails))
         return 3
-    print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED) + 8 + len(same_line), hook))
+    print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED) + 9 + len(same_line)
+                                               + len(by_commit), hook))
     return 0
 
 
