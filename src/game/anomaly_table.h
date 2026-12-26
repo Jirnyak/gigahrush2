@@ -27,7 +27,7 @@ struct AnomalyDef {
 
 inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{
     {"classic", "Типовой (ГОСТ-С)", "фиолетовый туман жжёт лёгкие, твари лезут из всех щелей", AnomalyMode::Called, 65535u},
-    {"lock", "Замок", "ближайший ящик заперт, его ключ лежит неподалёку", AnomalyMode::Called, 17u},
+    {"lock", "Замок", "ближайший ящик заперт, его ключ лежит неподалёку", AnomalyMode::Called, 21u},
 }};
 
 inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{
