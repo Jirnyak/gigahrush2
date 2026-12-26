@@ -76,23 +76,6 @@ Body census_body(const Registry& reg, const NpcPool& pool, std::uint64_t tick, E
     return Body{e, pos, sheet.row, sheet.side, body_sight(reg, e).pos, vis, -1.0f};
 }
 
-void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
-                   std::uint64_t tick, std::vector<Body>& out, FloorPlace& place,
-                   float (&sideVis)[kFactionCount]) {
-    out.clear();
-    place_clear(place);
-    for (float& v : sideVis) v = 0.0f;
-    auto live = reg.view<const BodyKind, const Transform>(entt::exclude<Dead>);
-    for (auto e : live) {
-        const Transform& tr = live.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const Body body = census_body(reg, pool, tick, e, tr.pos);
-        sideVis[body.side.row] = std::max(sideVis[body.side.row], body.vis);
-        out.push_back(body);
-        place_put(place, e, tr.pos, body.side);
-    }
-}
-
 struct Watcher {
     vec3 pos;
     Frame eye[kMaxFormEyes];
@@ -187,9 +170,25 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 }
 
+void census_step(const Registry& reg, const NpcPool& pool, LayerId layer, std::uint64_t tick,
+                 FloorPlace& place, PerceiveScratch& scratch) {
+    scratch.bodies.clear();
+    place_clear(place);
+    for (float& v : scratch.sideVis) v = 0.0f;
+    auto live = reg.view<const BodyKind, const Transform>(entt::exclude<Dead>);
+    for (auto e : live) {
+        const Transform& tr = live.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        const Body body = census_body(reg, pool, tick, e, tr.pos);
+        scratch.sideVis[body.side.row] = std::max(scratch.sideVis[body.side.row], body.vis);
+        scratch.bodies.push_back(body);
+        place_put(place, e, tr.pos, body.side);
+    }
+}
+
 void perceive_step(Registry& reg, const MacroGrid& grid, const PairBook& pairs,
                    NpcPool& pool,
-                   const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
+                   const FoeMasks& foes, const FloorPlace& place, PerceiveScratch& scratch,
                    LayerId layer,
                    std::uint64_t tick,
                    const SubField<std::uint16_t>* subMat,
@@ -200,8 +199,7 @@ void perceive_step(Registry& reg, const MacroGrid& grid, const PairBook& pairs,
 
     (void)reg.storage<Senses>();
     std::vector<Body>& bodies = scratch.bodies;
-    float sideVis[kFactionCount];
-    census_bodies(reg, pool, layer, tick, bodies, place, sideVis);
+    const float (&sideVis)[kFactionCount] = scratch.sideVis;
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
         const Body& self = bodies[si];

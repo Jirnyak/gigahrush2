@@ -397,6 +397,11 @@ void step_support_debt(Core& c) {
                                     c.floor.judgeDirty, 0x5EEDBEEFu);
 }
 
+void step_census(Core& c) {
+    census_step(c.floor.reg, c.tower.pool, c.floor.layer, tick_of(c), c.floor.place,
+                c.floor.perceiveScratch);
+}
+
 void step_perceive(Core& c) {
     World& w = world_of(c);
     perceive_step(
@@ -934,6 +939,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"support", step_support},
     {"support_debt", step_support_debt},
     {"objects", step_objects},
+    {"census", step_census},
     {"perceive", step_perceive},
     {"brains", step_brains},
     {"serve", step_serve},

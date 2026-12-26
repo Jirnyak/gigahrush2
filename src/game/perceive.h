@@ -9,6 +9,7 @@
 #include "ecs/registry.h"
 #include "game/brain_face.h"
 #include "game/effect.h"
+#include "game/faction.h"
 #include "game/object_ref.h"
 #include "game/pairs.h"
 #include "game/rpg.h"
@@ -83,6 +84,8 @@ struct PerceiveBody {
 
 struct PerceiveScratch {
     std::vector<PerceiveBody> bodies;
+    // самая заметная цель каждой стороны: дальше дальности глаза на неё кандидатов нет
+    float sideVis[kFactionCount] = {};
 };
 
 struct PerceiveWorld {
@@ -100,9 +103,13 @@ bool body_seen(const Registry& reg, const NpcPool& pool, const PerceiveWorld& wo
 void witness_step(const Registry& reg, const NpcPool& pool, EventBus& bus, const FloorPlace& place,
                   const PerceiveWorld& world, LayerId layer, std::uint64_t tick);
 
+// перепись: тела этажа ложатся в место по блокам 16 м и сторонам вражды
+void census_step(const Registry& reg, const NpcPool& pool, LayerId layer, std::uint64_t tick,
+                 FloorPlace& place, PerceiveScratch& scratch);
+
 void perceive_step(Registry& reg, const MacroGrid& grid, const PairBook& pairs,
                    NpcPool& pool,
-                   const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
+                   const FoeMasks& foes, const FloorPlace& place, PerceiveScratch& scratch,
                    LayerId layer,
                    std::uint64_t tick,
                    const SubField<std::uint16_t>* subMat,
