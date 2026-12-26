@@ -406,8 +406,6 @@ set(GIGA_CSV_COLUMNS
     "prop_forms.csv:rest_pitch:LIVE:sd.rest"
     "prop_forms.csv:rest_roll:LIVE:sd.rest"
     "prop_forms.csv:bend:LIVE:sd.bend"
-    "prop_forms.csv:tone:LIVE:sd.tone"
-    "prop_forms.csv:force_frac:LIVE:sd.forceFrac"
     "prop_forms.csv:sx:LIVE:.sx"
     "prop_forms.csv:sy:LIVE:.sy"
     "prop_forms.csv:sz:LIVE:.sz"

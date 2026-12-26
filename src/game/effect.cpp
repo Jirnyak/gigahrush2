@@ -114,8 +114,9 @@ std::uint32_t body_carry_g(const Registry& reg, Entity e, std::uint64_t tick) {
     const BodyView* view = body_view_of(reg);
     if (view == nullptr || view->pool == nullptr) return 0;
     const BodySheetView s = body_sheet(reg, *view->pool, e);
-    if (s.rpg == nullptr) return 0;
-    const float g = static_cast<float>(s.row->carryG) * body_quantity(reg, e, Quantity::Carry, tick);
+    const Mass* mass = reg.try_get<const Mass>(e);
+    if (s.rpg == nullptr || mass == nullptr) return 0;
+    const float g = (mass->kg - mass->load) * 1000.0f * body_quantity(reg, e, Quantity::Carry, tick);
     return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
 }
 

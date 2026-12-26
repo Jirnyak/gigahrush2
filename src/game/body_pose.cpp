@@ -22,6 +22,7 @@ namespace giga::game {
 namespace {
 
 inline constexpr float kPoseTwoPi = 6.28318530f;
+inline constexpr float kJointTone = 0.15f;
 
 vec3 axis_unit(int axis, float sign) {
     vec3 v{0.0f, 0.0f, 0.0f};
@@ -453,7 +454,7 @@ Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body
         jl.anchorB = pj.inParent;
         jl.rest = sd.rest;
         jl.bend = sd.bend;
-        jl.hold = sd.tone * kg * kStdGravityMps2 * length(pj.inPart);
+        jl.hold = kJointTone * kg * kStdGravityMps2 * length(pj.inPart);
         reg.emplace<JointLink>(link, jl);
     }
     const Entity top = made[body.top];

@@ -23,9 +23,8 @@ rest_pitch/rest_roll — СЕРЕДИНА РАЗМАХА сустава прот
 влево). bend — край: дальше этого угла от середины сустав не гнётся ни в какую сторону.
 organ — что тело получает от сегмента: eye — глаз, ear — ухо, через «+»; роль двигает сегмент, орган
 служит телу, и глазу не обязательно сидеть на голове. Органов одного рода может быть сколько угодно.
-tone — остаток мотора у тела без сил: доля момента веса части, которую держит трение сустава.
-force_frac — доля силы тела у мотора сустава. Сила мышцы растёт с её сечением, а не с массой, поэтому
-исходное число — mass_frac в степени 2/3; дальше оно своё у каждой строки.
+Доля силы тела у мотора сустава — mass_frac в степени 2/3: сила мышцы растёт с её сечением, а не с
+массой. Считает её генератор, столбца нет.
 
 Row order is ABI within a form: segment index is the link parent reference.
 
@@ -149,17 +148,13 @@ def main():
             elif not all(joint):
                 die("form %s: segment %s needs a joint point jx/jy/jz"
                     % (name, seg))
-            turn = [r[k].strip() for k in ("rest_pitch", "rest_roll", "bend", "tone", "force_frac")]
+            turn = [r[k].strip() for k in ("rest_pitch", "rest_roll", "bend")]
             if i == 0:
                 if any(turn):
                     die("form %s: root segment has no joint turn" % name)
             elif not all(turn):
-                die("form %s: segment %s needs rest_pitch/rest_roll/bend/tone/force_frac"
+                die("form %s: segment %s needs rest_pitch/rest_roll/bend"
                     % (name, seg))
-            elif float(turn[3]) < 0.0:
-                die("form %s: segment %s tone %s is negative" % (name, seg, turn[3]))
-            elif not 0.0 < float(turn[4]) <= 1.0:
-                die("form %s: segment %s force_frac %s is not within (0, 1]" % (name, seg, turn[4]))
             elif not 0.0 < float(turn[2]) < 180.0:
                 die("form %s: segment %s bend %s is not within (0, 180) degrees"
                     % (name, seg, turn[2]))
@@ -238,8 +233,7 @@ struct FormSegDef {
     quat rest;              // середина размаха сустава в кадре родителя
     float bend;             // край размаха от середины, рад; корень — 0
     float edge;             // cos(bend / 2)
-    float tone;             // доля момента веса части, которую сустав держит без сил
-    float forceFrac;        // доля силы тела у мотора сустава; корень — 0
+    float forceFrac;        // доля силы тела у мотора сустава: massFrac^(2/3); корень — 0
     float sx, sy, sz;       // полугабарит в долях (W, W, H); сфера — sx от H
     float massFrac;         // доля полной массы тела
     std::uint8_t matId;     // вещество сегмента — строка materials.csv по имени
@@ -288,7 +282,7 @@ struct FormDef {
                 role = r["role"].strip()
                 sock = r["socket"].strip()
                 fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, %s, '
-                         '%s, %s, %s, %s, %s, %s, {%s}, %s, %s, %s, %s, '
+                         '%s, %s, %s, %s, %s, %s, {%s}, %s, %s, %s, '
                          '%s, %s, %s, %s, %du, %du},  // %s\n'
                          % (r["seg"].strip(), pidx,
                             "Sphere" if r["prim"].strip() == "sphere" else "Box",
@@ -302,8 +296,7 @@ struct FormDef {
                                 float(r["rest_roll"] or "0"))),
                             "%.6ff" % math.radians(float(r["bend"] or "0")),
                             "%.6ff" % math.cos(math.radians(float(r["bend"] or "0")) * 0.5),
-                            flt(r["tone"] or "0"),
-                            flt(r["force_frac"] or "0"),
+                            "%.6ff" % (float(r["mass_frac"]) ** (2.0 / 3.0) if parent else 0.0),
                             flt(r["sx"]), flt(r["sy"]), flt(r["sz"]),
                             flt(r["mass_frac"]),
                             mat_id[r["mat"].strip()],

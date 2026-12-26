@@ -79,13 +79,11 @@ struct MobDef {
     std::uint8_t attr[8];
     // 60  маска строк perks.csv
     std::uint32_t perks[12];
-    // груз без штрафа, граммы: он же сила мотора поз
-    std::uint32_t carryG;
     std::uint16_t runMmps;
     std::uint16_t psi;
 };
-static_assert(sizeof(MobDef) == 116 && offsetof(MobDef, perks) == 60,
-              "MobDef: 58 байт с двумя выравниваниями, маска, груз, бег и пси");
+static_assert(sizeof(MobDef) == 112 && offsetof(MobDef, perks) == 60,
+              "MobDef: 58 байт с двумя выравниваниями, маска, бег и пси");
 static_assert(offsetof(MobDef, massG) == 28 && offsetof(MobDef, lootProfile) == 32,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

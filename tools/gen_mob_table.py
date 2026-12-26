@@ -196,7 +196,7 @@ def main():
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
              {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct}, {faction},
              {{{attr}}},
-             {{{perks}}}, {carry_g}, {run}, {psi} }},"""
+             {{{perks}}}, {run}, {psi} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -242,7 +242,6 @@ def main():
                 faction=mob_faction(r, i, fac_index),
                 attr=", ".join(str(fixed(r.get(a) or "", 1, a, i, 0, 255)) for a in attr_ids),
                 perks=mob_perks(r, i, perk_index),
-                carry_g=fixed(r.get("carry_g") or "", 1, "carry_g", i, 1, 4294967295),
                 # бег: пусто — вид ходит одной скоростью
                 run=fixed(r.get("run_mps") or r["speed_mps"], 1000, "run_mps", i,
                           fixed(r["speed_mps"], 1000, "speed_mps", i)),
