@@ -148,7 +148,7 @@ NPC/мобы, фракции (макропоп — отдельный разго
    `floor_cell` умер ещё 2026-11-08 — у `container` оставалось мёртвое включение;
    у `mob_spawn` причина была та же. PASS `up=13 cycle=30` (−3).
 10. ~~Хуки запаса — фактами в шину~~ — **СРЕЗАНО 2026-12-06:** `supply_prop_at` в `prop_system` отсутствует, `prop_system` и `container` больше не включают `room_supply` (`up` сняты).
-11. ~~`Pickup` — ребро `room_supply → loot`~~ — **СРЕЗАНО (по лестнице) 2026-12-06:** `struct Pickup@src/game/item_table.h:168` перенесён в таблицу (`T`), сняв `up` (`room_supply → loot`); сам перевод `Pickup` на проп (П1) остаётся в [items-as-props.md](items-as-props.md).
+11. ~~`Pickup` — ребро `room_supply → loot`~~ — **СРЕЗАНО (по лестнице) 2026-12-06:** `struct Pickup@src/game/item_table.h:168` перенесён в таблицу (`T`), сняв `up` (`room_supply → loot`); сам перевод `Pickup` на проп (П1) остаётся в [items-as-props.md](../history/markoaudit/plans/items-as-props.md).
 12. ~~`door_crowd_step` — в ведение тел~~ — СРЕЗАНО 2026-12-01: модуль `door_crowd` (L7);
     дверь отдаёт `door_query_near`/`door_closed`/`door_toggle_near`, трупов и записей
     не знает. PASS `modules=110 up=10 cycle=30`.

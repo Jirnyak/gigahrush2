@@ -1035,7 +1035,7 @@ foreach(_w IN LISTS _mw_used)
     list(FIND _mw_want "${_w}" _mw_at)
     if(_mw_at LESS 0)
         list(APPEND GIGA_FAILURES
-            "tools/module_words.txt:1: НОВОЕ СЛОВО ЯЗЫКА МОДУЛЯ `${_w}` — модуль этажа, аномалии или мозга зовёт имя игрового слоя вне закрытого списка. Расширение языка — решение: впиши слово в tools/module_words.txt и таблицу markoaudit/plans/module-language.md тем же коммитом, либо обойдись словами списка.")
+            "tools/module_words.txt:1: НОВОЕ СЛОВО ЯЗЫКА МОДУЛЯ `${_w}` — модуль этажа, аномалии или мозга зовёт имя игрового слоя вне закрытого списка. Расширение языка — решение: впиши слово в tools/module_words.txt тем же коммитом, либо обойдись словами списка.")
     endif()
 endforeach()
 foreach(_w IN LISTS _mw_want)

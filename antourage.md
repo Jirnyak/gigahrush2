@@ -393,7 +393,7 @@ carve-а ([history/destruct.md]). Carve умеет только превраща
     (`DetachedPiece` в `src/game/antourage/antourage.h/.cpp`).
   - Ориентация в `PropInstance` (`src/render/prop_mesh.h`, 64 B, кватернион
     `rot` + зеркало в `cull.comp` и `prop.vert`) уже переведена (шаг 1а «одной
-    системы мешей», [markoaudit/plans/bodies.md]). `AntourageInstance` и
+    системы мешей», [history/markoaudit/plans/bodies.md]). `AntourageInstance` и
     `DetachedPiece` пока носят скалярный `yaw` — производитель пишет
     `quat_about_z(yaw)`; полная 3D-ориентация в данных антуража (и перевод
     сорванных труб на общий путь) — шаг 1б.

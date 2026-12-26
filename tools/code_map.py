@@ -42,10 +42,10 @@ MODULE_DIRS = ("game/floors/", "game/anomalies/", "game/programs/", "game/brains
 CLIENT_DIRS = ("render/", "app/", "audio/", "input/")
 JOINT_HEADERS = {"game/player_command.h"}
 MODULE_FOLDERS = ("game/floors/", "game/anomalies/")
-DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/basis-cut-2026-12-17.md",
-             "markoaudit/plans/module-language.md", "markoaudit/plans/ladder.md",
-             "markoaudit/plans/effects.md", "markoaudit/plans/shooter.md",
-             "markoaudit/plans/items-as-props.md"]
+DOOR_DOCS = ["CANON.md", "AGENTS.md", "history/markoaudit/plans/basis-cut-2026-12-17.md",
+             "history/markoaudit/plans/module-language.md", "plans/ladder.md",
+             "history/markoaudit/plans/effects.md", "history/markoaudit/plans/shooter.md",
+             "history/markoaudit/plans/items-as-props.md"]
 
 
 def read(path):

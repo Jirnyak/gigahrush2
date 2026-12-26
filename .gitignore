@@ -74,7 +74,7 @@ appDataDir/
 .goosehints
 /_*.txt
 light_debug.log
-# Логи живого прогона (markoaudit/plans/steam-readiness.md): регенерируются
+# Логи живого прогона (history/markoaudit/plans/steam-readiness.md): регенерируются
 # запуском, а числа, ради которых их снимали, живут в history/problems.md §67 и history/bugs.md.
 soak_log.txt
 run_stderr.txt

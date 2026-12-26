@@ -108,7 +108,7 @@
 
 **Authority, in order.** [BASIS.md](BASIS.md) (the core blueprint: every core system, its shape and its limits — where another document disagrees, the blueprint wins; where the code disagrees, that is code debt) →
 [AGENTS.md](AGENTS.md) (hard rules, working method) → [GAME.md](GAME.md) (what the game is for the player) →
-[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) (the line plan — the single live core queue), entered through [NEXT_SESSION.md](NEXT_SESSION.md).
+[plans/closure-2026-12-21.md](plans/closure-2026-12-21.md) (the line plan — the single live core queue), entered through [NEXT_SESSION.md](NEXT_SESSION.md).
 
 **Reference.** The live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) ·
 [CANON.md](CANON.md) (decision history by system, S1–S35) · [TECHDEBT.md](TECHDEBT.md) (live defects) · [STANDS.md](STANDS.md) (what the owner still has to see in a running build) ·

@@ -17,7 +17,7 @@ set(DOCS_FILES "AGENTS.md" "NEXT_SESSION.md")
 set(DOCS_FAILURES "")
 # Документы ядра доки контента не называют (решение 326): над долгом — храповик, число только вниз.
 # Док контента узнают по адресу; голый каталог `Docs/` ссылкой не считается: его называет сам закон.
-set(DOCS_CONTENT_RE "^(Docs/.|src/game/.*[.]md$|assets/.*[.]md$|tools/tts_voiceover/.|(markoaudit/plans/)?(marko-|khrushnet-|stealth[.]md))")
+set(DOCS_CONTENT_RE "^(Docs/.|src/game/.*[.]md$|assets/.*[.]md$|tools/tts_voiceover/.|(history/markoaudit/plans/)?(marko-|khrushnet-|stealth[.]md))")
 set(DOCS_OUTSIDE "LICENSE.md")
 
 # Пути документа: цели ссылок `](путь)` и слова в обратных кавычках, похожие на путь дерева.
@@ -37,7 +37,7 @@ function(docs_refs text out)
     string(REGEX MATCHALL "`[^`\n]+`" _ticks "${text}")
     foreach(_t IN LISTS _ticks)
         string(REGEX REPLACE "^`(.*)`$" "\\1" _p "${_t}")
-        if(_p MATCHES "^(src|tools|data|tests|shaders|markoaudit|history|Docs)(/[A-Za-z0-9_.-]+)*/?$")
+        if(_p MATCHES "^(src|tools|data|tests|shaders|plans|history|Docs)(/[A-Za-z0-9_.-]+)*/?$")
             list(APPEND _r "${_p}")
         elseif(_p MATCHES "^[A-Za-z0-9_-]+\\.md$")
             list(APPEND _r "${_p}")
@@ -71,8 +71,8 @@ docs_content("`Docs/`, `Docs/a.md`, [п](../../src/game/floors/x/x.md), `stealth
 if(NOT "${_fx_c}" STREQUAL "src/game/floors/x/x.md;Docs/a.md;stealth.md")
     list(APPEND DOCS_FAILURES "САМОПРОВЕРКА: доки контента = '${_fx_c}'")
 endif()
-docs_refs("см. [план](markoaudit/plans/x.md#a) и [сайт](https://a.b), `tools/y.py`, `data/*.csv`, `perks.csv`, `SKELETON.md`, `cmake -P tools/z.cmake`" _fx)
-if(NOT "${_fx}" STREQUAL "markoaudit/plans/x.md;tools/y.py;data/perks.csv;SKELETON.md")
+docs_refs("см. [план](plans/x.md#a) и [сайт](https://a.b), `tools/y.py`, `data/*.csv`, `perks.csv`, `SKELETON.md`, `cmake -P tools/z.cmake`" _fx)
+if(NOT "${_fx}" STREQUAL "plans/x.md;tools/y.py;data/perks.csv;SKELETON.md")
     list(APPEND DOCS_FAILURES "САМОПРОВЕРКА: разбор путей = '${_fx}'")
 endif()
 docs_dates("закон 2026-12-02, план `closure-2026-12-21.md`, путь history/a-2026-12-21.md" _fx_d)
@@ -105,7 +105,7 @@ endif()
 
 # ---- ядро не называет контент ------------------------------------------------------
 # Документ ядра — всякий .md корня и планов, кроме писем и планов marko: новый попадает под суд сам.
-file(GLOB _core RELATIVE "${GIGA_ROOT}" "${GIGA_ROOT}/*.md" "${GIGA_ROOT}/markoaudit/*.md" "${GIGA_ROOT}/markoaudit/plans/*.md")
+file(GLOB _core RELATIVE "${GIGA_ROOT}" "${GIGA_ROOT}/*.md" "${GIGA_ROOT}/plans/*.md")
 list(FILTER _core EXCLUDE REGEX "/([^/]*marko[^/]*|khrushnet-[^/]*|stealth|team-letter-[^/]*|note-[^/]*)[.]md$")
 list(REMOVE_ITEM _core ${DOCS_OUTSIDE})
 list(LENGTH _core _core_n)

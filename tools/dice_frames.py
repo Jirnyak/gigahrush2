@@ -198,7 +198,7 @@ def member_decls(s):
 
 def claim_frame(repo):
     claims = []
-    for doc in ("CANON.md", "markoaudit/plans/code-revision.md"):
+    for doc in ("CANON.md", "plans/code-revision.md"):
         in_fence = False
         for n, raw in enumerate((repo / doc).read_text(encoding="utf-8").splitlines(), 1):
             if raw.lstrip().startswith("```"):
@@ -240,7 +240,7 @@ BRIEF = """\
 файлов не создавать. Отвечай по-русски.
 
 Закон — CANON.md (системы S1–S34) и AGENTS.md. Реальность кода — сам код и карта
-`python3 tools/code_map.py`. Известные долги — markoaudit/plans/code-revision.md,
+`python3 tools/code_map.py`. Известные долги — plans/code-revision.md,
 очередь NEXT_SESSION.md.
 
 Первые двадцать мест списка — выборка, следующие восемь — запас: бери запас по
