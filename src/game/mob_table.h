@@ -64,18 +64,17 @@ struct MobDef {
     ActionId acts[kMobActsMax];
     std::uint8_t sightM;
     std::uint8_t fovDeg;
-    std::uint16_t hearingE3;
     std::uint16_t visE3;
     std::uint16_t widthMm;
     std::uint16_t heightMm;
-    // 46  строка items.csv снаряда, 0xFFFF — не стреляет
+    // 44  строка items.csv снаряда, 0xFFFF — не стреляет
     std::uint16_t projProp;
     std::uint8_t darkPct;
-    // 49  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
+    // 47  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
     std::uint8_t climbPct;
-    // 50  строка factions.csv
+    // 48  строка factions.csv
     std::uint8_t faction;
-    // 51  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
+    // 49  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
     std::uint8_t attr[8];
     // 60  маска строк perks.csv
     std::uint32_t perks[12];
@@ -84,7 +83,8 @@ struct MobDef {
 };
 static_assert(sizeof(MobDef) == 112 && offsetof(MobDef, perks) == 60,
               "MobDef: 58 байт с двумя выравниваниями, маска, бег и пси");
-static_assert(offsetof(MobDef, massG) == 28 && offsetof(MobDef, lootProfile) == 32,
+static_assert(offsetof(MobDef, massG) == 28 && offsetof(MobDef, lootProfile) == 32 &&
+                  offsetof(MobDef, projProp) == 44 && offsetof(MobDef, attr) == 49,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);

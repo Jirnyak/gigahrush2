@@ -193,7 +193,7 @@ def main():
              {sil},
              {value}, {massx10}, {loot},
              {{{acts}}},
-             {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
+             {sight_m}, {fov_deg}, {vis_e3},
              {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct}, {faction},
              {{{attr}}},
              {{{perks}}}, {run}, {psi} }},"""
@@ -232,7 +232,6 @@ def main():
                 acts=mob_actions(r, i, action_index, shot > 0),
                 sight_m=fixed(r.get("sight_m") or "", 1, "sight_m", i, 0, 255),
                 fov_deg=fixed(r.get("fov_deg") or "", 1, "fov_deg", i, 0, 180),
-                hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 1, 65535),
                 vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 1, 65535),
                 width_mm=fixed(r.get("width_mm") or "", 1, "width_mm", i, 1, 65535),
                 height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535),

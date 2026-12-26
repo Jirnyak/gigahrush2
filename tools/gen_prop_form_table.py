@@ -21,7 +21,7 @@
 rest_pitch/rest_roll — СЕРЕДИНА РАЗМАХА сустава против прямой позы формы, градусы: наклон
 вокруг оси «лево» (плюс — верх части вперёд) и крен вокруг оси «перёд» (плюс — низ части
 влево). bend — край: дальше этого угла от середины сустав не гнётся ни в какую сторону.
-organ — что тело получает от сегмента: eye — глаз, ear — ухо, через «+»; роль двигает сегмент, орган
+organ — что тело получает от сегмента: eye — глаз, strike — удар, через «+»; роль двигает сегмент, орган
 служит телу, и глазу не обязательно сидеть на голове. Органов одного рода может быть сколько угодно.
 Доля силы тела у мотора сустава — mass_frac в степени 2/3: сила мышцы растёт с её сечением, а не с
 массой. Считает её генератор, столбца нет.
@@ -43,7 +43,7 @@ PRIMS = {"sphere": 0, "box": 1}
 # Закрытый словарь водителей (CANON S28.7). Порядок = ординал FormRole.
 ROLES = ["core", "rigid", "sense", "grasp", "support", "chain"]
 # Закрытый словарь органов: порядок = номер бита FormOrgan.
-ORGANS = ["eye", "ear", "strike"]
+ORGANS = ["eye", "strike"]
 
 
 def flt(v):
@@ -261,9 +261,8 @@ struct FormDef {
         fh.write("inline constexpr std::uint16_t kMaxFormSockets = %du;\n"
                  % max(sum(1 for r in s2 if r["socket"].strip())
                        for _, s2 in forms))
-        for o, cap, end in (("eye", "Eyes", ""), ("ear", "Ears", "\n")):
-            fh.write("inline constexpr std::uint16_t kMaxForm%s = %du;\n%s"
-                     % (cap, max(1, max(sum(1 for r in s2 if o in organs_of(r)) for _, s2 in forms)), end))
+        fh.write("inline constexpr std::uint16_t kMaxFormEyes = %du;\n\n"
+                 % max(1, max(sum(1 for r in s2 if "eye" in organs_of(r)) for _, s2 in forms)))
 
         fh.write("// Ordinals — GENERATED, CSV order.\nenum class FormId : "
                  "std::uint16_t {\n")
