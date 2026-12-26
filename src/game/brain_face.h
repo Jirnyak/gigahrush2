@@ -36,9 +36,9 @@ inline RoomId claim_zone(const Claim& c) {
                                                   : kNoRoom;
 }
 
-inline void claim_do(Claim& c, VerbId verb, RoomId zone) {
-    c.what = Deed{zone == kNoRoom ? ObjectRef{} : ObjectRef{ObjectKind::Zone, {}, 0, zone}, 0,
-                  verb};
+inline void claim_do(Claim& c, VerbId verb, RoomId zone, std::uint32_t amount = 0) {
+    c.what = Deed{zone == kNoRoom ? ObjectRef{} : ObjectRef{ObjectKind::Zone, {}, 0, zone},
+                  amount, verb};
 }
 
 inline void claim_utter(Claim& c, const Deed& phrase) { c.say = phrase; }

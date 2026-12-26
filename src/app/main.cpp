@@ -1079,7 +1079,7 @@ int main(int argc, char** argv) {
                 }
                 core.floor.seat.cmd = cmd;
                 game::core_tick(core);
-                game::seat_print(core);
+                game::seat_print(core, consoleCtx);
                 std::uint32_t deedAt = core.floor.bus.deeds_begin();
                 while (const game::Fact* deed = core.floor.bus.deed_of(player, deedAt))
                     giga::app::deed_say(consoleShellCtx, deed->outcome);

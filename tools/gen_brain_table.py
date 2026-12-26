@@ -46,7 +46,11 @@ OUT_MODULES = os.path.join(REPO, "src", "game", "brain_modules.h")
 BRAINS_DIR = os.path.join(REPO, "src", "game", "brains")
 
 EXPECTED_COLS = ["id", "duty_e3", "sociability_e3", "risk_e3",
-                 "panic_e3", "drive_patrol_e3", "drive_work_e3", "note", "module"]
+                 "panic_e3", "drive_patrol_e3", "drive_work_e3", "tasks", "note", "module"]
+
+# Веса дел строки мозга (столбец tasks): `дело:основа/срочность/угроза`, через `|`. Смысл дел и
+# чисел задаёт модуль строки; пустая ячейка — все нули (модуль весов не читает).
+TASKS = ["relief", "drink", "eat", "sleep", "work", "heal", "social", "patrol", "wander"]
 
 # Поля BrainTraits и их колонки — порядок структурный, имена C++ — camelCase.
 TRAIT_COLS = ["duty_e3", "sociability_e3", "risk_e3", "panic_e3",
@@ -125,6 +129,32 @@ def cell(row, col, lo, hi, mid):
     return v
 
 
+def task_weights(row, mid):
+    text = (row["tasks"] or "").strip()
+    out = {t: (0, 0, 0) for t in TASKS}
+    if not text:
+        return out
+    seen = set()
+    for part in text.split("|"):
+        m = re.fullmatch(r"([a-z_]+):(-?\d+)/(-?\d+)/(-?\d+)", part.strip())
+        if not m:
+            die("%r: tasks item %r is not `дело:основа/срочность/угроза`" % (mid, part))
+        name = m.group(1)
+        if name not in out:
+            die("%r: tasks names %r, not one of %s" % (mid, name, "|".join(TASKS)))
+        if name in seen:
+            die("%r: tasks names %r twice" % (mid, name))
+        seen.add(name)
+        nums = tuple(int(m.group(i)) for i in (2, 3, 4))
+        for v in nums:
+            if not (-1000 <= v <= 4000):
+                die("%r: tasks %s weight %d out of [-1000, 4000]" % (mid, name, v))
+        out[name] = nums
+    if len(seen) != len(TASKS):
+        die("%r: tasks names %d of %d (%s)" % (mid, len(seen), len(TASKS), "|".join(TASKS)))
+    return out
+
+
 def main():
     with open(BRAINS_CSV, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -146,6 +176,7 @@ def main():
         seen.add(mid)
         for col in TRAIT_COLS:
             row[col] = cell(row, col, 0, 1000, mid)
+        row["_tasks"] = task_weights(row, mid)
     shares = load_shares([row["id"].strip() for row in rows])
 
     lines = []
@@ -168,15 +199,27 @@ def main():
         w("    \"%s\"," % row["id"].strip())
     w("};")
     w("")
+    for i, t in enumerate(TASKS):
+        w("inline constexpr std::size_t kBrainTask%s = %d;" % (t.capitalize(), i))
+    w("inline constexpr std::size_t kBrainTasks = %d;" % len(TASKS))
+    w("")
+    w("struct BrainTask {")
+    w("    float base;")
+    w("    float urgent;")
+    w("    float threat;")
+    w("};")
+    w("")
     w("struct BrainTraits {")
     for col, member in zip(TRAIT_COLS, TRAIT_MEMBERS):
         w("    float %s;" % member)
+    w("    BrainTask task[kBrainTasks];")
     w("};")
     w("")
     w("inline constexpr BrainTraits kBrainTraits[kBrainCount] = {")
     for row in rows:
         fields = [("%d.0f / 1000.0f" % row[col]) for col in TRAIT_COLS]
-        w("    /* %s */ {%s}," % (row["id"].strip(), ", ".join(fields)))
+        tasks = ", ".join("{%d.0f, %d.0f, %d.0f}" % row["_tasks"][t] for t in TASKS)
+        w("    /* %s */ {%s, {%s}}," % (row["id"].strip(), ", ".join(fields), tasks))
     w("};")
     w("")
     w("inline const BrainTraits& brain_traits(BrainId brain) { return kBrainTraits[brain]; }")

@@ -163,9 +163,11 @@ bool script_step(Console& con, ConsoleContext& ctx, ExecScript& script, char* li
     return true;
 }
 
-void seat_print(const Core& core) {
+void seat_print(const Core& core, ConsoleContext& ctx) {
+    bool went = false;
     std::uint32_t at = core.floor.bus.deeds_begin();
     while (const Fact* f = core.floor.bus.deed_of(core.floor.player, at)) {
+        went = went || f->what.verb == kVerbGo;
         const ActionId a = kVerbAction[f->what.verb];
         const char* const what = a < kActionCount ? kActionNames[a] : kVerbNames[f->what.verb];
         if (f->outcome == DeedRefusal::None)
@@ -173,6 +175,11 @@ void seat_print(const Core& core) {
         else
             std::fprintf(stderr, "[deed] отказ: %s — %s\n", what, deed_refusal_text(f->outcome));
     }
+    // Сказанное «идти» длит говорящий: клиент повторяет фразу, пока дверь не ответила фактом
+    if (went)
+        ctx.going = Deed{};
+    else if (ctx.going.verb == kVerbGo && ctx.deeds.empty())
+        ctx.deeds.push_back(ctx.going);
 }
 
 namespace {
@@ -547,6 +554,24 @@ bool cmd_relief(ConsoleContext& ctx, int, const char* const*, char* out, std::si
     return true;
 }
 
+bool cmd_go(ConsoleContext& ctx, int argc, const char* const* argv, char* out, std::size_t cap) {
+    NpcId id{};
+    if (!equip_ctx(ctx, "go", out, cap, &id)) return false;
+    Deed go{.verb = kVerbGo};
+    if (argc == 3 && std::strcmp(argv[1], "zone") == 0) {
+        go.object = ObjectRef{ObjectKind::Zone, {}, 0,
+                              static_cast<std::uint32_t>(std::strtoul(argv[2], nullptr, 10))};
+        go.amount = 1;
+    } else if (!(argc == 2 && std::strcmp(argv[1], "stop") == 0)) {
+        put(out, cap, "usage: go zone <n> | go stop");
+        return false;
+    }
+    ctx.going = go.amount != 0 ? go : Deed{};
+    ctx.deeds.push_back(go);
+    put(out, cap, "go: requested");
+    return true;
+}
+
 bool cmd_grenade(ConsoleContext& ctx, int, const char* const*, char* out, std::size_t cap) {
     ctx.buttons |= bit(Button::ThrowBag);
     put(out, cap, "grenade: requested");
@@ -864,6 +889,9 @@ bool console_register_defaults(Console& con) {
                    cmd_use, complete_item});
     ok &= con.add({"relief", "relief", "relieve bladder and bowel here (a deed, takes time)",
                    cmd_relief, nullptr});
+    ok &= con.add({"go", "go zone <n> | go stop",
+                   "walk to a zone of the floor map; your own step breaks it (a deed)", cmd_go,
+                   nullptr});
     ok &= con.add({"grenade", "grenade", "pull the pin on the best grenade carried", cmd_grenade,
                    nullptr});
     ok &= con.add({"wait", "wait <ticks>", "pause an --exec script for sim ticks",

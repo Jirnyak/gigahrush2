@@ -17,13 +17,47 @@ namespace {
 
 constexpr std::uint8_t kAlarmNoiseDb = 85u;
 
-constexpr VerbId kDecisionVerbs[] = {
-    kVerbSafety, kVerbCombat, kVerbFlee, kVerbToilet, kVerbDrink, kVerbEat,
-    kVerbSleep,  kVerbWork,   kVerbHeal,  kVerbSocial, kVerbPatrol, kVerbWander,
+enum Task : std::uint32_t {
+    kTaskNone = 0,
+    kTaskSleep,
+    kTaskEat,
+    kTaskDrink,
+    kTaskRelief,
+    kTaskWork,
+    kTaskHeal,
+    kTaskSocial,
+    kTaskPatrol,
+    kTaskWander,
+    kTaskFight,
+    kTaskFlee,
+    kTaskCount
 };
-constexpr std::size_t kDecisionVerbCount = sizeof(kDecisionVerbs);
+
+struct TaskRow {
+    VerbId need;
+    std::size_t weights;
+    const char* channel;
+};
+
+constexpr TaskRow kTasks[kTaskCount] = {
+    {kVerbNone, kBrainTasks, ""},
+    {kVerbSleep, kBrainTaskSleep, "score:sleep"},
+    {kVerbEat, kBrainTaskEat, "score:eat"},
+    {kVerbDrink, kBrainTaskDrink, "score:drink"},
+    {kVerbToilet, kBrainTaskRelief, "score:toilet"},
+    {kVerbWork, kBrainTaskWork, "score:work"},
+    {kVerbHeal, kBrainTaskHeal, "score:heal"},
+    {kVerbSocial, kBrainTaskSocial, "score:social"},
+    {kVerbNone, kBrainTaskPatrol, "score:patrol"},
+    {kVerbNone, kBrainTaskWander, "score:wander"},
+    {kVerbNone, kBrainTasks, "score:combat"},
+    {kVerbNone, kBrainTasks, "score:flee"},
+};
 
 constexpr VerbId kNeedVerbs[] = {kVerbSleep, kVerbEat, kVerbDrink, kVerbToilet, kVerbHeal};
+
+// 3 с при 125 Гц: столько мозг помнит клетку врага, которого перестал видеть
+constexpr std::uint32_t kFoeMemoryTicks = static_cast<std::uint32_t>(kSimHz) * 3u;
 
 // FNV-1a 32
 constexpr std::uint32_t kFnvPrime = 16777619u;
@@ -105,13 +139,14 @@ struct Perception {
     float eatP = 0.0f;
     float sleepP = 0.0f;
 
-    std::uint8_t currentVerb = kVerbNone;
+    std::uint32_t currentTask = kTaskNone;
     float stickinessAmount = 0.0f;
 
     float visibleHostiles = 0.0f;
     float threatDistance = -1.0f;
     bool strongerHostile = false;
     bool armed = false;
+    bool foeKnown = false;
     float monster = 0.0f;
     float gunfire = 0.0f;
 };
@@ -121,21 +156,30 @@ float stickiness_amount(float stateTimer) {
     return kStickBase + (grown < kStickCap ? grown : kStickCap);
 }
 
-std::uint8_t select_verb(const float scores[kVerbCount], std::uint8_t current) {
-    std::uint8_t best = 0;
-    for (std::uint8_t i = 1; i < kVerbCount; ++i) {
+std::uint32_t select_task(const float scores[kTaskCount], std::uint32_t current) {
+    std::uint32_t best = kTaskNone + 1u;
+    for (std::uint32_t i = best + 1u; i < kTaskCount; ++i) {
         if (scores[i] > scores[best]) best = i;
     }
-    if (current >= kVerbCount) return best;
+    if (current == kTaskNone || current >= kTaskCount) return best;
     if (best == current) return current;
     if (scores[best] > scores[current] + kSwitchMargin) return best;
     return current;
 }
 
-bool errand_verb(VerbId v) {
-    if (v >= kVerbCount) return true;
-    const VerbSteer vs = kVerbSteer[v];
-    return vs != VerbSteer::Away && vs != VerbSteer::Pursue && vs != VerbSteer::ToZone;
+bool errand_task(std::uint32_t task) {
+    return task != kTaskFlee && task != kTaskFight && task != kTaskPatrol;
+}
+
+void claim_task(Claim& claim, std::uint32_t task, RoomId zone) {
+    if (task == kTaskFlee)
+        claim_do(claim, kVerbGo, kNoRoom, 0);
+    else if (task == kTaskFight)
+        claim_do(claim, kVerbStrike, kNoRoom, 0);
+    else if (task < kTaskCount && kTasks[task].need < kVerbCount)
+        claim_do(claim, kTasks[task].need, zone, 0);
+    else
+        claim_do(claim, kVerbGo, zone, 1);
 }
 
 bool finite3(const vec3& v) {
@@ -165,10 +209,10 @@ float compute_threat_pressure(const Perception& p) {
     return giga::clamp01(m);
 }
 
-void score_verbs(const Perception& p, float out[kVerbCount]) {
+void score_tasks(const Perception& p, float out[kTaskCount]) {
     const BrainTraits& tr = brain_traits(p.brainId);
 
-    for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = -1.0f;
+    for (std::size_t t = 0; t < kTaskCount; ++t) out[t] = -1.0f;
 
     const float threat = compute_threat_pressure(p);
     const float hpP = p.healP;
@@ -184,73 +228,71 @@ void score_verbs(const Perception& p, float out[kVerbCount]) {
                           : giga::clamp01((18.0f - p.threatDistance) / 18.0f);
     const bool stronger = p.strongerHostile;
 
-    const auto stick = [&](std::uint8_t intent) -> float {
-        return p.currentVerb == intent ? p.stickinessAmount : 0.0f;
+    const auto stick = [&](std::uint32_t task) -> float {
+        return p.currentTask == task ? p.stickinessAmount : 0.0f;
     };
 
     constexpr float kWorkDriveW = 18.0f;
     constexpr float kPatrolDutyW = 18.0f;
-    const auto baseW = [](VerbId v) { return static_cast<float>(kVerbBaseW[v]); };
-    const auto urgentW = [](VerbId v) { return static_cast<float>(kVerbUrgentW[v]); };
-    const auto threatW = [](VerbId v) { return static_cast<float>(kVerbThreatW[v]); };
+    const auto baseW = [&](std::uint32_t t) { return tr.task[kTasks[t].weights].base; };
+    const auto urgentW = [&](std::uint32_t t) { return tr.task[kTasks[t].weights].urgent; };
+    const auto threatW = [&](std::uint32_t t) { return tr.task[kTasks[t].weights].threat; };
 
-    out[kVerbSafety] = clamp_score(
-        threat * 44.0f + stick(kVerbSafety));
+    // без врага боя нет: оружие в руке само даёт бою очки, и вооружённый стоял бы в бою вечно
+    if (p.foeKnown)
+        out[kTaskFight] = clamp_score(
+            vhp * 34.0f + ctp * 12.0f + (p.armed ? 18.0f : -16.0f) +
+            tr.risk * 22.0f + tr.duty * 10.0f - hpP * 30.0f - tr.panic * 12.0f -
+            (stronger ? 14.0f : 0.0f) + stick(kTaskFight));
 
-    out[kVerbCombat] = clamp_score(
-        vhp * 34.0f + ctp * 12.0f + (p.armed ? 18.0f : -16.0f) +
-        tr.risk * 22.0f + tr.duty * 10.0f - hpP * 30.0f - tr.panic * 12.0f -
-        (stronger ? 14.0f : 0.0f) + stick(kVerbCombat));
-
-    out[kVerbFlee] = clamp_score(
+    out[kTaskFlee] = clamp_score(
         vhp * 24.0f + threat * 42.0f + unitish(p.monster) * 24.0f +
         hpP * 32.0f + (stronger ? 18.0f : 0.0f) +
         (1.0f - tr.risk) * 15.0f + tr.panic * 18.0f +
-        -(p.armed ? 5.0f : 0.0f) + stick(kVerbFlee));
+        -(p.armed ? 5.0f : 0.0f) + stick(kTaskFlee));
 
-    out[kVerbToilet] =
-        clamp_score(toiletP * baseW(kVerbToilet) + stick(kVerbToilet) -
-                    threatW(kVerbToilet) * threat);
+    out[kTaskRelief] =
+        clamp_score(toiletP * baseW(kTaskRelief) + stick(kTaskRelief) -
+                    threatW(kTaskRelief) * threat);
 
-    out[kVerbDrink] =
-        clamp_score(drinkP * baseW(kVerbDrink) + stick(kVerbDrink) -
-                    threatW(kVerbDrink) * threat);
+    out[kTaskDrink] =
+        clamp_score(drinkP * baseW(kTaskDrink) + stick(kTaskDrink) -
+                    threatW(kTaskDrink) * threat);
 
-    out[kVerbEat] = clamp_score(eatP * baseW(kVerbEat) + stick(kVerbEat) -
-                                 threatW(kVerbEat) * threat);
+    out[kTaskEat] = clamp_score(eatP * baseW(kTaskEat) + stick(kTaskEat) -
+                                threatW(kTaskEat) * threat);
 
-    out[kVerbSleep] = clamp_score(
-        sleepP * baseW(kVerbSleep) + stick(kVerbSleep) - threatW(kVerbSleep) * threat);
+    out[kTaskSleep] = clamp_score(
+        sleepP * baseW(kTaskSleep) + stick(kTaskSleep) - threatW(kTaskSleep) * threat);
 
-    out[kVerbWork] = clamp_score(
-        tr.duty * baseW(kVerbWork) + tr.driveWork * kWorkDriveW +
-        stick(kVerbWork) - urgentW(kVerbWork) * urgent - threatW(kVerbWork) * threat);
+    out[kTaskWork] = clamp_score(
+        tr.duty * baseW(kTaskWork) + tr.driveWork * kWorkDriveW +
+        stick(kTaskWork) - urgentW(kTaskWork) * urgent - threatW(kTaskWork) * threat);
 
-    out[kVerbHeal] = clamp_score(
-        hpP * baseW(kVerbHeal) +
-        stick(kVerbHeal) - threatW(kVerbHeal) * threat);
+    out[kTaskHeal] = clamp_score(
+        hpP * baseW(kTaskHeal) +
+        stick(kTaskHeal) - threatW(kTaskHeal) * threat);
 
-    out[kVerbSocial] = clamp_score(
-        tr.sociability * baseW(kVerbSocial) +
-        stick(kVerbSocial) - urgentW(kVerbSocial) * urgent - threatW(kVerbSocial) * threat);
+    out[kTaskSocial] = clamp_score(
+        tr.sociability * baseW(kTaskSocial) +
+        stick(kTaskSocial) - urgentW(kTaskSocial) * urgent - threatW(kTaskSocial) * threat);
 
-    out[kVerbPatrol] = clamp_score(
-        tr.drivePatrol * baseW(kVerbPatrol) + tr.duty * kPatrolDutyW -
-        threatW(kVerbPatrol) * threat +
-        stick(kVerbPatrol) - urgentW(kVerbPatrol) * urgent);
+    out[kTaskPatrol] = clamp_score(
+        tr.drivePatrol * baseW(kTaskPatrol) + tr.duty * kPatrolDutyW -
+        threatW(kTaskPatrol) * threat +
+        stick(kTaskPatrol) - urgentW(kTaskPatrol) * urgent);
 
     const float wanderJitter =
         jitter_signed(channel_seed(p.idSeed, "wander_score"), 3.0f);
-    out[kVerbWander] = clamp_score(
-        baseW(kVerbWander) + wanderJitter +
-        stick(kVerbWander) - urgentW(kVerbWander) * urgent -
-        threatW(kVerbWander) * threat);
+    out[kTaskWander] = clamp_score(
+        baseW(kTaskWander) + wanderJitter +
+        stick(kTaskWander) - urgentW(kTaskWander) * urgent -
+        threatW(kTaskWander) * threat);
 
-    for (std::size_t d = 0; d < kDecisionVerbCount; ++d) {
-        const VerbId v = kDecisionVerbs[d];
-        out[v] = clamp_score(
-            out[v] +
-            jitter_signed(channel_seed(p.idSeed, kVerbScoreChannel[v]), 2.5f));
+    for (std::uint32_t t = kTaskNone + 1u; t < kTaskCount; ++t) {
+        if (out[t] < 0.0f) continue;
+        out[t] = clamp_score(
+            out[t] + jitter_signed(channel_seed(p.idSeed, kTasks[t].channel), 2.5f));
     }
 }
 
@@ -324,13 +366,10 @@ void sense(BrainCtx& c, BrainSelf& s) {
 }
 
 void flee(BrainCtx& c, BrainSelf& s) {
-    const VerbId verb = s.claim.what.verb;
-
     vec3 threat{0.0f, 0.0f, 0.0f};
     bool threatKnown = false;
     if (const std::uint32_t mem = s.words.w[kResidentWordFoeCell];
-        mem != 0u &&
-        s.tick - s.words.w[kResidentWordFoeTick] <= static_cast<std::uint32_t>(kSimHz) * 3u) {
+        mem != 0u && s.tick - s.words.w[kResidentWordFoeTick] <= kFoeMemoryTicks) {
         const std::uint32_t i = mem - 1u;
         const std::uint32_t d = static_cast<std::uint32_t>(kMacroDim);
         threat = vec3{(static_cast<float>(i % d) + 0.5f) * kCellSize,
@@ -338,16 +377,13 @@ void flee(BrainCtx& c, BrainSelf& s) {
                       (static_cast<float>(i / (d * d)) + 0.5f) * kCellSize};
         threatKnown = true;
     } else if (vec3 aimed{0.0f, 0.0f, 0.0f};
-               brain_aimed(c, s, static_cast<std::uint32_t>(kSimHz) * 3u, aimed) &&
-               finite3(aimed)) {
+               brain_aimed(c, s, kFoeMemoryTicks, aimed) && finite3(aimed)) {
         threat = aimed;
         threatKnown = true;
     }
     if (!threatKnown) return;
 
-    const float speed =
-        (verb == kVerbFlee || verb == kVerbSafety) ? s.body.run : s.body.speed;
-    brain_go(c, s, SteerRank::Flee, go_away(threat, speed, identity_seed(s.id)));
+    brain_go(c, s, SteerRank::Flee, go_away(threat, s.body.run, identity_seed(s.id)));
 }
 
 void rethink(BrainCtx& c, BrainSelf& s) {
@@ -359,10 +395,10 @@ void rethink(BrainCtx& c, BrainSelf& s) {
 
     const bool alarmHeard = sen.heardDb >= kAlarmNoiseDb &&
                             sen.age <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
+    const std::uint32_t task = words.w[kResidentWordTask];
     bool wantReplan =
         now >= static_cast<double>(word_f32(words, kResidentWordNextDecision));
-    if (!wantReplan && claim.what.verb != kVerbCombat &&
-        claim.what.verb != kVerbFlee && claim.what.verb != kVerbSafety) {
+    if (!wantReplan && task != kTaskFight && task != kTaskFlee) {
         wantReplan = sen.foe || alarmHeard ||
                      sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
     }
@@ -374,6 +410,8 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         const bool selfRanged =
             gun_ready(hand[0]) || gun_ready(hand[1]) || bag_gun_ready(c, s);
         p.armed = selfRanged || bag_melee_ready(c, s);
+        p.foeKnown = sen.foe || (words.w[kResidentWordFoeCell] != 0u &&
+                                 s.tick - words.w[kResidentWordFoeTick] <= kFoeMemoryTicks);
         p.visibleHostiles = static_cast<float>(sen.foes);
         p.threatDistance = sen.foeDist;
         if (sen.heardDb > 0u)
@@ -388,7 +426,7 @@ void rethink(BrainCtx& c, BrainSelf& s) {
                 finite3(aimed))
                 p.threatDistance = length(wrap_delta3(s.body.pos, aimed, kWorldExtent));
         }
-        p.currentVerb = claim.what.verb;
+        p.currentTask = task;
         p.stickinessAmount =
             stickiness_amount(word_f32(words, kResidentWordStateTimer));
 
@@ -397,12 +435,13 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         p.drinkP = brain_need(c, s, kVerbDrink);
         p.eatP = brain_need(c, s, kVerbEat);
         p.sleepP = brain_need(c, s, kVerbSleep);
-        float scores[kVerbCount];
-        score_verbs(p, scores);
+        float scores[kTaskCount];
+        score_tasks(p, scores);
 
-        const std::uint8_t next = select_verb(scores, claim.what.verb);
-        if (next != claim.what.verb) {
-            claim_do(claim, next, errand_verb(next) ? claim_zone(claim) : kNoRoom);
+        const std::uint32_t next = select_task(scores, task);
+        if (next != task) {
+            words.w[kResidentWordTask] = next;
+            claim_task(claim, next, errand_task(next) ? claim_zone(claim) : kNoRoom);
             word_f32_set(words, kResidentWordStateTimer, 0.0f);
         }
         word_f32_set(words, kResidentWordNextDecision, static_cast<float>(
@@ -413,8 +452,7 @@ void rethink(BrainCtx& c, BrainSelf& s) {
     word_f32_set(words, kResidentWordStateTimer,
                  word_f32(words, kResidentWordStateTimer) + kSimDt);
 
-    if (claim.what.verb >= kVerbCount || kVerbSteer[claim.what.verb] != VerbSteer::Away)
-        return;
+    if (words.w[kResidentWordTask] != kTaskFlee) return;
     flee(c, s);
 }
 
@@ -477,8 +515,7 @@ bool equip(BrainCtx& c, BrainSelf& s) {
         s.words.w[kResidentWordKit] = std::bit_cast<std::uint32_t>(kit);
         return said;
     };
-    const VerbId verb = s.claim.what.verb;
-    const bool inCombat = verb < kVerbCount && kVerbSteer[verb] == VerbSteer::Pursue;
+    const bool inCombat = s.words.w[kResidentWordTask] == kTaskFight;
     bool urgentEquip = kit.decided == 0;
     if (inCombat && !urgentEquip) {
         const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
@@ -667,9 +704,8 @@ void fight_tactic(BrainCtx& c, BrainSelf& s, const FightSense& f) {
 // Окно руки рвёт окно тела: вне боя вещь в руке пополняют, только когда тело не занято делом
 void fill_hands(BrainCtx& c, BrainSelf& s) {
     if (s.claim.act.verb < kVerbCount) return;
-    const VerbId verb = s.claim.what.verb;
-    const bool armed = verb < kVerbCount && (kVerbSteer[verb] == VerbSteer::Pursue ||
-                                             kVerbSteer[verb] == VerbSteer::Away);
+    const std::uint32_t task = s.words.w[kResidentWordTask];
+    const bool armed = task == kTaskFight || task == kTaskFlee;
     if (!armed && brain_serving(c, s) < kVerbCount) return;
     for (int h = 0; h < 2; ++h) {
         const BrainHand hand = brain_hand(c, s, h == 1);
@@ -682,8 +718,7 @@ void fill_hands(BrainCtx& c, BrainSelf& s) {
 
 void fight(BrainCtx& c, BrainSelf& s) {
     const BrainSensed& sen = s.sensed;
-    const VerbId verb = s.claim.what.verb;
-    if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::Pursue) return;
+    if (s.words.w[kResidentWordTask] != kTaskFight) return;
     if (!sen.foe) return;
     vec3 aimed{0.0f, 0.0f, 0.0f};
     if (!brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed)) return;
@@ -727,8 +762,7 @@ void fight(BrainCtx& c, BrainSelf& s) {
 
 void patrol(BrainCtx& c, BrainSelf& s) {
     if (!s.body.map) return;
-    const VerbId verb = s.claim.what.verb;
-    if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::ToZone) return;
+    if (s.words.w[kResidentWordTask] != kTaskPatrol) return;
     const BrainGoing going = brain_going(c, s);
     const float speed = s.body.speed;
 
@@ -840,15 +874,17 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
     if (s.body.rooms == 0u) return;
     const BrainGoing going = brain_going(c, s);
     Claim& claim = s.claim;
-    if (!errand_verb(claim.what.verb)) return;
     BrainWords& words = s.words;
+    const std::uint32_t task = words.w[kResidentWordTask];
+    if (!errand_task(task)) return;
+    const VerbId mine = task < kTaskCount ? kTasks[task].need : kVerbNone;
     const double now = s.now;
 
     const auto hold_still = [&] { brain_go(c, s, SteerRank::Errand, go_hold()); };
     RoomId room = claim_zone(claim);
     const auto set_room = [&](RoomId to) {
         room = to;
-        claim_do(claim, claim.what.verb, to);
+        claim_task(claim, task, to);
     };
     const auto set_next_pick = [&words](float at) {
         word_f32_set(words, kResidentWordNextPick, at);
@@ -881,8 +917,8 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
     if (room == kNoRoom) {
         // занятие бросают только ради нужды острее: долгий сон у бедного места не должен пережить жажду
         const VerbId busy = brain_serving(c, s);
-        if (busy < kVerbCount && (busy == claim.what.verb ||
-                                  !(brain_need(c, s, claim.what.verb) > brain_need(c, s, busy)))) {
+        if (busy < kVerbCount &&
+            (busy == mine || !(brain_need(c, s, mine) > brain_need(c, s, busy)))) {
             hold_still();
             return;
         }
@@ -896,17 +932,17 @@ void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
             const float need = brain_need(c, s, v);
             if (!(need > 0.0f)) continue;
             // Намерение-нужда первым: и источник здесь, и комната под него; прочее — по выгоде
-            const bool mine = v == claim.what.verb;
-            if (mine || (!meant && need > sharpNeed)) {
+            const bool own = v == mine;
+            if (own || (!meant && need > sharpNeed)) {
                 sharpNeed = need;
                 sharp = v;
             }
             const Relief r = relief_here(c, s, v);
-            if (r.worth > 0.0f && (mine || (!meant && r.worth > here.worth))) here = r;
-            meant = meant || mine;
+            if (r.worth > 0.0f && (own || (!meant && r.worth > here.worth))) here = r;
+            meant = meant || own;
         }
         // занятое тело меняет занятие только на заявленную нужду: иначе две нужды сменяют друг друга по кругу
-        if (busy < kVerbCount && here.verb != claim.what.verb) here = Relief{};
+        if (busy < kVerbCount && here.verb != mine) here = Relief{};
         if (here.worth > 0.0f) {
             // Деяние тика одно: пока его место занято сменой вещи, нужда ждёт следующего тика
             if (s.claim.act.verb < kVerbCount) return;
@@ -1010,6 +1046,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
         s.words.w[kResidentWordPatrolLeg] = leg_word(WordLeg{});
         s.words.w[kResidentWordWanderLeg] = leg_word(WordLeg{});
         s.words.w[kResidentWordKit] = 0u;
+        s.words.w[kResidentWordTask] = kTaskNone;
         word_f32_set(s.words, kResidentWordNextDecision, 0.0f);
         word_f32_set(s.words, kResidentWordServeHealth, 0.0f);
     }

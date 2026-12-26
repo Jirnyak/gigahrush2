@@ -38,16 +38,8 @@ FACT_H = os.path.join(REPO, "src", "game", "fact.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
-                 "demand_floor_e3", "harm", "sound", "note",
-                 # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
-                 # исполнения + веса режима.
-                 "target", "steer", "base_w_e3", "urgent_w_e3",
-                 "threat_w_e3", "door"]
+                 "harm", "sound", "note", "door"]
 
-# Род цели глагола.
-TARGETS = ["none", "npc", "cell"]
-# Класс исполнения — как тело ведёт себя, исполняя глагол.
-STEERS = ["none", "to_zone", "away", "pursue"]
 # Дверь исполнения глагола (BASIS 23: дверь у глагола одна). Двери мира исполняет запись
 # плана: none — запись только ложится фактом; anomaly — идущая запись каждый тик зовёт
 # модуль аномалии. Двери тела исполняет ответ разговора — у него есть собеседник и сумка:
@@ -56,9 +48,10 @@ STEERS = ["none", "to_zone", "away", "pursue"]
 # perk — выдача перка («дать перк»). Двери деяния тика исполняет строка тика brains по заявке
 # тела: wear — надеть вещь сумки в гнездо тела; serve — начать утоление нужды у места или вещью
 # сумки; fill — довести вещь сумки до полного тем, что называет её строка (items.csv:fill);
-# switch — включить или выключить группу вещества по названному выключателю-интерактору. Словарь
+# switch — включить или выключить группу вещества по названному выключателю-интерактору;
+# motor — идти к названному адресу или прочь от него, в тот тик, когда сказано. Словарь
 # закрыт: новое значение — словом владельца.
-DOORS = ["none", "anomaly", "deal", "session", "perk", "wear", "serve", "fill", "switch"]
+DOORS = ["none", "anomaly", "deal", "session", "perk", "wear", "serve", "fill", "switch", "motor"]
 BODY_DOORS = ["deal", "session", "perk"]
 
 # Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — needs.cpp
@@ -150,7 +143,7 @@ def main():
             die("%r: patience_e3 %r is not an integer" % (vid, row["patience_e3"]))
         if not (0 <= p <= 1000):
             die("%r: patience_e3 %d out of [0, 1000]" % (vid, p))
-        # СПРОС ОТ НУЖД (У1.9): маска NeedBit, вес (x1000) и пол спроса.
+        # СПРОС ОТ НУЖД (У1.9): маска NeedBit и вес (x1000).
         # Новая строка глагола с нуждой получает спрос без правки C++.
         row["_need_mask"] = parse_need_mask(vid, row["need"])
         # ЗВУК ДЕЯНИЯ: имя строки sounds.csv; свидетель слышит её судьёй слуха. Пусто — деяние беззвучно.
@@ -161,7 +154,6 @@ def main():
         # ЦЕНЫ ДЕЯНИЙ (S19.2): новая механика с ценой = правка данных,
         # ноль веток. Диапазоны — узкие рамки от здравого смысла.
         for col, lo, hi in (("demand_weight_e3", 0, 4000),
-                            ("demand_floor_e3", 0, 1000),
                             ("harm", 0, 1)):
             try:
                 val = int(row[col])
@@ -169,22 +161,9 @@ def main():
                 die("%r: %s %r is not an integer" % (vid, col, row[col]))
             if not (lo <= val <= hi):
                 die("%r: %s %d out of [%d, %d]" % (vid, col, val, lo, hi))
-        # Б28 ЭТАП 1: цель, класс исполнения, веса режима.
-        for col, allowed in (("target", TARGETS), ("steer", STEERS), ("door", DOORS)):
-            tok = (row[col] or "").strip()
-            if tok not in allowed:
-                die("%r: %s %r is not one of %s"
-                    % (vid, col, tok, "|".join(allowed)))
-        # Веса — целые литералы весовой функции score_intents (план §1:
-        # «- urgent*30, - threat*42 ... по строкам»; threat может быть
-        # отрицательным — строка patrol питается угрозой, а не гасится ей).
-        for col in ("base_w_e3", "urgent_w_e3", "threat_w_e3"):
-            try:
-                wv = int(row[col])
-            except ValueError:
-                die("%r: %s %r is not an integer" % (vid, col, row[col]))
-            if not (-1000 <= wv <= 4000):
-                die("%r: %s %d out of [-1000, 4000]" % (vid, col, wv))
+        tok = (row["door"] or "").strip()
+        if tok not in DOORS:
+            die("%r: door %r is not one of %s" % (vid, tok, "|".join(DOORS)))
 
     lines = []
     w = lines.append
@@ -198,8 +177,7 @@ def main():
     w("// (saved vectors key on them): append, never insert.")
     w("//")
     w("// PATIENCE (S13.5): 0..1 stored x1000; the urgency threshold is derived")
-    w("// from it, never listed. shelter 0 = tolerates nothing; wander 1000 =")
-    w("// never urgent, never zero demand.")
+    w("// from it, never listed.")
     w("#pragma once")
     w("")
     w("#include <cstddef>")
@@ -211,12 +189,6 @@ def main():
     w("")
     w("// Ordinal into every verb-indexed vector (demand, offer, declared, price).")
     w("using VerbId = std::uint8_t;")
-    w("")
-    w("// Класс исполнения — как тело ведёт себя, исполняя глагол.")
-    w("enum class VerbSteer : std::uint8_t {")
-    for s in STEERS:
-        w("    %s," % camel(s))
-    w("};")
     w("")
     w("enum class VerbDoor : std::uint8_t {")
     for d in DOORS:
@@ -237,7 +209,7 @@ def main():
         w("    %s,  // %s" % (row["patience_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
-    w("// СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.")
+    w("// СПРОС ОТ НУЖД (У1.9): какая нужда и вес питают глагол в data/verbs.csv.")
     w("// Битовая маска NeedBit (lockstep с src/game/needs.h).")
     for name, bit in (("Food", 1 << 0), ("Water", 1 << 1), ("Sleep", 1 << 2),
                       ("Pee", 1 << 3), ("Poo", 1 << 4)):
@@ -253,11 +225,6 @@ def main():
         w("    %s,  // %s" % (row["demand_weight_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
-    w("inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["demand_floor_e3"].strip(), row["id"].strip()))
-    w("};")
-    w("")
     w("// Колонка harm: стоимость деяния (Fact.value) отнята у другого и ложится долгом деятеля;")
     w("// ноль — она сделана и идёт ему в опыт. У «убить» ноль: отнятое уже оплатили удары.")
     w("inline constexpr bool kVerbHarm[kVerbCount] = {")
@@ -269,32 +236,6 @@ def main():
     w("inline constexpr SoundRow kVerbSound[kVerbCount] = {")
     for row in rows:
         w("    %s,  // %s" % (row["_sound"], row["id"].strip()))
-    w("};")
-    w("")
-    w("// Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как")
-    w("// ведёт себя тело), веса режима,")
-    w("// группа речи. Веса — ЦЕЛЫЕ литералы весовой функции score_intents как в")
-    w("// коде (план §1 «- urgent*30, - threat*42 ... по строкам»); суффикс _e3 —")
-    w("// из плана, деления на 1000 при чтении НЕТ. Отрицательный threat_w_e3")
-    w("// (patrol) означает, что угроза питает глагол, а не гасит его.")
-    w("inline constexpr VerbSteer kVerbSteer[kVerbCount] = {")
-    for row in rows:
-        w("    VerbSteer::%s,  // %s" % (camel((row["steer"] or "none").strip()), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["base_w_e3"].strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["urgent_w_e3"].strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["threat_w_e3"].strip(), row["id"].strip()))
     w("};")
     w("")
     w("inline constexpr VerbDoor kVerbDoor[kVerbCount] = {")
@@ -322,14 +263,6 @@ def main():
     w("inline constexpr const char* kRefusalNames[] = {")
     for row in refusal_rows():
         w("    \"%s\",  // %s" % ((row["ru"] or "").strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("// Каналы дрожжа скоринга (бывш. kIntentScoreChannel): \"score:\" + id.")
-    w("// Решение владельца §5.5: имена НЕ фиксируются — внутренние, переименование")
-    w("// глагола не ломает сейвы.")
-    w("inline constexpr const char* kVerbScoreChannel[kVerbCount] = {")
-    for row in rows:
-        w("    \"score:%s\"," % row["id"].strip())
     w("};")
     w("")
     w("} // namespace giga::game")

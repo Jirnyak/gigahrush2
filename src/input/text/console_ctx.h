@@ -44,6 +44,8 @@ struct ConsoleContext {
 
     // заявки пакета ввода: хозяин места ввода кладёт их в ближайший тик, деяние — по одному
     std::vector<Deed> deeds;
+    // сказанное «идти», которое клиент повторяет до ответа двери; пустой глагол — фразы нет
+    Deed going{};
     std::uint32_t buttons = 0;
 
     bool* godWanted = nullptr;

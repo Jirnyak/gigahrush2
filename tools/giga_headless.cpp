@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
             seat_say(core, say);
         }
         game::core_tick(core);
-        game::seat_print(core);
+        game::seat_print(core, say);
         f.particleBursts.clear();
     }
     const double tickMs =

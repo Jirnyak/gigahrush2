@@ -40,6 +40,16 @@ claim_zone                   # мозг: resident
 BrainId                      # мозг: resident
 BrainTraits                  # мозг: resident
 brain_traits                 # мозг: resident
+kBrainTaskDrink              # мозг: resident
+kBrainTaskEat                # мозг: resident
+kBrainTaskHeal               # мозг: resident
+kBrainTaskPatrol             # мозг: resident
+kBrainTaskRelief             # мозг: resident
+kBrainTaskSleep              # мозг: resident
+kBrainTaskSocial             # мозг: resident
+kBrainTaskWander             # мозг: resident
+kBrainTaskWork               # мозг: resident
+kBrainTasks                  # мозг: resident
 
 # --- game/brain_words.h
 BrainWords                   # мозг: resident
@@ -200,17 +210,10 @@ kVerbSocial                  # khrushi · мозг: resident
 kVerbStore                   # khrushi,padic
 kVerbToilet                  # khrushi,padic · мозг: resident
 VerbId                       # мозг: resident
-VerbSteer                    # мозг: resident
-kVerbBaseW                   # мозг: resident
-kVerbCombat                  # мозг: beast,resident
-kVerbFlee                    # мозг: resident
+kVerbGo                      # мозг: resident
+kVerbStrike                  # мозг: beast,resident
 kVerbHeal                    # мозг: resident
 kVerbNone                    # мозг: beast,resident
-kVerbSafety                  # мозг: resident
-kVerbScoreChannel            # мозг: resident
-kVerbSteer                   # мозг: resident
-kVerbThreatW                 # мозг: resident
-kVerbUrgentW                 # мозг: resident
 
 # --- game/weapon_table.h
 MeleeDef                     # мозг: resident

@@ -430,8 +430,68 @@ void claim_said(ActiveFloor& f, Entity e, Claim& claim, std::uint64_t tick) {
                             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
 }
 
+DeedRefusal go_run(Core& c, Entity e, const vec3& pos, const Deed& act) {
+    ActiveFloor& f = c.floor;
+    Registry& reg = f.reg;
+    World& w = world_of(c);
+    const std::uint64_t now = tick_of(c);
+    const MobDef* row = kind_row(reg, e);
+    if (row == nullptr) return DeedRefusal::NoRow;
+    const float speed = static_cast<float>(row->speedMmps) * 0.001f;
+    const ZoneNav& zones = f.nav.zones();
+    const GravityFrame gf = steer_frame_of(&w.gravity());
+    const SteerGround ground = steer_ground_of(&w.grid(), &w.gravity());
+    // замысел-вектор, который мозг заявил в этот же тик, сильнее сказанной фразы: свой ход рвёт её
+    if (const Steer* own = reg.try_get<const Steer>(e);
+        own != nullptr && steer_claim_live(*own, now) && own->target.kind == TargetKind::Thrust)
+        return DeedRefusal::Busy;
+    if (act.object.kind == ObjectKind::None) {
+        steer_claim(reg, e, now, SteerRank::Walk, target_hold());
+        return DeedRefusal::None;
+    }
+    if (act.object.kind == ObjectKind::Zone) {
+        const RoomId zone = static_cast<RoomId>(act.object.id);
+        const RoomId here = steer_zone_at(zones, pos);
+        if (!zones.built() || zone == kNoRoom || zone > zones.dist.zones || here == kNoRoom)
+            return DeedRefusal::Dead;
+        if (here == zone) {
+            steer_claim(reg, e, now, SteerRank::Walk, target_hold());
+            deed_publish(f.bus, act, e, pos, now);
+            return DeedRefusal::None;
+        }
+        const SteerFail fail =
+            steer_to_zone(zones, gf, ground, pos, steer_body_half(reg, e), cell_of_metres(pos.x),
+                          cell_of_metres(pos.y), cell_of_metres(pos.z), here, zone,
+                          steer_climbs(reg, e), reg.try_get<const Motor>(e))
+                .fail;
+        if (fail == SteerFail::NoRoute) return DeedRefusal::Far;
+        steer_claim(reg, e, now, SteerRank::Walk, target_zone(zone, speed));
+        return DeedRefusal::None;
+    }
+    if (act.object.kind != ObjectKind::Body && act.object.kind != ObjectKind::Interactor)
+        return DeedRefusal::NoRow;
+    const Entity at = static_cast<Entity>(act.object.id);
+    const Transform* tr = reg.valid(at) ? reg.try_get<const Transform>(at) : nullptr;
+    if (tr == nullptr || tr->layer != f.layer) return DeedRefusal::Dead;
+    const vec3 to = wrap_delta3(pos, tr->pos, kWorldExtent);
+    if (act.amount == 0) {
+        const vec3 flat = steer_tangent(gf, -to.x, -to.y, -to.z);
+        const float len = length(flat);
+        if (!(len > 1e-4f)) return DeedRefusal::Far;
+        steer_claim(reg, e, now, SteerRank::Walk, target_dir(flat * (1.0f / len), speed));
+        return DeedRefusal::None;
+    }
+    Target t = target_hold();
+    if (!steer_pursue(reg, e, &zones, gf, ground, pos, to, to, speed, SteerRank::Walk, t))
+        return DeedRefusal::Far;
+    steer_claim(reg, e, now, SteerRank::Walk, t);
+    return DeedRefusal::None;
+}
+
 // pos — копия, а не ссылка: сделка рождает и сносит вещи, пул Transform под ссылкой переезжает
 DeedRefusal deed_run(Core& c, Entity e, NpcId id, const vec3 pos, const Deed& act) {
+    // до суда досягаемости: к вещи идут как раз потому, что до неё не достать
+    if (kVerbDoor[act.verb] == VerbDoor::Motor) return go_run(c, e, pos, act);
     ActiveFloor& f = c.floor;
     NpcPool& pool = c.tower.pool;
     World& w = world_of(c);
@@ -474,6 +534,7 @@ DeedRefusal deed_run(Core& c, Entity e, NpcId id, const vec3 pos, const Deed& ac
         case VerbDoor::None:
         case VerbDoor::Anomaly:
         case VerbDoor::Session:
+        case VerbDoor::Motor:
         case VerbDoor::Perk: return DeedRefusal::NoRow;
     }
     return DeedRefusal::NoRow;

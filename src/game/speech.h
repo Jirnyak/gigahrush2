@@ -14,7 +14,7 @@ namespace giga::game {
 
 inline constexpr std::uint8_t kSpeechAnySlot = static_cast<std::uint8_t>(kSocietyCount);
 inline constexpr std::size_t kSpeechFactionSlots = kSocietyCount + 1u;
-inline constexpr std::size_t kSpeechVerbRows = kVerbCount + 1u;
+inline constexpr std::size_t kSpeechVerbRows = 2u * kVerbCount + 1u;
 
 // строка таблицы — до 140 байт (MAX_LINE_BYTES gen_speech_table.py); остаток — запас будущему ядру текста
 inline constexpr std::size_t kSpeechTextCap = 256;
@@ -27,7 +27,7 @@ static_assert(sizeof(SpeechBucket) == 4, "bucket row must stay 4 bytes");
 
 extern const std::array<const char*, kSpeechLineCount> kSpeechText;
 
-const SpeechBucket& speech_bucket(VerbId verb, std::uint8_t factionSlot);
+const SpeechBucket& speech_bucket(const Deed& phrase, std::uint8_t factionSlot);
 
 std::size_t speech_text(const Deed& phrase, std::uint16_t voice, std::uint32_t seed, char* out,
                         std::size_t cap);

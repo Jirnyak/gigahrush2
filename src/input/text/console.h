@@ -63,6 +63,6 @@ bool script_step(Console& con, ConsoleContext& ctx, ExecScript& script, char* li
 
 bool use_cell(ConsoleContext& ctx, std::uint32_t cell, char* out, std::size_t cap);
 
-void seat_print(const Core& core);
+void seat_print(const Core& core, ConsoleContext& ctx);
 
 }

@@ -310,6 +310,7 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
             break;
         case VerbDoor::None:
         case VerbDoor::Anomaly:
+        case VerbDoor::Motor:
         case VerbDoor::Wear:
         case VerbDoor::Serve:
         case VerbDoor::Fill:

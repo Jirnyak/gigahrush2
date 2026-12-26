@@ -8,8 +8,7 @@
 // (saved vectors key on them): append, never insert.
 //
 // PATIENCE (S13.5): 0..1 stored x1000; the urgency threshold is derived
-// from it, never listed. shelter 0 = tolerates nothing; wander 1000 =
-// never urgent, never zero demand.
+// from it, never listed.
 #pragma once
 
 #include <cstddef>
@@ -22,14 +21,6 @@ namespace giga::game {
 // Ordinal into every verb-indexed vector (demand, offer, declared, price).
 using VerbId = std::uint8_t;
 
-// Класс исполнения — как тело ведёт себя, исполняя глагол.
-enum class VerbSteer : std::uint8_t {
-    None,
-    ToZone,
-    Away,
-    Pursue,
-};
-
 enum class VerbDoor : std::uint8_t {
     None,
     Anomaly,
@@ -40,6 +31,7 @@ enum class VerbDoor : std::uint8_t {
     Serve,
     Fill,
     Switch,
+    Motor,
 };
 
 inline constexpr VerbId kVerbSleep = 0;  // канон S13.5
@@ -59,20 +51,18 @@ inline constexpr VerbId kVerbKill = 13;  // деяние S19; стоимость
 inline constexpr VerbId kVerbRob = 14;  // деяние S19; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 15;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbGive = 16;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания; отданное записи несёт стоимость, и она идёт в опыт; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbSafety = 17;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
-inline constexpr VerbId kVerbCombat = 18;  // модуляция Б28
-inline constexpr VerbId kVerbFlee = 19;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
-inline constexpr VerbId kVerbAnomaly = 20;  // мир начинает аномалию на этаже: запись плана, объект — строка anomalies.csv
-inline constexpr VerbId kVerbPlay = 21;  // деяние: сыграть сеанс программы — объект строка programs.csv, сколько — выигрыш; исход сеанса с победителем ложится этим деянием; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbGrantPerk = 22;  // деяние: дать перк — объект строка perks.csv; та же take_perk, что при росте уровня; дарёный перк очка не просит
-inline constexpr VerbId kVerbSay = 23;  // деяние: сказать фразу — второй глагол деяния и его объект со «сколько» несут сказанную фразу целиком; цены и опыта нет, в летопись не идёт; слышит его восприятие; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbWear = 24;  // деяние: надеть — объект вещь сумки, место — гнездо тела; без объекта гнездо освобождается (слова «снять» нет); цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbFill = 25;  // деяние: пополнить — объект вещь сумки, до полного тем, что называет её строка: патроны, батарейка, фильтр; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbSwitch = 26;  // деяние: включить или выключить — объект выключатель-интерактор, сколько 1 или 0; что значит "включено" для вещества, говорит объявление группы; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbTake = 27;  // деяние: взять вещь — объект интерактор: ящик, труп, житель или сама вещь на полу; место — ячейка источника, 0 — всё, что влезет; сколько — штук, 0 — вся стопка; чужое ложится фактом «обобрать»; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbArrive = 28;  // деяние: прибыть — этаж адреса объекта называет, куда: чужой этаж — тело уехало на него с этого (лифт), свой — тело встало на нём словом ядра (аномалия, событие); число тварей столба меняет сборщик по этому факту; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbAnomaly = 17;  // мир начинает аномалию на этаже: запись плана, объект — строка anomalies.csv
+inline constexpr VerbId kVerbPlay = 18;  // деяние: сыграть сеанс программы — объект строка programs.csv, сколько — выигрыш; исход сеанса с победителем ложится этим деянием; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbGrantPerk = 19;  // деяние: дать перк — объект строка perks.csv; та же take_perk, что при росте уровня; дарёный перк очка не просит
+inline constexpr VerbId kVerbSay = 20;  // деяние: сказать фразу — второй глагол деяния и его объект со «сколько» несут сказанную фразу целиком; цены и опыта нет, в летопись не идёт; слышит его восприятие; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbWear = 21;  // деяние: надеть — объект вещь сумки, место — гнездо тела; без объекта гнездо освобождается (слова «снять» нет); цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbFill = 22;  // деяние: пополнить — объект вещь сумки, до полного тем, что называет её строка: патроны, батарейка, фильтр; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbSwitch = 23;  // деяние: включить или выключить — объект выключатель-интерактор, сколько 1 или 0; что значит "включено" для вещества, говорит объявление группы; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbTake = 24;  // деяние: взять вещь — объект интерактор: ящик, труп, житель или сама вещь на полу; место — ячейка источника, 0 — всё, что влезет; сколько — штук, 0 — вся стопка; чужое ложится фактом «обобрать»; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbArrive = 25;  // деяние: прибыть — этаж адреса объекта называет, куда: чужой этаж — тело уехало на него с этого (лифт), свой — тело встало на нём словом ядра (аномалия, событие); число тварей столба меняет сборщик по этому факту; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbGo = 26;  // деяние: идти — объект зона, тело или вещь, сколько 0 — прочь от объекта, без объекта — стоять; исполняет мотор в тот тик, когда сказано, длить фразу — дело говорящего; фактом ложится приход в зону и отказ; patience не читается — деяние не хотят
 
-inline constexpr std::size_t kVerbCount = 29;
+inline constexpr std::size_t kVerbCount = 27;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -93,9 +83,6 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // rob
     900,  // craft
     1000,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
     0,  // anomaly
     1000,  // play
     1000,  // grant_perk
@@ -105,9 +92,10 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // switch
     1000,  // take
     1000,  // arrive
+    1000,  // go
 };
 
-// СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
+// СПРОС ОТ НУЖД (У1.9): какая нужда и вес питают глагол в data/verbs.csv.
 // Битовая маска NeedBit (lockstep с src/game/needs.h).
 inline constexpr std::uint8_t kVerbNeedFood = 0x01u;
 inline constexpr std::uint8_t kVerbNeedWater = 0x02u;
@@ -133,9 +121,6 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // rob (none)
     0x00u,  // craft (none)
     0x00u,  // give (none)
-    0x00u,  // safety (none)
-    0x00u,  // combat (none)
-    0x00u,  // flee (none)
     0x00u,  // anomaly (none)
     0x00u,  // play (none)
     0x00u,  // grant_perk (none)
@@ -145,6 +130,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // switch (none)
     0x00u,  // take (none)
     0x00u,  // arrive (none)
+    0x00u,  // go (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -165,9 +151,6 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // rob
     0,  // craft
     0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
     0,  // anomaly
     0,  // play
     0,  // grant_perk
@@ -177,38 +160,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // switch
     0,  // take
     0,  // arrive
-};
-
-inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
-    0,  // sleep
-    0,  // eat
-    0,  // drink
-    0,  // toilet
-    0,  // work
-    0,  // heal
-    0,  // trade
-    0,  // store
-    0,  // social
-    0,  // shelter
-    0,  // patrol
-    60,  // wander
-    0,  // strike
-    0,  // kill
-    0,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-    0,  // arrive
+    0,  // go
 };
 
 // Колонка harm: стоимость деяния (Fact.value) отнята у другого и ложится долгом деятеля;
@@ -231,9 +183,6 @@ inline constexpr bool kVerbHarm[kVerbCount] = {
     true,  // rob
     false,  // craft
     false,  // give
-    false,  // safety
-    false,  // combat
-    false,  // flee
     false,  // anomaly
     false,  // play
     false,  // grant_perk
@@ -243,6 +192,7 @@ inline constexpr bool kVerbHarm[kVerbCount] = {
     false,  // switch
     false,  // take
     false,  // arrive
+    false,  // go
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -264,9 +214,6 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::CorpseSearch,  // rob
     SoundRow::Count,  // craft
     SoundRow::Count,  // give
-    SoundRow::Count,  // safety
-    SoundRow::Count,  // combat
-    SoundRow::Count,  // flee
     SoundRow::Count,  // anomaly
     SoundRow::Count,  // play
     SoundRow::Count,  // grant_perk
@@ -276,140 +223,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // switch
     SoundRow::Count,  // take
     SoundRow::Count,  // arrive
-};
-
-// Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как
-// ведёт себя тело), веса режима,
-// группа речи. Веса — ЦЕЛЫЕ литералы весовой функции score_intents как в
-// коде (план §1 «- urgent*30, - threat*42 ... по строкам»); суффикс _e3 —
-// из плана, деления на 1000 при чтении НЕТ. Отрицательный threat_w_e3
-// (patrol) означает, что угроза питает глагол, а не гасит его.
-inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
-    VerbSteer::None,  // sleep
-    VerbSteer::None,  // eat
-    VerbSteer::None,  // drink
-    VerbSteer::None,  // toilet
-    VerbSteer::None,  // work
-    VerbSteer::None,  // heal
-    VerbSteer::None,  // trade
-    VerbSteer::None,  // store
-    VerbSteer::None,  // social
-    VerbSteer::None,  // shelter
-    VerbSteer::ToZone,  // patrol
-    VerbSteer::None,  // wander
-    VerbSteer::None,  // strike
-    VerbSteer::None,  // kill
-    VerbSteer::None,  // rob
-    VerbSteer::None,  // craft
-    VerbSteer::None,  // give
-    VerbSteer::None,  // safety
-    VerbSteer::Pursue,  // combat
-    VerbSteer::Away,  // flee
-    VerbSteer::None,  // anomaly
-    VerbSteer::None,  // play
-    VerbSteer::None,  // grant_perk
-    VerbSteer::None,  // say
-    VerbSteer::None,  // wear
-    VerbSteer::None,  // fill
-    VerbSteer::None,  // switch
-    VerbSteer::None,  // take
-    VerbSteer::None,  // arrive
-};
-
-inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
-    76,  // sleep
-    86,  // eat
-    88,  // drink
-    92,  // toilet
-    34,  // work
-    105,  // heal
-    0,  // trade
-    0,  // store
-    29,  // social
-    0,  // shelter
-    36,  // patrol
-    9,  // wander
-    0,  // strike
-    0,  // kill
-    0,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-    0,  // arrive
-};
-
-inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
-    0,  // sleep
-    0,  // eat
-    0,  // drink
-    0,  // toilet
-    30,  // work
-    0,  // heal
-    0,  // trade
-    0,  // store
-    15,  // social
-    0,  // shelter
-    18,  // patrol
-    12,  // wander
-    0,  // strike
-    0,  // kill
-    0,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-    0,  // arrive
-};
-
-inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
-    30,  // sleep
-    16,  // eat
-    16,  // drink
-    18,  // toilet
-    42,  // work
-    10,  // heal
-    0,  // trade
-    0,  // store
-    34,  // social
-    0,  // shelter
-    -10,  // patrol
-    22,  // wander
-    0,  // strike
-    0,  // kill
-    0,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-    0,  // arrive
+    SoundRow::Count,  // go
 };
 
 inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
@@ -430,9 +244,6 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::None,  // rob
     VerbDoor::None,  // craft
     VerbDoor::Deal,  // give
-    VerbDoor::None,  // safety
-    VerbDoor::None,  // combat
-    VerbDoor::None,  // flee
     VerbDoor::Anomaly,  // anomaly
     VerbDoor::Session,  // play
     VerbDoor::Perk,  // grant_perk
@@ -442,6 +253,7 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::Switch,  // switch
     VerbDoor::Deal,  // take
     VerbDoor::None,  // arrive
+    VerbDoor::Motor,  // go
 };
 
 // «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение
@@ -467,9 +279,6 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "rob",
     "craft",
     "give",
-    "safety",
-    "combat",
-    "flee",
     "anomaly",
     "play",
     "grant_perk",
@@ -479,6 +288,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "switch",
     "take",
     "arrive",
+    "go",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -500,9 +310,6 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "обобрать",
     "мастерить",
     "отдать",
-    "безопасность",
-    "бой",
-    "бежать",
     "начать аномалию",
     "сыграть",
     "дать перк",
@@ -512,6 +319,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "включить",
     "взять",
     "прибыть",
+    "идти",
 };
 
 // Слова исхода деяния для экрана — data/refusals.csv, порядок перечисления DeedRefusal (fact.h).
@@ -526,41 +334,6 @@ inline constexpr const char* kRefusalNames[] = {
     "МЕШАЕТ ТЕЛО",  // body
     "ЗАПЕРТО",  // locked
     "НЕТ МЕСТА",  // no_room
-};
-
-// Каналы дрожжа скоринга (бывш. kIntentScoreChannel): "score:" + id.
-// Решение владельца §5.5: имена НЕ фиксируются — внутренние, переименование
-// глагола не ломает сейвы.
-inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
-    "score:sleep",
-    "score:eat",
-    "score:drink",
-    "score:toilet",
-    "score:work",
-    "score:heal",
-    "score:trade",
-    "score:store",
-    "score:social",
-    "score:shelter",
-    "score:patrol",
-    "score:wander",
-    "score:strike",
-    "score:kill",
-    "score:rob",
-    "score:craft",
-    "score:give",
-    "score:safety",
-    "score:combat",
-    "score:flee",
-    "score:anomaly",
-    "score:play",
-    "score:grant_perk",
-    "score:say",
-    "score:wear",
-    "score:fill",
-    "score:switch",
-    "score:take",
-    "score:arrive",
 };
 
 } // namespace giga::game

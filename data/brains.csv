@@ -1,9 +1,9 @@
-id,duty_e3,sociability_e3,risk_e3,panic_e3,drive_patrol_e3,drive_work_e3,note,module
-citizens,550,480,320,500,80,500,"профиль мозга; значения — строка Citizens прежней kFactionTraits (ai.h, a83991f) — паритет скоринга Б28",resident
-liquidators,820,480,740,220,820,500,профиль мозга; строка Liquidators kFactionTraits,resident
-cultists,620,320,600,350,580,500,профиль мозга; строка Cultists kFactionTraits,resident
-scientists,740,480,320,500,80,500,профиль мозга; строка Scientists kFactionTraits,resident
-wild,550,250,600,350,420,500,профиль мозга; строка Wild kFactionTraits,resident
-own,550,480,320,500,80,500,"профиль мозга; строка Own kFactionTraits; ключ — moduleId, фракция чертами не занимается (Б28 §5.2)",resident
-beast,,,,,,,"мозг твари: решает модуль beast, числа строки он не читает — чувства моба берутся из mobs.csv",beast
-input,,,,,,,"мозг места ввода: решает человек через пульт; модуль input числа строки не читает",input
+id,duty_e3,sociability_e3,risk_e3,panic_e3,drive_patrol_e3,drive_work_e3,tasks,note,module
+citizens,550,480,320,500,80,500,relief:92/0/18|drink:88/0/16|eat:86/0/16|sleep:76/0/30|work:34/30/42|heal:105/0/10|social:29/15/34|patrol:36/18/-10|wander:9/12/22,"профиль мозга; значения — строка Citizens прежней kFactionTraits (ai.h, a83991f) — паритет скоринга Б28",resident
+liquidators,820,480,740,220,820,500,relief:92/0/18|drink:88/0/16|eat:86/0/16|sleep:76/0/30|work:34/30/42|heal:105/0/10|social:29/15/34|patrol:36/18/-10|wander:9/12/22,профиль мозга; строка Liquidators kFactionTraits,resident
+cultists,620,320,600,350,580,500,relief:92/0/18|drink:88/0/16|eat:86/0/16|sleep:76/0/30|work:34/30/42|heal:105/0/10|social:29/15/34|patrol:36/18/-10|wander:9/12/22,профиль мозга; строка Cultists kFactionTraits,resident
+scientists,740,480,320,500,80,500,relief:92/0/18|drink:88/0/16|eat:86/0/16|sleep:76/0/30|work:34/30/42|heal:105/0/10|social:29/15/34|patrol:36/18/-10|wander:9/12/22,профиль мозга; строка Scientists kFactionTraits,resident
+wild,550,250,600,350,420,500,relief:92/0/18|drink:88/0/16|eat:86/0/16|sleep:76/0/30|work:34/30/42|heal:105/0/10|social:29/15/34|patrol:36/18/-10|wander:9/12/22,профиль мозга; строка Wild kFactionTraits,resident
+own,550,480,320,500,80,500,relief:92/0/18|drink:88/0/16|eat:86/0/16|sleep:76/0/30|work:34/30/42|heal:105/0/10|social:29/15/34|patrol:36/18/-10|wander:9/12/22,"профиль мозга; строка Own kFactionTraits; ключ — moduleId, фракция чертами не занимается (Б28 §5.2)",resident
+beast,,,,,,,,"мозг твари: решает модуль beast, числа строки он не читает — чувства моба берутся из mobs.csv",beast
+input,,,,,,,,мозг места ввода: решает человек через пульт; модуль input числа строки не читает,input

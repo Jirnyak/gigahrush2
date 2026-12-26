@@ -13,8 +13,7 @@ void demand_from_needs(const Needs& n, DemandE3 out[kVerbCount]) {
         const float wScale = static_cast<float>(kVerbDemandWeightE3[v]) * 0.001f;
         const DemandE3 byNeed = static_cast<DemandE3>(std::lround(
             giga::clamp01(p * wScale) * static_cast<float>(kDemandFull)));
-        const DemandE3 base = kVerbDemandFloorE3[v];
-        out[v] = byNeed > base ? byNeed : base;
+        out[v] = byNeed;
     }
 }
 

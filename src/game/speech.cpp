@@ -11,9 +11,9 @@ std::size_t speech_text(const Deed& phrase, std::uint16_t voice, std::uint32_t s
                         std::size_t cap) {
     if (out == nullptr || cap == 0) return 0;
     out[0] = '\0';
-    const SpeechBucket& any = speech_bucket(phrase.verb, kSpeechAnySlot);
+    const SpeechBucket& any = speech_bucket(phrase, kSpeechAnySlot);
     const SpeechBucket own = voice < kSocietyCount
-                                 ? speech_bucket(phrase.verb, static_cast<std::uint8_t>(voice))
+                                 ? speech_bucket(phrase, static_cast<std::uint8_t>(voice))
                                  : SpeechBucket{0, 0};
     const std::uint32_t total = static_cast<std::uint32_t>(own.count) + any.count;
     if (total == 0) return 0;

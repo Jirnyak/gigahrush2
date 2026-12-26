@@ -22,6 +22,23 @@ inline constexpr const char* kBrainIds[kBrainCount] = {
     "input",
 };
 
+inline constexpr std::size_t kBrainTaskRelief = 0;
+inline constexpr std::size_t kBrainTaskDrink = 1;
+inline constexpr std::size_t kBrainTaskEat = 2;
+inline constexpr std::size_t kBrainTaskSleep = 3;
+inline constexpr std::size_t kBrainTaskWork = 4;
+inline constexpr std::size_t kBrainTaskHeal = 5;
+inline constexpr std::size_t kBrainTaskSocial = 6;
+inline constexpr std::size_t kBrainTaskPatrol = 7;
+inline constexpr std::size_t kBrainTaskWander = 8;
+inline constexpr std::size_t kBrainTasks = 9;
+
+struct BrainTask {
+    float base;
+    float urgent;
+    float threat;
+};
+
 struct BrainTraits {
     float duty;
     float sociability;
@@ -29,17 +46,18 @@ struct BrainTraits {
     float panic;
     float drivePatrol;
     float driveWork;
+    BrainTask task[kBrainTasks];
 };
 
 inline constexpr BrainTraits kBrainTraits[kBrainCount] = {
-    /* citizens */ {550.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f},
-    /* liquidators */ {820.0f / 1000.0f, 480.0f / 1000.0f, 740.0f / 1000.0f, 220.0f / 1000.0f, 820.0f / 1000.0f, 500.0f / 1000.0f},
-    /* cultists */ {620.0f / 1000.0f, 320.0f / 1000.0f, 600.0f / 1000.0f, 350.0f / 1000.0f, 580.0f / 1000.0f, 500.0f / 1000.0f},
-    /* scientists */ {740.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f},
-    /* wild */ {550.0f / 1000.0f, 250.0f / 1000.0f, 600.0f / 1000.0f, 350.0f / 1000.0f, 420.0f / 1000.0f, 500.0f / 1000.0f},
-    /* own */ {550.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f},
-    /* beast */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f},
-    /* input */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f},
+    /* citizens */ {550.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f, {{92.0f, 0.0f, 18.0f}, {88.0f, 0.0f, 16.0f}, {86.0f, 0.0f, 16.0f}, {76.0f, 0.0f, 30.0f}, {34.0f, 30.0f, 42.0f}, {105.0f, 0.0f, 10.0f}, {29.0f, 15.0f, 34.0f}, {36.0f, 18.0f, -10.0f}, {9.0f, 12.0f, 22.0f}}},
+    /* liquidators */ {820.0f / 1000.0f, 480.0f / 1000.0f, 740.0f / 1000.0f, 220.0f / 1000.0f, 820.0f / 1000.0f, 500.0f / 1000.0f, {{92.0f, 0.0f, 18.0f}, {88.0f, 0.0f, 16.0f}, {86.0f, 0.0f, 16.0f}, {76.0f, 0.0f, 30.0f}, {34.0f, 30.0f, 42.0f}, {105.0f, 0.0f, 10.0f}, {29.0f, 15.0f, 34.0f}, {36.0f, 18.0f, -10.0f}, {9.0f, 12.0f, 22.0f}}},
+    /* cultists */ {620.0f / 1000.0f, 320.0f / 1000.0f, 600.0f / 1000.0f, 350.0f / 1000.0f, 580.0f / 1000.0f, 500.0f / 1000.0f, {{92.0f, 0.0f, 18.0f}, {88.0f, 0.0f, 16.0f}, {86.0f, 0.0f, 16.0f}, {76.0f, 0.0f, 30.0f}, {34.0f, 30.0f, 42.0f}, {105.0f, 0.0f, 10.0f}, {29.0f, 15.0f, 34.0f}, {36.0f, 18.0f, -10.0f}, {9.0f, 12.0f, 22.0f}}},
+    /* scientists */ {740.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f, {{92.0f, 0.0f, 18.0f}, {88.0f, 0.0f, 16.0f}, {86.0f, 0.0f, 16.0f}, {76.0f, 0.0f, 30.0f}, {34.0f, 30.0f, 42.0f}, {105.0f, 0.0f, 10.0f}, {29.0f, 15.0f, 34.0f}, {36.0f, 18.0f, -10.0f}, {9.0f, 12.0f, 22.0f}}},
+    /* wild */ {550.0f / 1000.0f, 250.0f / 1000.0f, 600.0f / 1000.0f, 350.0f / 1000.0f, 420.0f / 1000.0f, 500.0f / 1000.0f, {{92.0f, 0.0f, 18.0f}, {88.0f, 0.0f, 16.0f}, {86.0f, 0.0f, 16.0f}, {76.0f, 0.0f, 30.0f}, {34.0f, 30.0f, 42.0f}, {105.0f, 0.0f, 10.0f}, {29.0f, 15.0f, 34.0f}, {36.0f, 18.0f, -10.0f}, {9.0f, 12.0f, 22.0f}}},
+    /* own */ {550.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f, {{92.0f, 0.0f, 18.0f}, {88.0f, 0.0f, 16.0f}, {86.0f, 0.0f, 16.0f}, {76.0f, 0.0f, 30.0f}, {34.0f, 30.0f, 42.0f}, {105.0f, 0.0f, 10.0f}, {29.0f, 15.0f, 34.0f}, {36.0f, 18.0f, -10.0f}, {9.0f, 12.0f, 22.0f}}},
+    /* beast */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
+    /* input */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
 };
 
 inline const BrainTraits& brain_traits(BrainId brain) { return kBrainTraits[brain]; }
