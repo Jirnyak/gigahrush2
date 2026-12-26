@@ -4,6 +4,8 @@
 
 namespace giga::app {
 
+static_assert(game::kNoLightId == gpu::kNoGlowSlot, "«не светится» у ядра и у экземпляра — одно число");
+
 void ParticleBridgeState::pack_particles(std::vector<gpu::GpuParticle>& out,
                                          const vec3& pos, const vec3& dir,
                                          const game::ParticleDef& def,
@@ -81,9 +83,7 @@ void ParticleBridgeState::merge_ecs_prop_meshes(const Registry& reg, LayerId lay
         pi.scale = m.scale;
         pi.matId = m.matId;
         pi.look = m.layer;
-        pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
-                           ? static_cast<std::uint16_t>(m.lightSlot)
-                           : gpu::kNoGlowSlot;
+        pi.lightSlot = m.lightRow;
         propPass.add_mesh_instance(m.mesh, pi);
     }
 }

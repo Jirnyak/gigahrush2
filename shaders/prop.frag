@@ -25,6 +25,7 @@ layout(location = 10) flat in uint vLook;
 #include "volumetric_fog.glsl"
 #include "body_look.glsl"
 #include "look_palette.glsl"
+#include "light_glow.glsl"
 
 layout(set = 3, binding = 0) uniform sampler2DArray uBodyAtlas;
 
@@ -45,9 +46,9 @@ layout(location = 0) out vec4 outColor;
 const float kLampGlow = 0.6;
 
 vec3 lamp_glow() {
-    if (vLightSlot == 0xFFFFu || vLightSlot >= uPointLightCount) return vec3(0.0);
-    vec4 ci = uPointLights[vLightSlot].colorIntensity;
-    return ci.rgb * ci.w * kLampGlow;
+    if (vLightSlot >= kLightRowCount) return vec3(0.0);
+    vec4 ci = kLightGlow[vLightSlot];
+    return pow(ci.rgb, vec3(GIGA_GAMMA)) * ci.w * kLampGlow;
 }
 
 float look_hash01(uint seed, uint salt) {

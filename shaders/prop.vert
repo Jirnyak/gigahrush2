@@ -14,7 +14,7 @@ layout(location = 3) in vec4  inRot;
 layout(location = 4) in vec3  inColor;
 // per-instance material id
 layout(location = 5) in uint  inMat;
-// слот статик-таблицы света навеса; 0xFFFF — нет
+// строка света навеса вещи; 0xFFFF — не светится
 layout(location = 6) in uint  inLightSlot;
 // per-instance local scale (before inRot)
 layout(location = 9) in vec3  inScale;

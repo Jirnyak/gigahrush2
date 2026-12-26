@@ -34,7 +34,7 @@ struct PropMeshInstance {
     vec3         color{0.8f, 0.8f, 0.8f};
     vec3         scale{1.0f, 1.0f, 1.0f};
     std::uint8_t matId     = 0;
-    std::uint32_t lightSlot = kNoLightSlot;
+    std::uint16_t lightRow = kNoLightId;
 };
 
 Entity attach_prop_light(Registry& reg, Entity prop, LightId id);

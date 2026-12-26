@@ -61,6 +61,7 @@ void collect_body_instances(const Registry& reg, LayerId layer,
     const auto* rigidBodyPool   = reg.storage<RigidBody>();
     const auto* contactFormPool = reg.storage<ContactForm>();
     const auto* propMeshPool    = reg.storage<game::PropMesh>();
+    const auto* propLightPool   = reg.storage<game::PropLight>();
 
     auto view = reg.view<const Transform, const AABB, const Renderable>(
         entt::exclude<StaticPropTag>);
@@ -127,6 +128,9 @@ void collect_body_instances(const Registry& reg, LayerId layer,
         }
         stamp_look(inst, ap, rr.layer);
         if (const game::PropMesh* pm = pool_get(propMeshPool, e)) inst.matId = pm->matId;
+        if (const game::PropLight* pl = pool_get(propLightPool, e);
+            pl != nullptr && pl->intensity > 0.0f)
+            inst.lightSlot = pl->lightId;
         const std::uint16_t mesh =
             rr.mesh != kMeshNone ? rr.mesh : (isSphere ? kMeshSphere : kMeshBox);
         out.add_dynamic(mesh, inst);
