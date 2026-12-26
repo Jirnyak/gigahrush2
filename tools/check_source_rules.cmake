@@ -1555,6 +1555,9 @@ set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
 set(GIGA_BOARD_WRITERS_CEILING 68)
 set(GIGA_BOARD_SPLIT_CEILING 15)
+# Изменяемые данные ядра по объектным файлам: STATE — глобалы и статика функций, SCRATCH — списки thread_local.
+set(GIGA_BOARD_STATE_CEILING 9)
+set(GIGA_BOARD_SCRATCH_CEILING 37)
 set(GIGA_BOARD_JOINTS_CEILING 304)
 # 32 строки-комментария на 1024 строки кода = одна на 32: доля судит только рост сверх храповика числа.
 set(GIGA_COMMENTS_PER_1024_CEILING 32)
@@ -1562,9 +1565,8 @@ set(GIGA_COMMENTS_CORE_CEILING 1102)
 set(GIGA_COMMENTS_REST_CEILING 607)
 # Векторы {0,0,±1} в роли вертикали в ядре и оболочке: судит tools/check_isotropy.py, число только вниз.
 set(GIGA_ISOTROPY_LITERALS_CEILING 18)
-# Место этажа одно (FloorPlace, BASIS теорема, условие 1): копии вёдер тел и статика ядра — только вниз.
-set(GIGA_PLACE_COPIES_CEILING 4)
-set(GIGA_STATIC_LOCAL_CEILING 37)
+# Место этажа одно (FloorPlace, BASIS теорема, условие 1): копии вёдер тел — только вниз.
+set(GIGA_PLACE_COPIES_CEILING 3)
 file(GLOB_RECURSE _gc_files RELATIVE "${GIGA_ROOT}"
     "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.inl"
     "${GIGA_ROOT}/shaders/*.vert" "${GIGA_ROOT}/shaders/*.frag"
@@ -1663,29 +1665,33 @@ if(_gc_judged LESS 100)
 endif()
 message("GIGA_COMMENTS files=${_gc_judged} generated=${_gc_gen_n} core=${_gc_core}/${_gc_core_cap} core_ratchet=${GIGA_COMMENTS_CORE_CEILING} core_share=${_gc_core_share} rest=${_gc_rest}/${_gc_rest_cap} rest_ratchet=${GIGA_COMMENTS_REST_CEILING} rest_share=${_gc_rest_share} content=${_gc_content} tails=${_gc_tails}/0")
 
+# Копии вёдер: строки кода с именем типа CellBins вне его заголовка; комментарий копией не считается.
+# Статику ядра считает доска по объектным файлам (гейт ladder: state, scratch) — текстом её не видно.
 set(_gp_copies 0)
-set(_gp_static 0)
+set(_gp_home 0)
 file(GLOB_RECURSE _gp_files RELATIVE "${GIGA_ROOT}"
     "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.inl")
 foreach(_gp_rel IN LISTS _gp_files)
-    if(NOT _gp_rel MATCHES "^src/sim/cell_bins\\.h$")
-        file(STRINGS "${GIGA_ROOT}/${_gp_rel}" _gp_hits REGEX "CellBins")
-        list(LENGTH _gp_hits _n)
+    # Счёт по тексту файла, а не по списку строк: `;` и скобки в строке кода рассыпают список CMake.
+    file(READ "${GIGA_ROOT}/${_gp_rel}" _gp_text)
+    string(REPLACE ";" "," _gp_text "\n${_gp_text}")
+    string(REGEX REPLACE "[][]" " " _gp_text "${_gp_text}")
+    string(REGEX REPLACE "\n[ \t]*//[^\n]*" "\n" _gp_text "${_gp_text}")
+    string(REGEX MATCHALL "\n[^\n]*CellBins" _gp_hits "${_gp_text}")
+    list(LENGTH _gp_hits _n)
+    if(_gp_rel MATCHES "^src/sim/cell_bins\\.h$")
+        set(_gp_home ${_n})
+    else()
         math(EXPR _gp_copies "${_gp_copies} + ${_n}")
     endif()
-    if(_gp_rel MATCHES "^src/(core|world|sim|ecs|game)/")
-        file(STRINGS "${GIGA_ROOT}/${_gp_rel}" _gp_hits REGEX "static thread_local")
-        list(LENGTH _gp_hits _n)
-        math(EXPR _gp_static "${_gp_static} + ${_n}")
-    endif()
 endforeach()
+if(_gp_home EQUAL 0)
+    list(APPEND GIGA_FAILURES "счёт копий вёдер ослеп: в src/sim/cell_bins.h нет имени CellBins — тип переименован или перенесён, поправь правило")
+endif()
 if(_gp_copies GREATER GIGA_PLACE_COPIES_CEILING)
     list(APPEND GIGA_FAILURES "упоминаний CellBins вне sim/cell_bins.h ${_gp_copies} > потолка ${GIGA_PLACE_COPIES_CEILING}: соседей тел даёт место этажа FloorPlace (BASIS), новой копии вёдер не заводить")
 endif()
-if(_gp_static GREATER GIGA_STATIC_LOCAL_CEILING)
-    list(APPEND GIGA_FAILURES "static thread_local в ядре ${_gp_static} > потолка ${GIGA_STATIC_LOCAL_CEILING}: состояние тика живёт в ActiveFloor, не в статике функции")
-endif()
-message("GIGA_PLACE copies=${_gp_copies}/${GIGA_PLACE_COPIES_CEILING} static=${_gp_static}/${GIGA_STATIC_LOCAL_CEILING}")
+message("GIGA_PLACE copies=${_gp_copies}/${GIGA_PLACE_COPIES_CEILING} home=${_gp_home}")
 
 list(LENGTH GIGA_FAILURES GIGA_FAILURE_COUNT)
 if(GIGA_FAILURE_COUNT GREATER 0)

@@ -586,6 +586,54 @@ def member_kind(plain, src, classes, spaces, cache):
     return "private" if access <= {"private", "protected"} else "public"
 
 
+# Объект LTO (биткод) зовёт всё изменяемое «LTO,DATA»; родной объект Mach-O делит по секциям, а переменную
+# потока называет в __thread_vars (её начальное значение `$tlv$init` и метки `ltmpN` — не переменные).
+DATA_SECTION = re.compile(r"\((?:LTO,(?:DATA|BSS|COMMON)|__DATA,__(?:data|bss|common|thread_vars))\)")
+DATA_NOISE = re.compile(r"^ltmp\d+$|\$tlv\$init$")
+LIB_DATA = ("entt::", "std::", "guard variable for ", "typeinfo ", "vtable ", "thread-local ")
+
+
+def state_board(core, files):
+    """Изменяемые данные ядра по объектным файлам (закон «глобального состояния нет»).
+
+    Линкер называет всякую не-const переменную со статическим временем жизни, как бы её ни записали:
+    `g_x`, `static T x` в функции, `thread_local` с `static` и без. Род судит текст файла-хозяина:
+    объявлена с `thread_local` — рабочий список потока (scratch), иначе состояние (state). Не нашёл
+    объявления — состояние. Библиотечная машинерия (entt, std, сторожа инициализации) в счёт не идёт.
+    Возвращает (state, scratch, в телах модулей, строки) либо None, когда разбор ослеп.
+    """
+    seen, owners = 0, {}
+    for obj, src in core:
+        for line in symbols(obj, ["-m"]):
+            if DATA_SECTION.search(line) and not DATA_NOISE.search(line.split()[-1]):
+                seen += 1
+                owners.setdefault((line.split()[-1], src[4:] if "non-external" in line else ""), src[4:])
+    if seen < 64:
+        return None
+    syms = sorted({sym for sym, _ in owners})
+    plain = dict(zip(syms, subprocess.run(["c++filt"], input="\n".join(syms), capture_output=True,
+                                          text=True).stdout.splitlines()))
+    state = scratch = modules = 0
+    rows = []
+    for (sym, _), rel in sorted(owners.items(), key=lambda kv: (kv[1], kv[0][0])):
+        name = plain[sym]
+        if name.startswith(LIB_DATA):
+            continue
+        var = name.rsplit("::", 1)[-1]
+        local = re.search(r"\bthread_local\b[^;{}()]*\b%s\b" % re.escape(var), bare(files.get(rel, "")))
+        if rel.startswith(MODULE_DIRS):
+            kind = "модуль"
+            modules += 1
+        elif local:
+            kind = "scratch"
+            scratch += 1
+        else:
+            kind = "state"
+            state += 1
+        rows.append((kind, rel, name.replace("giga::", "").replace("game::", "").replace("(anonymous namespace)::", "")))
+    return state, scratch, modules, rows
+
+
 def link_board(files, rung_of, build=None, quiet=False):
     if build == "-":
         return {"link": "off"}
@@ -659,8 +707,18 @@ def link_board(files, rung_of, build=None, quiet=False):
            "doors": sum(tally.values()) - tally["проводка системы"], "inner": tally["проводка системы"],
            "test_doors": tally["только тесты"], "orphan_doors": tally["никто снаружи своего файла"],
            "pairs": len(linked), "rows": rows}
+    data = state_board(core, files)
+    if data is not None:
+        out["state"], out["scratch"] = data[0], data[1]
     if quiet:
         return out
+    if data is None:
+        print("СОСТОЯНИЕ — изменяемых данных в объектных файлах ядра не найдено: разбор ослеп.")
+    else:
+        print("СОСТОЯНИЕ — изменяемых данных ядра по линкеру: состояние %d, рабочих списков потока %d; в телах модулей %d." % data[:3])
+        for kind, rel, name in data[3]:
+            if kind != "scratch":
+                print("  %s: %s — %s" % (kind, rel, name.split("(")[0] + ("…::" + name.rsplit("::", 1)[-1] if "(" in name else "")))
     print("ДВЕРИ — входов в систему ядра снаружи %d: зовёт другая система, сборщик, тело модуля или клиент %d, только тесты %d, никто снаружи своего файла %d." % (
         out["doors"], tally["зовёт чужая сторона"], tally["только тесты"], tally["никто снаружи своего файла"]))
     print("  не двери: проводка внутри системы — внешних функций, которых зовут только модули своей же системы, %d; пар «система зовёт систему» %d." % (
@@ -709,8 +767,8 @@ def board_numbers(files, rung_of, build):
         nums["joints"] = sum(joints.values())
     # inner, pairs, columns и split_mods — печать без потолка: проводка внутри систем, связность систем,
     # сторож слепоты счёта писателей, число модулей на двух системах
-    keys = ["link", "up", "cycles", "doors", "inner", "test_doors", "orphan_doors", "pairs", "writers", "columns",
-            "nosys", "split", "split_mods", "joints"]
+    keys = ["link", "up", "cycles", "doors", "inner", "test_doors", "orphan_doors", "pairs", "state", "scratch",
+            "writers", "columns", "nosys", "split", "split_mods", "joints"]
     print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
 
 
