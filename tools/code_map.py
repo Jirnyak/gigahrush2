@@ -13,7 +13,8 @@ INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
 DOOR = re.compile(r"`([A-Za-z_][A-Za-z_0-9:~]*)@src/([^`\s]+)`")
 RUNG_LINE = re.compile(r"^([A-Za-z0-9_/]+)[ \t]+(L[0-8]|T|B|K|P|M|S)([ \t]|$)")
 SYSTEM_LINE = re.compile(r"^([A-Za-z0-9_/]+)[ \t]+(?:L[0-8]|[TBKPMS-])[ \t]+(\d+(?:/\d+)?|-)[ \t]+(этаж|башня|клиент|контент|прибор)([ \t]|$)")
-SYSTEM_ROW = re.compile(r"^\| (\d+) \| \*\*(.+?)\*\*", re.M)
+# Система чертежа — строка таблицы `| 12 | **Анкета** |` либо подзаголовок `### Система 12. Анкета`.
+SYSTEM_ROW = re.compile(r"^(?:\| (\d+) \| \*\*(.+?)\*\*|#{2,6} Система (\d+)[.:—– \t]+(.+?)[ \t]*$)", re.M)
 WORD_LINE = re.compile(r"^([A-Za-z_]\w*)(?:[ \t]|$)")
 DIR_ORDER = ["core", "world", "ecs", "sim", "game", "audio", "input", "render", "app"]
 DIR_RANK = {"core": 0, "world": 1, "ecs": 2, "sim": 3, "game": 4,
@@ -87,7 +88,7 @@ def systems():
         m = SYSTEM_LINE.match(line)
         if m:
             out[m.group(1)] = (m.group(2), m.group(3))
-    return out, dict(SYSTEM_ROW.findall(read(os.path.join(ROOT, "BASIS.md"))))
+    return out, {a or c: b or d for a, b, c, d in SYSTEM_ROW.findall(read(os.path.join(ROOT, "BASIS.md")))}
 
 
 def node_of(rel):

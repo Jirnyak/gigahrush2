@@ -25,6 +25,12 @@
   python3 tools/green_stamp.py --probe <каталог> [-- <пути>]
         после зелёной проверки собрать из той же копии дерево ядра с флагом шва наблюдения
         (GIGA_PROBE) и положить в каталог giga_headless_probe — его гонит tools/tick_price.py
+  python3 tools/green_stamp.py --build <каталог> [-- <пути>]
+        только собрать это дерево и положить в каталог giga_headless и библиотеки ядра
+        (libgiga_game.a, libgiga_core.a): проба компиляции и линковки вне дерева, без чужих
+        полуготовых файлов рабочей папки. Гейты не гоняются, отметка не ставится
+  python3 tools/green_stamp.py --docs-only
+        отметить HEAD только быстрой дорогой документов (секунды); её нет — код 5. Так зовёт сторож пуша
   python3 tools/green_stamp.py --no-prints [-- <пути>]
         не снимать отпечатки сцен. Без ключа после зелёной проверки прибор снимает отпечатки семи
         сцен (tools/scene_prints.py: материя, запись этажа, запись мира) и говорит, равны ли они
@@ -69,6 +75,8 @@ DOCS_LOOKBACK = 16
 GAME_PATHS = ("src/", "data/", "tools/gen_", "tools/giga_headless.cpp", "CMakeLists.txt")
 # прежний хозяин очереди коммитит сразу после отметки: закрепить голову раньше него — проверить старое дерево
 SETTLE_SEC = 12
+SLICE_NOTE = ("green_stamp: отмечено дерево «голова + названные файлы, какими они лежат в папке сейчас»: их коммит "
+              "без новых правок пуш примет без второго прогона; правка после отметки — новое дерево, отметь заново")
 
 
 def git(*args, binary=False, env=None):
@@ -352,6 +360,7 @@ def prints_step(cache, build, head, tree, sliced):
     if diff:
         print("green_stamp: отпечатки сцен: %d из %d равны %s; изменились: %s"
               % (len(new) - len(diff), len(new), whom, "; ".join(diff)))
+        print("green_stamp:   по родам: %s" % scene_prints.by_kind(load(base[1]), new))
     else:
         print("green_stamp: отпечатки сцен: %d из %d равны %s" % (len(new), len(new), whom))
 
@@ -383,8 +392,8 @@ def probe_binary(cache, dest):
     return 0
 
 
-def check(cache, head, tree, what, sliced=False, prints=True):
-    """Сборка и гейты копии дерева tree; 0 — зелёное."""
+def check(cache, head, tree, what, sliced=False, prints=True, only_build=False):
+    """Сборка и гейты копии дерева tree; 0 — зелёное. only_build — без гейтов: дерево только собирается."""
     log = os.path.join(cache, "last.log")
     open(log, "w").close()
     src, changed, removed = sync(cache, tree)
@@ -392,16 +401,17 @@ def check(cache, head, tree, what, sliced=False, prints=True):
     build = os.path.join(cache, "build")
 
     # Гейт потолков сверяет копию с закреплённым коммитом через git папки: живую HEAD он не читает.
-    index, env = scratch_index(cache, head)
-    env.update(GIT_DIR=git("rev-parse", "--absolute-git-dir"), GIT_WORK_TREE=src)
-    step = "гейт ceilings: копия против %s" % head[:9]
-    try:
-        code = run(step, ["cmake", "-DGIGA_ROOT=" + src, "-DGIGA_CEILINGS_BASE=" + head, "-P",
-                          os.path.join(src, "tools", "check_ceilings.cmake")], log, env)
-    finally:
-        drop(index)
-    if code != 0:
-        return failed(step, log)
+    if not only_build:
+        index, env = scratch_index(cache, head)
+        env.update(GIT_DIR=git("rev-parse", "--absolute-git-dir"), GIT_WORK_TREE=src)
+        step = "гейт ceilings: копия против %s" % head[:9]
+        try:
+            code = run(step, ["cmake", "-DGIGA_ROOT=" + src, "-DGIGA_CEILINGS_BASE=" + head, "-P",
+                              os.path.join(src, "tools", "check_ceilings.cmake")], log, env)
+        finally:
+            drop(index)
+        if code != 0:
+            return failed(step, log)
 
     configure = ["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release",
                  "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"]
@@ -419,6 +429,8 @@ def check(cache, head, tree, what, sliced=False, prints=True):
         print("green_stamp: ПРОВАЛ — предупреждений %d; каталог сборки копии снесён, чтобы повторный "
               "прогон их не пропустил; журнал: %s" % (len(warnings), log))
         return 1
+    if only_build:
+        return 0
     step = "гейты и тесты"
     if run(step, ["ctest", "--test-dir", build, "-j", "4", "--output-on-failure",
                   "--no-tests=error", "-E", "ceilings"], log) != 0:
@@ -433,20 +445,25 @@ def check(cache, head, tree, what, sliced=False, prints=True):
     return 0
 
 
-def docs_check(cache, tree, base, key, what):
-    """Гейты, которые читают документы, на копии дерева без сборки; 0 — зелёное. None — нужна полная дорога."""
+def docs_check(cache, tree, base, key, what, quick=False):
+    """Гейты, которые читают документы, на копии дерева без сборки; 0 — зелёное. None — нужна полная дорога.
+    quick — зов сторожа пуша: цепочки стендов не гонятся и очередь не ждётся, иначе None."""
     stands_same = tree_listing(tree).get("STANDS.md") == tree_listing(base).get("STANDS.md")
     binary = headless_store(cache, key)
     # гейта stands на Windows нет: там цепочки стендов не судятся и полной проверкой
     need_stands = not stands_same and os.name != "nt"
+    if need_stands and quick:
+        return None
     if need_stands and not os.path.isfile(binary):
         print("green_stamp: STANDS.md изменён, а прибора без окна для этого кода в запасе нет — иду полной дорогой",
               flush=True)
         return None
     docs = os.path.join(cache, "docs")
     os.makedirs(docs, exist_ok=True)
-    queue = acquire(os.path.join(docs, "queue.lock"), QUEUE_WAIT_SEC)
+    queue = acquire(os.path.join(docs, "queue.lock"), 0 if quick else QUEUE_WAIT_SEC)
     if queue is None:
+        if quick:
+            return None
         print("green_stamp: очередь к копии документов не освободилась за %d мин — запусти снова" % (QUEUE_WAIT_SEC // 60))
         return 4
     try:
@@ -483,8 +500,8 @@ def main():
     args = sys.argv[1:]
     cut = args.index("--") if "--" in args else len(args)
     opts, paths = args[:cut], args[cut + 1:]
-    keep = probe = None
-    for key in ("--keep", "--probe"):
+    keep = probe = build_to = None
+    for key in ("--keep", "--probe", "--build"):
         if key in opts:
             at = opts.index(key)
             if at + 1 >= len(opts) or opts[at + 1].startswith("--"):
@@ -494,10 +511,17 @@ def main():
             if "--status" in opts or "--mark-built" in opts:
                 sys.exit("green_stamp: %s идёт только с проверкой копии" % key)
             os.makedirs(where, exist_ok=True)
-            keep, probe = (where, probe) if key == "--keep" else (keep, where)
+            if key == "--keep":
+                keep = where
+            elif key == "--probe":
+                probe = where
+            else:
+                build_to = where
     flags = set(opts)
-    if keep or probe:
+    if keep or probe or build_to:
         flags.add("--force")
+    if build_to and (keep or probe):
+        sys.exit("green_stamp: --build только собирает; --keep и --probe идут с полной проверкой")
     key = hashlib.sha1(REPO.encode("utf-8")).hexdigest()[:8]
     cache = os.path.join(os.path.expanduser("~"), ".cache", "giga-green",
                          "%s-%s" % (os.path.basename(REPO), key))
@@ -529,14 +553,21 @@ def main():
         return 0
 
     if "--force" not in flags:
+        quick = "--docs-only" in flags
         base, key = docs_base(stamps, tree)
-        code = docs_check(cache, tree, base, key, what) if base else None
+        code = docs_check(cache, tree, base, key, what, quick) if base and not (quick and paths) else None
         if code is not None:
             if code == 0:
                 write_stamp(stamps, tree, head[:9], "docs")
                 print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
+                if paths:
+                    print(SLICE_NOTE)
                 head_moved(head, paths)
             return code
+        if quick:
+            print("green_stamp: быстрой дороги нет — разница с отмеченным деревом не из одних документов, "
+                  "изменён STANDS.md либо копия документов занята")
+            return 5
 
     queue = acquire(os.path.join(cache, "queue.lock"), QUEUE_WAIT_SEC)
     if queue is None:
@@ -548,6 +579,18 @@ def main():
         if tree in guard.stamped_trees(REPO) and "--force" not in flags:
             print("green_stamp: у %s отметка уже есть — её поставили, пока шла очередь" % what)
             return 0
+        if build_to:
+            if check(cache, head, tree, what, bool(paths), False, only_build=True) != 0:
+                return 1
+            got = []
+            for name in ("giga_headless" + (".exe" if os.name == "nt" else ""), "libgiga_game.a", "libgiga_core.a"):
+                path = os.path.join(cache, "build", name)
+                if os.path.isfile(path):
+                    shutil.copy2(path, os.path.join(build_to, name))
+                    got.append(name)
+            print("green_stamp: собрано %s — %s в %s; гейты не гонялись, отметка не ставилась"
+                  % (what, ", ".join(got) or "ничего не найдено", build_to))
+            return 0 if got else 1
         if check(cache, head, tree, what, bool(paths), "--no-prints" not in flags) != 0:
             return 1
         store_headless(cache, os.path.join(cache, "build"), tree)
@@ -558,7 +601,7 @@ def main():
         write_stamp(stamps, tree, head[:9], "slice" if paths else "copy")
         print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
         if paths:
-            print("green_stamp: коммит этих же файлов на этой голове уже отмечен — второй прогон не нужен")
+            print(SLICE_NOTE)
         head_moved(head, paths)
         return 0
     finally:

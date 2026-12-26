@@ -72,6 +72,13 @@ def compare(base, new):
     return out
 
 
+def by_kind(base, new):
+    """Сколько сцен сошлось по каждому роду отпечатка: смена версии записи не прячет ту же материю."""
+    scenes = sorted(set(base) & set(new))
+    return ", ".join("%s %d из %d" % (k, sum(base[s].get(k) == new[s].get(k) for s in scenes), len(scenes))
+                     for k in KEYS + ["свернуть и поднять"])
+
+
 def table(prints):
     lines = ["сцена (этаж тиков сид) — " + " | ".join(KEYS) + " | свернуть и поднять"]
     for scene, row in prints.items():
@@ -110,6 +117,8 @@ def main():
     diff = compare(base, new)
     print("ОТПЕЧАТКИ СЦЕН: %d из %d равны%s" % (len(new) - len(diff), len(new),
                                                "" if not diff else "; отличаются: " + "; ".join(diff)))
+    if diff:
+        print("  по родам: " + by_kind(base, new))
     return 1 if diff else 0
 
 

@@ -312,7 +312,21 @@ def push_blocked(folder, commit="HEAD", base=None):
         return None
     if tree in stamped_trees(folder):
         return None
+    # Голова ушла на чужой коммит из одних документов — отметку ставит быстрая дорога, сторож зовёт её сам.
+    if tree == git_out(folder, "rev-parse", "HEAD^{tree}") and docs_stamp(folder) and tree in stamped_trees(folder):
+        return None
     return "у дерева " + (commit if commit == "HEAD" else commit[:9]) + " " + NO_STAMP
+
+
+def docs_stamp(folder):
+    """Быстрая отметка головы прибором отметки: только если разница с отмеченным деревом — одни документы
+    и STANDS.md тот же (секунды). Не успела или быстрой дороги нет — False, и пуш получает обычный отказ."""
+    tool = os.path.join(folder, "tools", "green_stamp.py")
+    try:
+        out = subprocess.run([sys.executable, "-B", tool, "--docs-only"], cwd=folder, capture_output=True, timeout=7)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0
 
 
 PUSH_VALUE_FLAGS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -595,7 +609,8 @@ def main():
         " В папке работают несколько сессий сразу: называй файлы среза поимённо "
         "(`git add -- <файлы>`, `git commit -- <файлы>`). Нужна именно эта команда — её выполняет "
         "владелец сам.")
-    sys.stderr.write("ОТКАЗ СТОРОЖА GIT (AGENTS.md, раздел 6): «%s» — %s.%s\n" % (command, reason, advice))
+    sys.stderr.write("ОТКАЗ СТОРОЖА GIT (AGENTS.md, раздел 6): «%s» — %s.%s Строка не исполнена: ни одна её "
+                     "команда не запущена.\n" % (command, reason, advice))
     return 2
 
 
