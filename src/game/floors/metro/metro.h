@@ -21,8 +21,6 @@ inline constexpr GravityRegime kMetroGravity = GravityRegime::NegZ;
 inline constexpr int kMetroGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kMetroGenVersion = 15;
-
 void metro_declare_rules(World& world, int number, std::uint32_t seed);
 
 void metro_apply_rules(World& world, int number, std::uint32_t seed);

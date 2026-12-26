@@ -35,14 +35,6 @@ static_assert(all_frames_lift_compatible(),
               "покраску стен, туман pos.xy и yaw антуража в main.cpp. "
               "Закрой весь перечень до смены фрейма.");
 
-static_assert(
-    [] {
-        for (const FloorModuleRow& r : kFloorModules)
-            if (r.genVersion < 1u) return false;
-        return true;
-    }(),
-    "every floor module declares genVersion >= 1: 0 is the pre-version save key");
-
 static std::size_t kind_row(FloorKind kind) {
     const std::size_t k = static_cast<std::size_t>(kind);
     return k >= static_cast<std::size_t>(FloorKind::Count) ? 0 : k;
@@ -66,10 +58,6 @@ void floor_declare_doors(Doors& doors, int number, FloorKind kind,
 static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,
                              std::vector<Doorway>& out) {
     return kFloorModules[kind_row(kind)].doorways(number, seed, out);
-}
-
-std::uint32_t module_gen_version(FloorKind kind) {
-    return kFloorModules[kind_row(kind)].genVersion;
 }
 
 static void stamp_lift_pillars(World& world, FloorKind kind);

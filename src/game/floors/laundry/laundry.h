@@ -18,8 +18,6 @@ namespace giga::game {
 
 inline constexpr GravityRegime kLaundryGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kLaundryGenVersion = 11;
-
 struct LaundryRect {
     int x0, y0, x1, y1;
 };

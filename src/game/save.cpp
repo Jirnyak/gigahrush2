@@ -1629,7 +1629,6 @@ static void floor_file_write(const World& w, int floorNumber, std::vector<std::u
         Writer bw(blob);
         bw.u8(key.kind);
         bw.u32(key.seed);
-        bw.u32(key.genVersion);
         // У двух тварей одной строки тела равны до байта: порядок между ними решает наименьшее звено
         std::vector<BodyState> low(e.formBodies.size());
         std::vector<bool> seen(e.formBodies.size(), false);
@@ -1777,14 +1776,12 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     std::size_t left = blobBytes;
     Reader br(p, left);
     std::uint8_t kind = 0;
-    std::uint32_t seed = 0, genVersion = 0;
-    if (left < 9) return fail(SaveError::SizeMismatch);
+    std::uint32_t seed = 0;
+    if (left < 5) return fail(SaveError::SizeMismatch);
     br.u8(kind);
     br.u32(seed);
-    br.u32(genVersion);
-    left -= 9;
-    if (expect && (kind != expect->kind || seed != expect->seed ||
-                   genVersion != expect->genVersion))
+    left -= 5;
+    if (expect && (kind != expect->kind || seed != expect->seed))
         return fail(SaveError::ModuleChanged);
     if (kind >= static_cast<std::uint8_t>(FloorKind::Count)) {
         std::fprintf(stderr,
@@ -1855,8 +1852,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     if (!validate_snapshot_blob(p + geoOff, left, snapFloor))
         return fail(SaveError::SizeMismatch);
 
-    if (genVersion != module_gen_version(static_cast<FloorKind>(kind)))
-        return fail(SaveError::ModuleChanged);
     const FloorKind fk = static_cast<FloorKind>(kind);
     floor_declare_rules(w, snapFloor, fk, seed);
     generate_floor(w, snapFloor, fk, seed);

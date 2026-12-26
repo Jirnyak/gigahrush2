@@ -18,8 +18,6 @@ namespace giga::game {
 
 inline constexpr GravityRegime kConduitGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kConduitGenVersion = 15;
-
 void conduit_declare_rules(World& world, int number, std::uint32_t seed);
 
 void conduit_apply_rules(World& world, int number, std::uint32_t seed);

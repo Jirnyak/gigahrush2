@@ -21,8 +21,6 @@ inline constexpr GravityRegime kClinic_labGravity = GravityRegime::NegZ;
 inline constexpr int kClinic_labGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kClinic_labGenVersion = 13;
-
 inline constexpr int kClinicLabGalleryZ = 9;
 inline constexpr int kClinicLabSluiceZ = 13;
 inline constexpr int kClinicLabRoofZ = 16;

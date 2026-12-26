@@ -18,8 +18,6 @@ namespace giga::game {
 
 inline constexpr GravityRegime kCollectorGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kCollectorGenVersion = 15;
-
 void collector_declare_rules(World& world, int number, std::uint32_t seed);
 
 void collector_apply_rules(World& world, int number, std::uint32_t seed);

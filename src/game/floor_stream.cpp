@@ -308,8 +308,7 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
     things.reset();
     if (const std::vector<std::uint8_t>* delta =
             deltas_ != nullptr ? deltas_->at(number) : nullptr) {
-        const FloorModuleKey key{static_cast<std::uint8_t>(kind), seed,
-                                 module_gen_version(kind)};
+        const FloorModuleKey key{static_cast<std::uint8_t>(kind), seed};
         SaveError err = SaveError::None;
         auto ents = std::make_shared<FloorEntityState>();
         restored = floor_file_read(delta->data(), delta->size(), w, &err, &key, ents.get());
@@ -594,8 +593,7 @@ void FloorStreamer::fold(LevelStack& stack, const FloorRegistry& reg, Registry& 
         !stack.valid(layer))
         return;
     fold_wait();
-    const FloorModuleKey key{static_cast<std::uint8_t>(row->kind), row->seed,
-                             module_gen_version(row->kind)};
+    const FloorModuleKey key{static_cast<std::uint8_t>(row->kind), row->seed};
     const auto t0 = std::chrono::steady_clock::now();
     fold_ = floor_fold(ecs, stack.layer(layer), layer, number, rooms, bus, witnessed, key,
                        *deltas_, leaving, tick, doors);

@@ -18,8 +18,6 @@ namespace giga::game {
 
 inline constexpr GravityRegime kSlaughterhouseGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kSlaughterhouseGenVersion = 13;
-
 void slaughterhouse_declare_rules(World& world, int number, std::uint32_t seed);
 
 void slaughterhouse_apply_rules(World& world, int number, std::uint32_t seed);
