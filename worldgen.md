@@ -7,7 +7,7 @@
 > `kFluidField` / `fluid_step` удалены). Позиционных режимов `maze`/`floors` нет;
 > [src/app/main.cpp](src/app/main.cpp) принимает только флаги (`--shot`,
 > `--frames`, `--ride`, `--floor`, `--lift`, `--no-hud`, `--no-crt`,
-> `--sound`/`--no-sound`, `--window-front`, `--prof`, `--pos`, `--yaw`, `--pitch`,
+> `--sound`/`--no-sound`, `--window-front`, `--prof`,
 > `--action`, `--mirror-verify`, `--save-dir`). Как надгробие старого
 > worldgen — док годен.
 

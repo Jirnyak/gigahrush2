@@ -181,28 +181,18 @@ GravityFrame player_frame(const SaveBridgeCtx& ctx) {
         &ctx.stack.layer(ctx.reg.get<const Transform>(ctx.player).layer).gravity());
 }
 
-void apply_custom_look(SaveBridgeCtx& ctx) {
-    const float pitch = std::clamp(ctx.customPitch, -kLookPitchLimit, kLookPitchLimit);
-    ctx.reg.emplace_or_replace<Look>(
-        ctx.player, Look{camera_forward(ctx.customYaw, pitch, player_frame(ctx))});
-}
-
 }
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
     game::world_birth(ctx.core, worldSeed);
 }
 
-void load_floor_initial(SaveBridgeCtx& ctx, int floorNo, bool applyCliPose) {
+void load_floor_initial(SaveBridgeCtx& ctx, int floorNo) {
     crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
     (void)game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc);
     if (ctx.player == entt::null) return;
     const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
     ctx.lightBridge.floor_entered();
-    if (applyCliPose && ctx.hasCustomPos)
-        (void)game::place_body_at(ctx.reg, ctx.stack.layer(l0), ctx.player,
-                                  ctx.customPos);
-    if (applyCliPose && ctx.hasCustomAng) apply_custom_look(ctx);
     upload_props(ctx, l0);
 }
 
@@ -385,7 +375,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.simAccum = 0.0f;
     ctx.triggers.init();
     ctx.fastTravel.unlock(ctx.startFloor);
-    ctx.kills = 0;
     ctx.reincarnateWanted = false;
     ctx.runStartAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
@@ -395,7 +384,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     clear_floor_state(ctx);
     ctx.loadWanted = false;
 
-    load_floor_initial(ctx, ctx.startFloor, false);
+    load_floor_initial(ctx, ctx.startFloor);
     if (ctx.reg.valid(ctx.player)) {
         ctx.activeLayer = ctx.reg.get<const Transform>(ctx.player).layer;
         draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
@@ -540,7 +529,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     const LayerId nl = ctx.activeLayer;
     ctx.lightBridge.floor_entered();
-    ctx.kills = in.kills;
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
     game::noise_clear(ctx.noiseField);

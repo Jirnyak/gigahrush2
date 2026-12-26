@@ -14,11 +14,6 @@ struct CliOptions {
     int shotStep = 0;
     int shotFloor = 0;
     bool shotFloorWanted = false;
-    bool hasCustomPos = false;
-    vec3 customPos{89.0f, 71.0f, 2.9f};
-    bool hasCustomAng = false;
-    float customYaw = 0.8f;
-    float customPitch = -0.5f;
     const char* execScript = nullptr;
     bool noCrt = false;
     bool mirrorVerify = false;

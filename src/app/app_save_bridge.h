@@ -97,11 +97,6 @@ struct SaveBridgeCtx {
     bool autoStand = false;
     const char* shotPath = nullptr;
     bool mirrorVerify = false;
-    bool hasCustomPos = false;
-    vec3 customPos{};
-    bool hasCustomAng = false;
-    float customYaw = 0.0f;
-    float customPitch = 0.0f;
 
     std::vector<std::uint32_t>& doorDirty;
     std::vector<std::uint32_t>& doorDirtyBuilt;
@@ -111,8 +106,6 @@ struct SaveBridgeCtx {
     LayerId& mediumLayer;
     CameraSeat& camera;
     CameraMatrices& lastCamMat;
-
-    std::uint32_t& kills;
 
     bool& wireClockReset;
     bool& showConsole;
@@ -143,7 +136,7 @@ struct SaveBridgeCtx {
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed);
 
-void load_floor_initial(SaveBridgeCtx& ctx, int floorNo, bool applyCliPose);
+void load_floor_initial(SaveBridgeCtx& ctx, int floorNo);
 
 void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep);
 

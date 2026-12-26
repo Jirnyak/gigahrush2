@@ -136,11 +136,6 @@ int main(int argc, char** argv) {
     giga::app::RenderFrameState renderState{};
     giga::app::LiftRideState liftRide{};
     int exitCode = 0;
-    const bool hasCustomPos = cli.hasCustomPos;
-    const vec3 customPos = cli.customPos;
-    const bool hasCustomAng = cli.hasCustomAng;
-    const float customYaw = cli.customYaw;
-    const float customPitch = cli.customPitch;
     game::ExecScript script{.rest = cli.execScript};
     bool showHud = false;
     const bool noCrt = cli.noCrt;
@@ -422,7 +417,6 @@ int main(int argc, char** argv) {
     bool runStartAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
-    std::uint32_t kills = 0;
     bool attackHeld = false;
     bool rmbHeld = false;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
@@ -480,11 +474,6 @@ int main(int argc, char** argv) {
         .autoStand = autoStand,
         .shotPath = shotPath,
         .mirrorVerify = mirrorVerify,
-        .hasCustomPos = hasCustomPos,
-        .customPos = customPos,
-        .hasCustomAng = hasCustomAng,
-        .customYaw = customYaw,
-        .customPitch = customPitch,
         .doorDirty = doorDirty,
         .doorDirtyBuilt = doorDirtyBuilt,
         .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
@@ -493,7 +482,6 @@ int main(int argc, char** argv) {
         .mediumLayer = mediumLayer,
         .camera = camera,
         .lastCamMat = lastCamMat,
-        .kills = kills,
         .wireClockReset = wireClockReset,
         .showConsole = showConsole,
         .lootEntity = lootEntity,
@@ -521,7 +509,7 @@ int main(int argc, char** argv) {
         (void)giga::app::slot_new_run(floorIo.saveSlot);
     giga::app::birth_world(saveCtx, passport.seed);
     fastTravel.unlock(startFloor);
-    giga::app::load_floor_initial(saveCtx, startFloor, true);
+    giga::app::load_floor_initial(saveCtx, startFloor);
 
     if (player == entt::null) {
         report_fatal(window, "population seeding failed to embody a player");
@@ -1065,11 +1053,6 @@ int main(int argc, char** argv) {
                 }
                 pay_shell_debt();
                 particleBridge.drain_particle_bursts(verletPass, particleBursts);
-                if (reg.valid(player)) {
-                    if (const auto* pm0 =
-                            reg.try_get<const game::PlayerMelee>(player))
-                        kills = pm0->kills;
-                }
                 const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
                 if (!reg.valid(player) || reg.any_of<game::Dead, game::Corpse>(player)) {
                     if (shotPath) {

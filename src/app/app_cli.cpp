@@ -26,17 +26,6 @@ bool parse_int_arg(const char* s, int& out) {
     return true;
 }
 
-bool parse_finite_float_arg(const char* s, float& out) {
-    if (!s || *s == '\0') return false;
-    errno = 0;
-    char* end = nullptr;
-    const float v = std::strtof(s, &end);
-    if (end == s || *end != '\0' || errno == ERANGE || !std::isfinite(v))
-        return false;
-    out = v;
-    return true;
-}
-
 }
 
 CliOptions parse_cli_args(int argc, char** argv) {
@@ -89,23 +78,6 @@ CliOptions parse_cli_args(int argc, char** argv) {
             o.profWanted = true;
             if (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-')
                 o.profPath = argv[++i];
-        } else if (a == "--pos" && i + 3 < argc) {
-            float px = 0.0f, py = 0.0f, pz = 0.0f;
-            const bool okX = parse_finite_float_arg(argv[++i], px);
-            const bool okY = parse_finite_float_arg(argv[++i], py);
-            const bool okZ = parse_finite_float_arg(argv[++i], pz);
-            if (okX && okY && okZ) {
-                o.customPos = vec3{px, py, pz};
-                o.hasCustomPos = true;
-            } else {
-                std::fprintf(stderr, "[cli] invalid --pos coordinates ignored\n");
-            }
-        } else if ((a == "--yaw" || a == "--pitch") && i + 1 < argc) {
-            float v = 0.0f;
-            if (parse_finite_float_arg(argv[++i], v)) {
-                (a == "--yaw" ? o.customYaw : o.customPitch) = v;
-                o.hasCustomAng = true;
-            }
         } else if (a == "--exec" && i + 1 < argc) {
             o.execScript = argv[++i];
         } else if (a == "--save-dir" && i + 1 < argc) {
