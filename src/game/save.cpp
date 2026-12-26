@@ -1693,7 +1693,7 @@ static void floor_file_write(const World& w, int floorNumber, std::vector<std::u
     out.reserve(kFloorHeaderWire + blob.size());
     Writer wr(out);
     wr.u32(kFloorMagic);
-    wr.u32(kFloorFileVersion);
+    wr.u32(kSaveVersion);
     wr.u32(static_cast<std::uint32_t>(blob.size()));
     wr.u32(crc32(blob.data(), blob.size()));
     wr.u32(floor_table_fingerprint());
@@ -1764,7 +1764,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     r.u32(crc);
     r.u32(tables);
     if (magic != kFloorMagic) return fail(SaveError::BadMagic);
-    if (version != kFloorFileVersion) return fail(SaveError::BadVersion);
+    if (version != kSaveVersion) return fail(SaveError::BadVersion);
     if (tables != floor_table_fingerprint()) return fail(SaveError::FloorTableChanged);
     if (blobBytes > kMaxSnapBytes) return fail(SaveError::SizeMismatch);
     if (n - kFloorHeaderWire != static_cast<std::size_t>(blobBytes))
