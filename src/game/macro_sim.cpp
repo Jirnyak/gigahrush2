@@ -30,7 +30,6 @@ constexpr std::uint32_t kSaltHair     = 0x04a17c3u;
 constexpr std::uint32_t kSaltFamily   = 0x0fa3117u;
 constexpr std::uint32_t kSaltXp       = 0x0e89031u;
 constexpr std::uint32_t kSaltGrowth   = 0x090077bu;
-constexpr std::uint32_t kSaltIncome   = 0x01c03e5u;
 
 constexpr int kReservoir = 64;
 constexpr int kSingleReservoir = 64;
@@ -173,7 +172,6 @@ private:
 
     static bool demography(MacroStep& s, Visit& v);
     static bool experience(MacroStep& s, Visit& v);
-    static bool income(MacroStep& s, Visit& v);
     static bool seek_spouse(MacroStep& s, Visit& v);
     static void marry(MacroStep& s);
     static bool seek_parent(MacroStep& s, Visit& v);
@@ -182,7 +180,6 @@ private:
     static constexpr Row kRows[] = {
         {"demography", demography, nullptr},
         {"experience", experience, nullptr},
-        {"income", income, nullptr},
         {"marriage", seek_spouse, marry},
         {"birth", seek_parent, give_birth},
     };
@@ -285,23 +282,6 @@ bool MacroStep::experience(MacroStep& s, Visit& v) {
             stochastic_round(p.liveXpPerYear * v.yearFrac, hash3(v.id, t32, kSaltXp ^ p.seed));
         const GrowthLot lot{hash3(v.id, t32, kSaltGrowth ^ p.seed), s.freePerks};
         grant_cold_xp(pool, v.id, xpGrant, v.id != s.seat ? &lot : nullptr);
-    }
-    return true;
-}
-
-bool MacroStep::income(MacroStep& s, Visit& v) {
-    NpcPool& pool = s.pool;
-    const MacroParams& p = s.params;
-    if (v.age >= static_cast<int>(kAdultAge) && p.incomePerYearRub > 0.0f) {
-        const std::uint32_t rub = stochastic_round(p.incomePerYearRub * v.yearFrac,
-                                                   hash3(v.id, s.t32, kSaltIncome ^ p.seed));
-        if (rub > 0u) {
-            const std::int64_t sum = static_cast<std::int64_t>(pool.account(v.id)) +
-                                     static_cast<std::int64_t>(rub);
-            constexpr std::int64_t kMaxAcc =
-                static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max());
-            pool.account(v.id) = static_cast<std::int32_t>(sum > kMaxAcc ? kMaxAcc : sum);
-        }
     }
     return true;
 }

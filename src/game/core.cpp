@@ -815,10 +815,8 @@ InputDeath input_death(Core& c) {
     out.cause = death_cause(f.reg, f.player, *dead);
     const NpcPool& pool = c.tower.pool;
     if (const NpcRef* nr = f.reg.try_get<const NpcRef>(f.player);
-        nr != nullptr && pool.valid(nr->id)) {
+        nr != nullptr && pool.valid(nr->id))
         out.id = nr->id;
-        out.account = pool.account(nr->id);
-    }
     body_name(f.reg, pool, f.player, out.name, sizeof out.name);
     if (out.cause == DeathCause::Body)
         body_name(f.reg, pool, dead->killer, out.killer, sizeof out.killer);
@@ -1132,7 +1130,6 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         b.sheet.psi = max_psi(b.sheet, mob_def(b.body));
         for (std::size_t s = 0; s < p.personaBagCount; ++s)
             inventory_give(b.bag, item_of_row(p.personaBag[s].row), p.personaBag[s].count);
-        b.account = p.personaAccount;
         birth_record(t.pool, id, b);
         const RpgStats& sheet = t.pool.rpg(id);
         std::uint32_t perks = 0;
@@ -1141,10 +1138,9 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         std::uint32_t cells = 0;
         for (const ItemSlot& s : t.pool.inventory(id).slots) cells += s.item != kInvalidItem;
         std::fprintf(stderr,
-                     "[pop] анкета %s → запись %u, этаж %d, уровень %u, перков %u, ячеек сумки %u, "
-                     "счёт %d\n",
+                     "[pop] анкета %s → запись %u, этаж %d, уровень %u, перков %u, ячеек сумки %u\n",
                      kPersonaIds[k], id, static_cast<int>(p.personaFloor),
-                     static_cast<unsigned>(sheet.level), perks, cells, t.pool.account(id));
+                     static_cast<unsigned>(sheet.level), perks, cells);
     }
     // по возрастанию номера этажа: от порядка посева зависят номера записей
     for (std::uint32_t i = 0; i < col.count; ++i) {

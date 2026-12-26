@@ -326,7 +326,6 @@ set(GIGA_CSV_COLUMNS
     "personas.csv:spd:LIVE:.personaAttr"
     "personas.csv:perks:LIVE:.personaPerks"
     "personas.csv:bag:LIVE:.personaBag"
-    "personas.csv:account:LIVE:.personaAccount"
     "personas.csv:note:GEN:довод строки — комментарий у строки таблицы"
     "floors.csv:number:LIVE:kFloorClaims"
     "floors.csv:module:LIVE:kFloorKindNames"

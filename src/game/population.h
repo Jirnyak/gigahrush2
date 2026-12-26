@@ -29,7 +29,6 @@ struct RecordBirth {
     RpgStats sheet{};
     PerkMask gifts{};
     Inventory bag{};
-    std::int32_t account = 0;
     const char* name = nullptr;
     const char* surname = nullptr;
 };

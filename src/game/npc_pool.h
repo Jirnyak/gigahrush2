@@ -259,8 +259,6 @@ public:
     std::uint16_t  height_mm(NpcId id) const { return heightMm_[id]; }
     RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
     const RpgStats& rpg(NpcId id) const { return rpg_[id]; }
-    std::int32_t&  account(NpcId id)       { return account_[id]; }
-    std::int32_t   account(NpcId id) const { return account_[id]; }
 
     Inventory&     inventory(NpcId id) { return inv_[id]; }
     const Inventory& inventory(NpcId id) const { return inv_[id]; }
@@ -301,7 +299,6 @@ private:
         f(p.sex_);
         f(p.hair_);
         f(p.rpg_);
-        f(p.account_);
         f(p.name_);
         f(p.surname_);
         f(p.inv_);
@@ -364,7 +361,6 @@ private:
     NpcColumn<std::uint8_t>  hair_;
     NpcColumn<std::uint16_t> heightMm_;
     NpcColumn<RpgStats>      rpg_;
-    NpcColumn<std::int32_t>  account_;
     NpcColumn<std::array<char, kNameLen>> name_;
     NpcColumn<std::array<char, kNameLen>> surname_;
     NpcColumn<Inventory> inv_;

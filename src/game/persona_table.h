@@ -20,7 +20,6 @@ struct PersonaRow {
     const char* personaSurname;
     std::uint32_t personaPerks[12];
     PersonaItem personaBag[kPersonaBagMax];
-    std::int32_t personaAccount;
     std::int16_t personaFloor;
     std::uint16_t personaFaction;
     std::uint16_t personaBrain;
@@ -36,7 +35,7 @@ struct PersonaRow {
 inline constexpr std::size_t kPersonaCount = 1;
 inline constexpr std::uint32_t kPersonaPrint = 0x75DA5005u;
 inline constexpr std::array<PersonaRow, kPersonaCount> kPersonaTable = {{
-    {"Нина", "Степанова", {0x00000000u, 0x00000000u, 0x00000000u, 0x00010000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000020u, 0x00000000u, 0x00000000u, 0x00000000u}, {{64, 2}, {424, 2}, {403, 2}, {70, 1}, {58, 1}, {40, 2}}, 165, 6, 0, 0, 2, 0, 54, 43, 2, {1, 1, 2, 3, 3, 2, 4, 1}, 6},  // mother_khrushi: мать игрока и заказчик пролога Коммуналки (GAME.md §4.3, атрибут живучесть): живёт в жилом корпусе этажа 6 до появления отдельного модуля коммуналки; лист 2 уровня (17 очков), 1 покупаемый перк плюс дарёный перк начала
+    {"Нина", "Степанова", {0x00000000u, 0x00000000u, 0x00000000u, 0x00010000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000020u, 0x00000000u, 0x00000000u, 0x00000000u}, {{64, 2}, {424, 2}, {403, 2}, {70, 1}, {58, 1}, {40, 2}}, 6, 0, 0, 2, 0, 54, 43, 2, {1, 1, 2, 3, 3, 2, 4, 1}, 6},  // mother_khrushi: мать игрока и заказчик пролога Коммуналки (GAME.md §4.3, атрибут живучесть): живёт в жилом корпусе этажа 6 до появления отдельного модуля коммуналки; лист 2 уровня (17 очков), 1 покупаемый перк плюс дарёный перк начала
 }};
 inline constexpr std::array<const char*, kPersonaCount> kPersonaIds = {{
     "mother_khrushi",

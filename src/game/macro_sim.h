@@ -34,7 +34,6 @@ struct MacroParams {
     float accidentRatePerYear = 0.004f;
     float familyRatePerYear = 0.25f;
     float liveXpPerYear = 180.0f;
-    float incomePerYearRub = 240.0f;
 };
 
 class MacroSim {

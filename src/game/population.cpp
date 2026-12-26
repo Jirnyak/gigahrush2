@@ -180,7 +180,6 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.inventory(id) = b.bag;
     for (const ItemSlot& s : b.bag.slots)
         if (s.item != kInvalidItem && s.count > 0) pool.set_bag_filled(id);
-    pool.account(id) = b.account;
     if (b.name != nullptr || b.surname != nullptr)
         pool.set_name(id, b.name, b.surname);
 }
