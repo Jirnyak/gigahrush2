@@ -206,9 +206,7 @@ void land_thing(Registry& reg, const HitSinks& s, Entity e, Entity owner, const 
         return;
     }
     if (reg.all_of<StaticPropTag>(e)) {
-        Entity burst = entt::null;
-        prop_shot(reg, e, push, h.at, *s.bus, s.particles, seed, s.world, s.dirtyCells, &burst);
-        if (burst != entt::null) arm_now(reg, burst, source);
+        prop_shot(reg, e, push, h.at, *s.bus, s.particles, seed, s.world, s.dirtyCells);
         return;
     }
     forget_holdings(reg, e);

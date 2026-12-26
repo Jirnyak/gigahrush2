@@ -17,12 +17,6 @@
 
 namespace giga::game {
 
-enum class PropFallMode : std::uint8_t {
-    SimpleFall,
-    RagdollRoll,
-    GpuHandoff
-};
-
 using giga::SubVoxelAnchor;
 
 struct Interactable {
@@ -46,7 +40,6 @@ struct AntourageBake;
 
 struct PendingDetachedProp {
     Entity entity;
-    PropFallMode mode;
     vec3 pos;
     vec3 impulse;
 };
@@ -72,8 +65,7 @@ bool interact_fits_room(InteractId id,
 bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
                ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0,
                World* world = nullptr,
-               std::vector<std::uint32_t>* dirtyCells = nullptr,
-               Entity* outBurstProp = nullptr);
+               std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 void destroy_prop(Registry& reg, World* world, Entity prop,
                   const vec3& impulse, EventBus& bus,

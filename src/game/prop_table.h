@@ -193,7 +193,7 @@ enum class PropId : std::uint16_t {
 };
 
 // POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
-// never includes render headers. fallMode is the PropFallMode ordinal.
+// never includes render headers.
 // Цвет модели без атласа — альбедо её материала (`prop_color`): своего цвета у
 // строки нет, атлас красит модель, материал — вещество.
 //
@@ -208,9 +208,9 @@ struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
     std::uint8_t  shape;            // 8  PropShape ordinal
-    std::uint8_t  fallMode;         // 9  PropFallMode ordinal
-    std::uint8_t  matId;            // 10 shell material id (materials.csv)
-    std::uint8_t  fillMatId;        // 11 filling material id (0 = hollow/none)
+    std::uint8_t  matId;            // 9  shell material id (materials.csv)
+    std::uint8_t  fillMatId;        // 10 filling material id (0 = hollow/none)
+    std::uint8_t  pad11_;           // 11 explicit padding
     std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
     std::uint16_t sizeYMm;          // 14
     std::uint16_t sizeZMm;          // 16

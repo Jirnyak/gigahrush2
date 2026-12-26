@@ -483,7 +483,7 @@ set(_giga_props_csv "${GIGA_ROOT}/data/props.csv")
 if(EXISTS "${_giga_props_csv}")
     file(STRINGS "${_giga_props_csv}" _giga_props_head LIMIT_COUNT 1 ENCODING UTF-8)
     set(_giga_props_want
-        "id,name,shape,fall_mode,mat,mass_g,size_x_m,size_y_m,size_z_m,fill_mat,fill_kg")
+        "id,name,shape,mat,mass_g,size_x_m,size_y_m,size_z_m,fill_mat,fill_kg")
     if(NOT "${_giga_props_head}" STREQUAL "${_giga_props_want}")
         list(APPEND GIGA_FAILURES
             "data/props.csv:1: шапка props.csv обязана содержать только колонки модели (`${_giga_props_want}`), получено `${_giga_props_head}` (смысл живёт в interactables.csv/lights.csv, П4г)")

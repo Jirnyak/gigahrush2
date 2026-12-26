@@ -14,7 +14,6 @@ never embed shape/emissive literals.
 
 shape is the PropShape ordinal from render/prop_mesh.h (0..28). game never
 includes render headers — the ordinal is a plain uint8 shared contract.
-fall_mode / interact are enum token names matching prop_system.h.
 color_*_e3 are fixed-point RGB x1000 (0..2000) so the table stays integral.
 """
 
@@ -38,8 +37,6 @@ VALID_SHAPES = {
 # «Формат для авторов»); порядок и габарит моделей — дверь read_prop_models каталога.
 MODEL_SHAPE = "Model"
 NO_MODEL = 0xFF
-
-FALL_MODES = {"SimpleFall": 0, "RagdollRoll": 1, "GpuHandoff": 2}
 
 MAT_CSV = os.path.join(REPO, "data", "materials.csv")
 
@@ -137,11 +134,6 @@ def main():
         if not name:
             die("%r has empty display name" % sid)
 
-        fall = (r.get("fall_mode") or "").strip()
-        if fall not in FALL_MODES:
-            die("%r: unknown fall_mode %r (want %s)"
-                % (sid, fall, ", ".join(sorted(FALL_MODES))))
-
         shape = parse_shape(r)
         mat_id = material_ref(r, "mat", mat_ids, allow_empty=False)
         if mat_id == 0:
@@ -202,17 +194,16 @@ def main():
         if fill_g > massG:
             die("%r: fill_kg %.3f kg heavier than the whole prop (mass_g %d g)"
                 % (sid, fill_g / 1000.0, massG))
-        # Layout: 2 uint32 (massG, fillG), 4 uint8 (shape, fallMode, matId,
-        # fillMatId), 3 uint16 (size*3), 2 uint8 (model, pad19_) = 20 bytes.
+        # Layout: 2 uint32 (massG, fillG), 4 uint8 (shape, matId, fillMatId,
+        # pad11_), 3 uint16 (size*3), 2 uint8 (model, pad19_) = 20 bytes.
         # Смысл (interact/verbs/craft_station) уехал в data/interactables.csv (П4б-г).
         defs.append(
             "    // [%d] %s\n"
-            "    PropDef{ %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, 0 }," % (
+            "    PropDef{ %d, %d, %d, %d, %d, 0, %d, %d, %d, %d, 0 }," % (
                 i, sid,
                 massG,
                 fill_g,
                 shape,
-                FALL_MODES[fall],
                 mat_id,
                 fill_mat_id,
                 sizes[0], sizes[1], sizes[2], model))
@@ -269,7 +260,7 @@ inline constexpr std::size_t kPropCount = %d;
 """
 
 BODY_H = """// POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
-// never includes render headers. fallMode is the PropFallMode ordinal.
+// never includes render headers.
 // Цвет модели без атласа — альбедо её материала (`prop_color`): своего цвета у
 // строки нет, атлас красит модель, материал — вещество.
 //
@@ -284,9 +275,9 @@ struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
     std::uint8_t  shape;            // 8  PropShape ordinal
-    std::uint8_t  fallMode;         // 9  PropFallMode ordinal
-    std::uint8_t  matId;            // 10 shell material id (materials.csv)
-    std::uint8_t  fillMatId;        // 11 filling material id (0 = hollow/none)
+    std::uint8_t  matId;            // 9  shell material id (materials.csv)
+    std::uint8_t  fillMatId;        // 10 filling material id (0 = hollow/none)
+    std::uint8_t  pad11_;           // 11 explicit padding
     std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
     std::uint16_t sizeYMm;          // 14
     std::uint16_t sizeZMm;          // 16

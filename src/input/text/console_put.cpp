@@ -348,13 +348,11 @@ std::uint32_t lay_things(const PutCall& c, PropId id, std::uint32_t want, Born&&
 template <class Dress>
 bool put_props_of(const PutCall& c, PropId id, Dress&& dress) {
     Registry& reg = *c.ctx.ecs;
-    const bool rolls =
-        static_cast<PropFallMode>(prop_def(id).fallMode) == PropFallMode::RagdollRoll;
     std::uint32_t loose = 0;
     std::uint32_t born = 0;
     vec3 first{};
     const std::uint32_t done = lay_things(c, id, c.count, [&](const Laid& l) {
-        const bool stands = l.held && !rolls;
+        const bool stands = l.held;
         const Entity e =
             stands ? put_prop(reg, c.layer, id, l.anchor, l.pos, l.q)
                    : spawn_prop_body(reg, c.layer, BodyState{.pos = l.pos, .q = l.q}, id, 0.0f);

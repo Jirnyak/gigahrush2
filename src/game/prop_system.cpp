@@ -23,14 +23,6 @@
 namespace giga::game {
 
 
-static PropFallMode fall_mode_from_u8(std::uint8_t v) {
-    switch (v) {
-    case 1:  return PropFallMode::RagdollRoll;
-    case 2:  return PropFallMode::GpuHandoff;
-    default: return PropFallMode::SimpleFall;
-    }
-}
-
 static bool vec3_finite(vec3 v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -125,7 +117,7 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
 }
 
 static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
-                             std::uint8_t matId, PropFallMode mode, float massKg)
+                             std::uint8_t matId, float massKg)
 {
     const float hardness = static_cast<float>(
         matId < kMatCount ? kMatHardness[matId] : 64);
@@ -134,18 +126,15 @@ static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
     // Аспект ≤ 1.25 — сфера, вытянутое — бокс: иначе стул катился бы вместо кувырка
     const float hMin = std::min({half.x, half.y, half.z});
     const float hMax = std::max({half.x, half.y, half.z});
-    if (mode == PropFallMode::RagdollRoll && hMax <= hMin * 1.25f)
+    if (hMax <= hMin * 1.25f)
         rigid_attach_sphere(reg, e, hMin, massKg, e_, mu);
     else
         rigid_attach_box(reg, e, half, massKg, e_, mu);
 }
 
-static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
-                               const vec3& impulse, const vec3& pos,
-                               EventBus& bus, const World* world)
+static void detach_single_prop(Registry& reg, Entity prop, const vec3& impulse,
+                               const vec3& pos, EventBus& bus, const World* world)
 {
-    constexpr float kSimpleFallPush = 0.5f;
-
     if (world != nullptr && world->masks().shielded_at(pos)) return;
 
     publish_supply_lost(reg, prop, bus);
@@ -174,16 +163,9 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     }
 
     const vec3 safeImpulse = vec3_finite(impulse) ? impulse : vec3{};
-    if (mode == PropFallMode::RagdollRoll) {
-        reg.emplace_or_replace<Velocity>(prop, Velocity{safeImpulse});
-    } else {
-        // Без толчка опоры срыв скорости не даёт: выдуманная скорость вбивает стоящую вещь в пол в тик срыва
-        const float iLen = length(safeImpulse);
-        reg.emplace_or_replace<Velocity>(
-            prop, Velocity{iLen > 1e-6f ? safeImpulse * (kSimpleFallPush / iLen) : vec3{}});
-    }
+    reg.emplace_or_replace<Velocity>(prop, Velocity{safeImpulse});
     const Mass* row = reg.try_get<const Mass>(prop);
-    attach_prop_form(reg, prop, half, matId, mode, row != nullptr ? row->kg : 0.0f);
+    attach_prop_form(reg, prop, half, matId, row != nullptr ? row->kg : 0.0f);
 
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
@@ -199,13 +181,10 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
 
 void prop_detach(Registry& reg, const World& world, Entity prop, EventBus& bus) {
     if (!reg.valid(prop)) return;
-    const PropFallMode mode = reg.all_of<PropFallMode>(prop)
-                                  ? reg.get<PropFallMode>(prop)
-                                  : PropFallMode::SimpleFall;
     const vec3 pos = reg.all_of<Transform>(prop)
                          ? reg.get<Transform>(prop).pos
                          : vec3{};
-    detach_single_prop(reg, prop, mode, vec3{}, pos, bus, &world);
+    detach_single_prop(reg, prop, vec3{}, pos, bus, &world);
 }
 
 namespace {
@@ -230,7 +209,7 @@ AnchorBins& anchor_bins(Registry& reg) {
 
 void rebuild_anchor_bins(Registry& reg, AnchorBins& ab) {
     ab.bins.clear();
-    auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
+    auto view = reg.view<Transform, SubVoxelAnchor>();
     for (auto entity : view) {
         const auto& a = view.get<SubVoxelAnchor>(entity);
         const auto& tr = view.get<Transform>(entity);
@@ -244,27 +223,16 @@ void rebuild_anchor_bins(Registry& reg, AnchorBins& ab) {
 
 bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
                ParticleBurstQueue* bursts, std::uint32_t seed, World* world,
-               std::vector<std::uint32_t>* dirtyCells, Entity* outBurstProp) {
+               std::vector<std::uint32_t>* dirtyCells) {
     if (!reg.valid(prop) || !reg.all_of<StaticPropTag, Transform>(prop))
         return false;
-    const PropFallMode hitMode = reg.all_of<PropFallMode>(prop)
-                                     ? reg.get<PropFallMode>(prop)
-                                     : PropFallMode::SimpleFall;
     const vec3 hitPos = reg.get<Transform>(prop).pos;
     if (const PropOf* po = reg.try_get<PropOf>(prop);
-        po && prop_valid(po->id)) {
-        const PropDef& d = prop_def(po->id);
-        if (prop_blast_mps(d) > 0.0f) {
-            if (outBurstProp != nullptr) {
-                *outBurstProp = prop;
-                return true;
-            }
-        } else if (prop_has_filling(d) || hitMode == PropFallMode::GpuHandoff) {
-            destroy_prop_at(reg, world, prop, p, at, bus, bursts, dirtyCells, seed);
-            return true;
-        }
+        po && prop_valid(po->id) && prop_has_filling(prop_def(po->id))) {
+        destroy_prop_at(reg, world, prop, p, at, bus, bursts, dirtyCells, seed);
+        return true;
     }
-    detach_single_prop(reg, prop, hitMode, vec3{}, hitPos, bus, world);
+    detach_single_prop(reg, prop, vec3{}, hitPos, bus, world);
     impulse_at(reg, prop, p, at);
     return true;
 }
@@ -288,7 +256,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
 
     AnchorBins& ab = anchor_bins(reg);
     if (ab.dirty) rebuild_anchor_bins(reg, ab);
-    auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
+    auto view = reg.view<Transform, SubVoxelAnchor>();
     std::uint32_t letGo = 0;
     for (const std::uint32_t key : dirtyKeys) {
         if (key >= kMacroCells) continue;
@@ -309,15 +277,14 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                 const vec3 n{fAxis == 0 ? fDir : 0.0f,
                              fAxis == 1 ? fDir : 0.0f,
                              fAxis == 2 ? fDir : 0.0f};
-                detached.push_back({entity, view.get<PropFallMode>(entity),
-                                    tr.pos, n});
+                detached.push_back({entity, tr.pos, n});
             });
         if (antourage != nullptr)
             letGo += antourage_anchor_step(world, *antourage, key, bursts, seed);
     }
 
     for (const auto& item : detached)
-        detach_single_prop(reg, item.entity, item.mode, item.impulse, item.pos, bus, &world);
+        detach_single_prop(reg, item.entity, item.impulse, item.pos, bus, &world);
 
     return static_cast<std::uint32_t>(detached.size()) + letGo;
 }
@@ -527,7 +494,6 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
                                                      wrap_macro(anchor.cz),
                                                      anchor.subX, anchor.subY,
                                                      anchor.subZ, anchor.face});
-    reg.emplace<PropFallMode>(prop, fall_mode_from_u8(d.fallMode));
     reg.emplace<Renderable>(prop, prop_renderable(d));
     reg.emplace<StaticPropTag>(prop);
     PropMesh mesh{};
@@ -551,7 +517,7 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
     reg.emplace<DynamicBodyTag>(e);
     reg.emplace<Transform>(e, at.pos, layer, at.q);
     reg.emplace<Velocity>(e, Velocity{vec3_finite(at.v) ? at.v : vec3{}});
-    attach_prop_form(reg, e, half, d.matId, fall_mode_from_u8(d.fallMode),
+    attach_prop_form(reg, e, half, d.matId,
                      massKg > 0.0f ? massKg : static_cast<float>(d.massG) * 0.001f);
     reg.get<RigidBody>(e).w = vec3_finite(at.w) ? at.w : vec3{};
     reg.emplace<AABB>(e, AABB{half});
