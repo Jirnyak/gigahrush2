@@ -16,8 +16,6 @@ layout(location = 4) in vec3  inColor;
 layout(location = 5) in uint  inMat;
 // слот статик-таблицы света навеса; 0xFFFF — нет
 layout(location = 6) in uint  inLightSlot;
-// per-instance flags bitfield
-layout(location = 7) in uint  inFlags;
 // per-instance local scale (before inRot)
 layout(location = 9) in vec3  inScale;
 // per-vertex atlas uv (models and procedural shapes)
@@ -44,7 +42,6 @@ layout(location = 2) out vec3  vWorldPos;
 layout(location = 3) out float vAo;
 layout(location = 4) flat out uint  vMat;
 layout(location = 5) flat out uint  vLightSlot;
-layout(location = 6) flat out uint  vFlags;
 layout(location = 7) out vec3  vObjPos;
 layout(location = 11) flat out vec4 vRot;
 // атлас части модели (И5в)
@@ -77,7 +74,6 @@ void main() {
     vAo        = 1.0;
     vMat       = inMat;
     vLightSlot = inLightSlot;
-    vFlags     = inFlags;
     vUv        = inUv;
     vSeed      = inSeed;
     vLook      = inLook;

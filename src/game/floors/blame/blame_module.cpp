@@ -751,14 +751,14 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       wrap_macro(cxMid + 1), cy, cageZ0,
                                       upFace, anchor_face_pack(0, -1),
                                       PropId::Workbench,
-                                      interact_row("workbench"),
+                                      kNoInteract,
                                       kNoLight) != entt::null)
                     ++placed;
                 if (bl_try_stand_prop(reg, world, layer, occupied,
                                       wrap_macro(cxMid + 1),
                                       wrap_macro(cy + 1), cageZ0, upFace,
                                       anchor_face_pack(0, -1), PropId::Lathe,
-                                      interact_row("lathe"),
+                                      kNoInteract,
                                       kNoLight) != entt::null)
                     ++placed;
                 if (bl_try_stand_prop(reg, world, layer, occupied,
@@ -766,7 +766,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       wrap_macro(cy + 1), cageZ0, upFace,
                                       anchor_face_pack(0, -1),
                                       PropId::Terminal,
-                                      interact_row("terminal"),
+                                      kNoInteract,
                                       light_row("terminal")) != entt::null) {
                     ++placed;
                 }
@@ -784,14 +784,14 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                       wrap_macro(cxMid + 1), cy, cageZ0,
                                       upFace, anchor_face_pack(0, -1),
                                       PropId::Workbench,
-                                      interact_row("workbench"),
+                                      kNoInteract,
                                       kNoLight) != entt::null)
                     ++placed;
                 if (bl_try_stand_prop(reg, world, layer, occupied,
                                       wrap_macro(cxMid + 1),
                                       wrap_macro(cy + 1), cageZ0, upFace,
                                       anchor_face_pack(0, -1), PropId::Lathe,
-                                      interact_row("lathe"),
+                                      kNoInteract,
                                       kNoLight) != entt::null)
                     ++placed;
                 if (bl_try_stand_prop(reg, world, layer, occupied,
@@ -1019,7 +1019,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 if (bl_try_stand_prop(reg, world, layer, occupied, midX,
                                       wrap_macro(y0), wrap_macro(floorCz),
                                       upFace, anchor_face_pack(1, +1),
-                                      PropId::Terminal, interact_row("terminal"),
+                                      PropId::Terminal, kNoInteract,
                                       light_row("terminal")) != entt::null)
                     ++placed;
             }
@@ -1342,27 +1342,27 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     bl_cell_has_doorway(grid, sslot.ax, sslot.ay, cz))
                     continue;
                 PropId pid = PropId::Terminal;
-                InteractId iid = interact_row("terminal");
+                InteractId iid = kNoInteract;
                 LightId lid = light_row("terminal");
                 switch ((rh >> 9) % 8u) {
                     case 0u:
                         pid = PropId::Terminal;
-                        iid = interact_row("terminal");
+                        iid = kNoInteract;
                         lid = light_row("terminal");
                         break;
                     case 1u:
                         pid = PropId::Terminal;
-                        iid = interact_row("terminal");
+                        iid = kNoInteract;
                         lid = light_row("terminal");
                         break;
                     case 2u:
                         pid = PropId::Workbench;
-                        iid = interact_row("workbench");
+                        iid = kNoInteract;
                         lid = kNoLight;
                         break;
                     case 3u:
                         pid = PropId::Lathe;
-                        iid = interact_row("lathe");
+                        iid = kNoInteract;
                         lid = kNoLight;
                         break;
                     case 4u:
@@ -1372,7 +1372,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         break;
                     case 5u:
                         pid = PropId::LabBench;
-                        iid = interact_row("lab_bench");
+                        iid = kNoInteract;
                         lid = kNoLight;
                         break;
                     case 6u:
@@ -1721,11 +1721,11 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     switch ((h >> 5) % 9u) {
                         case 0u:
                             pid = PropId::Workbench;
-                            iid = interact_row("workbench");
+                            iid = kNoInteract;
                             break;
                         case 1u:
                             pid = PropId::Lathe;
-                            iid = interact_row("lathe");
+                            iid = kNoInteract;
                             break;
                         case 2u:
                             pid = PropId::Bench;

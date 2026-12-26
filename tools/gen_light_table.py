@@ -15,7 +15,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "lights.csv")
 OUT_H = os.path.join(REPO, "src", "game", "light_table.h")
-FLICKER_H = os.path.join(REPO, "src", "game", "flicker.h")
+FLICKER_H = os.path.join(REPO, "src", "app", "flicker.h")
 
 
 def die(msg):
@@ -35,8 +35,8 @@ def flicker_profiles():
         if init.strip() and int(init.strip(), 0) != i:
             die("FlickerProfile::%s = %s breaks the 0..N order" % (name.strip(), init.strip()))
         out[name.strip().lower()] = i
-    if not out or max(out.values()) > 7:
-        die("FlickerProfile must have 1..8 members (3 bits of the prop mesh flags)")
+    if not out or max(out.values()) > 255:
+        die("FlickerProfile must have 1..256 members (the column is one byte)")
     return out
 
 
@@ -121,7 +121,7 @@ struct LightDef {
     std::uint16_t colorGE3;    // 6
     std::uint16_t colorBE3;    // 8
     std::uint8_t  coneDeg;     // 10 полуугол, 0 = омни
-    std::uint8_t  flicker;     // 11 FlickerProfile ([game/flicker.h])
+    std::uint8_t  flicker;     // 11 номер кривой мерцания: смысл числу даёт вид
 };
 static_assert(sizeof(LightDef) == 12 && alignof(LightDef) == 2 &&
               std::is_trivially_copyable_v<LightDef>,

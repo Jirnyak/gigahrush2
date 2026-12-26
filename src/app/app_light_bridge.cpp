@@ -4,13 +4,13 @@
 #include <cmath>
 #include <cstdio>
 
+#include "app/flicker.h"
 #include "app/settings_ui.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"
 #include "game/body_const.h"
 #include "game/combat.h"
-#include "game/flicker.h"
 #include "game/geom_writer.h"
 #include "game/light_table.h"
 #include "game/prop_light.h"
@@ -99,8 +99,8 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             h.level *
             (safeNoFlicker
                  ? 1.0f
-                 : game::flicker_factor(
-                       static_cast<game::FlickerProfile>(h.flicker), h.seed,
+                 : flicker_factor(
+                       static_cast<FlickerProfile>(h.flicker), h.seed,
                        timeSec));
         const bool isSpot = h.cosOuter > -1.5f;
         const std::uint8_t tier = isSpot ? 0u : 1u;
@@ -125,8 +125,8 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             static_cast<float>(ld.intensityE3) * 0.001f *
             (safeNoFlicker
                  ? 1.0f
-                 : game::flicker_factor(
-                       static_cast<game::FlickerProfile>(ld.flicker),
+                 : flicker_factor(
+                       static_cast<FlickerProfile>(ld.flicker),
                        static_cast<std::uint32_t>(entt::to_integral(e)), timeSec));
         const std::uint64_t key =
             (1ull << 56u) | (1ull << 48u) |
@@ -197,15 +197,14 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 pl.slot < lampTable.level.size()) {
                 const float baseLevel = lampTable.level[pl.slot];
                 float intensity = baseLevel;
-                const auto prof = static_cast<game::FlickerProfile>(pl.flicker);
+                const auto prof = static_cast<FlickerProfile>(pl.flicker);
                 if (!safeNoFlicker && baseLevel > gpu::kTombstoneIntensity &&
-                    prof != game::FlickerProfile::None &&
-                    prof != game::FlickerProfile::Crt) {
+                    prof != FlickerProfile::None) {
                     const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
                     float d2 = 0.0f;
                     if (light_reaches_view(pos, pl.radiusM, d2)) {
                         intensity =
-                            baseLevel * game::flicker_factor(prof, pl.slot, timeSec);
+                            baseLevel * flicker_factor(prof, pl.slot, timeSec);
                     }
                 }
                 grid.set_static_intensity(pl.slot, intensity);
@@ -218,8 +217,8 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             const float flicker =
                 safeNoFlicker
                     ? 1.0f
-                    : game::flicker_factor(
-                          static_cast<game::FlickerProfile>(pl.flicker),
+                    : flicker_factor(
+                          static_cast<FlickerProfile>(pl.flicker),
                           static_cast<std::uint32_t>(entt::to_integral(e)), timeSec);
             const std::uint8_t tier = 2u;
             const std::uint64_t key =

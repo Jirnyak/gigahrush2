@@ -99,12 +99,6 @@ void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
     giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
 }
 
-// У станков действия нет, пока ремесло не станет модулем программы: клавишу им не обещают
-bool station(game::InteractKind k) {
-    return k == game::InteractKind::Terminal || k == game::InteractKind::Workbench ||
-           k == game::InteractKind::Lathe || k == game::InteractKind::LabBench;
-}
-
 void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     char interactBuf[256] = {};
     HudContext hctx;
@@ -127,8 +121,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
                 std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s (нужен: %s)",
                               bind_key_name(ctx.binds, "interact"), what,
                               game::item_name(need));
-            else if (station(ctx.focus.kind))
-                std::snprintf(interactBuf, sizeof interactBuf, "%s", what);
             else
                 std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
                               bind_key_name(ctx.binds, "interact"), what);

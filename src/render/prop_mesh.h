@@ -31,7 +31,7 @@ struct PropInstance {
     // display-referred RGB (prop.frag gamma-expands it)
     vec3    color;
     uint8_t matId = 0;
-    uint8_t flags = 0;
+    uint8_t pad = 0;
     std::uint16_t lightSlot = kNoGlowSlot;
     vec3    scale{1.0f, 1.0f, 1.0f};
     // Биты 0..15 — слой атласа (0 = красить color), 16..23 — фракция, 24..31 — возраст
@@ -40,7 +40,7 @@ struct PropInstance {
 static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
 static_assert(offsetof(PropInstance, origin) == 0 && offsetof(PropInstance, seed) == 12 &&
                   offsetof(PropInstance, rot) == 16 && offsetof(PropInstance, color) == 32 &&
-                  offsetof(PropInstance, matId) == 44 && offsetof(PropInstance, flags) == 45 &&
+                  offsetof(PropInstance, matId) == 44 && offsetof(PropInstance, pad) == 45 &&
                   offsetof(PropInstance, lightSlot) == 46 &&
                   offsetof(PropInstance, scale) == 48 && offsetof(PropInstance, look) == 60,
               "PropInstance — четыре vec4 std430, поле в поле как в cull.comp");

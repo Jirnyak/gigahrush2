@@ -30,7 +30,7 @@ struct LightDef {
     std::uint16_t colorGE3;    // 6
     std::uint16_t colorBE3;    // 8
     std::uint8_t  coneDeg;     // 10 полуугол, 0 = омни
-    std::uint8_t  flicker;     // 11 FlickerProfile ([game/flicker.h])
+    std::uint8_t  flicker;     // 11 номер кривой мерцания: смысл числу даёт вид
 };
 static_assert(sizeof(LightDef) == 12 && alignof(LightDef) == 2 &&
               std::is_trivially_copyable_v<LightDef>,
@@ -38,7 +38,7 @@ static_assert(sizeof(LightDef) == 12 && alignof(LightDef) == 2 &&
 
 inline constexpr std::array<LightDef, kLightCount> kLightTable = {{
     // [0] terminal
-    LightDef{ 3600, 550, 260, 520, 440, 0, 4 },
+    LightDef{ 3600, 550, 260, 520, 440, 0, 0 },
     // [1] bare_bulb
     LightDef{ 11500, 1950, 1000, 760, 420, 0, 1 },
     // [2] flood_lamp

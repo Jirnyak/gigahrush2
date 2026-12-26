@@ -1,5 +1,5 @@
 id,color_r_e3,color_g_e3,color_b_e3,radius_mm,intensity_e3,cone_deg,flicker,note
-terminal,260,520,440,3600,550,0,crt,экран сетевого терминала
+terminal,260,520,440,3600,550,0,none,экран сетевого терминала
 bare_bulb,1000,760,420,11500,1950,0,mains,лампочка Ильича
 flood_lamp,1000,820,560,22000,3200,0,mains,потолочный прожектор
 padic_stair_bulb,1000,860,540,11000,1650,0,mains,лампочка лестничной клетки падика

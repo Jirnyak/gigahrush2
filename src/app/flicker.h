@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace giga::game {
+namespace giga::app {
 
 enum class FlickerProfile : std::uint8_t {
     None  = 0,
@@ -12,8 +12,6 @@ enum class FlickerProfile : std::uint8_t {
     // электрический треск: стохастика 22 Гц + гул
     Arc   = 2,
     Pulse = 3,
-    // свет ровный; анимация экрана — поверхностная (prop.frag)
-    Crt   = 4,
 };
 
 inline float flicker_hash11(float p) {

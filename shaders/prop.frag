@@ -7,7 +7,6 @@ layout(location = 2) in vec3  vWorldPos;
 layout(location = 3) in float vAo;
 layout(location = 4) flat in uint vMat;
 layout(location = 5) flat in uint  vLightSlot;
-layout(location = 6) flat in uint  vFlags;
 layout(location = 7) in vec3  vObjPos;
 layout(location = 11) flat in vec4 vRot;
 // атлас части модели (И5в)
@@ -24,7 +23,6 @@ layout(location = 10) flat in uint vLook;
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
 #include "volumetric_fog.glsl"
-#include "flicker.glsl"
 #include "body_look.glsl"
 #include "look_palette.glsl"
 
@@ -43,27 +41,13 @@ layout(push_constant) uniform Push {
 
 layout(location = 0) out vec4 outColor;
 
-float crt_screen(float timeSec, bool safeNoFlicker) {
-    if (safeNoFlicker) {
-        float scanline = sin(vWorldPos.y * 120.0) * 0.12 + 0.88;
-        return scanline + 0.25;
-    }
-    float scanline = sin(vWorldPos.y * 120.0 + timeSec * 15.0) * 0.20 + 0.80;
-    float staticNoise = flicker_hash11(floor(vWorldPos.y * 80.0) + floor(timeSec * 35.0)) * 0.25;
-    float oscD = fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0));
-    float oscWave = exp(-180.0 * oscD * oscD);
-    return scanline + staticNoise + oscWave * 2.5;
-}
-
 // Прежнее свечение уличного фонаря к силе его света: 1.57 / 2.6
 const float kLampGlow = 0.6;
 
-vec3 lamp_glow(float timeSec, bool safeNoFlicker) {
+vec3 lamp_glow() {
     if (vLightSlot == 0xFFFFu || vLightSlot >= uPointLightCount) return vec3(0.0);
     vec4 ci = uPointLights[vLightSlot].colorIntensity;
-    vec3 glow = ci.rgb * ci.w * kLampGlow;
-    if ((vFlags & 7u) == GIGA_FLICKER_CRT) glow *= crt_screen(timeSec, safeNoFlicker);
-    return glow;
+    return ci.rgb * ci.w * kLampGlow;
 }
 
 float look_hash01(uint seed, uint salt) {
@@ -189,10 +173,7 @@ void main() {
     irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
     vec3 lit = albedo * irr + directSpec * aoDirect;
 
-    float timeSec = pc.torus.w;
-    bool safeNoFlicker = fog_safe_no_flicker(pc.fog.w);
-
-    lit += lamp_glow(timeSec, safeNoFlicker);
+    lit += lamp_glow();
 
     if ((skip & kSkipMeshMed) == 0u)
         lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos), amb);

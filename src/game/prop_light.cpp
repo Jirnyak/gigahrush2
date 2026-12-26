@@ -16,7 +16,6 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     pl.color     = light_color(ld);
     pl.radiusM   = static_cast<float>(ld.radiusMm) * 0.001f;
     pl.intensity = static_cast<float>(ld.intensityE3) * 0.001f;
-    pl.coneDeg   = ld.coneDeg;
     pl.flicker   = ld.flicker;
     pl.lightId   = static_cast<std::uint16_t>(id);
     if (const auto* pm = reg.try_get<const PropMesh>(prop)) pl.dropM = pm->scale.z * 0.5f;
@@ -139,10 +138,7 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         inst.rot       = tr.q;
         inst.scale     = mesh.scale;
         inst.matId     = mesh.matId;
-        if (const auto* pl = reg.try_get<const PropLight>(e)) {
-            inst.flags = pl->flicker;
-            inst.lightSlot = pl->slot;
-        }
+        if (const auto* pl = reg.try_get<const PropLight>(e)) inst.lightSlot = pl->slot;
         if (const auto* r = reg.try_get<const Renderable>(e)) {
             inst.color = r->color;
             inst.mesh = r->mesh;

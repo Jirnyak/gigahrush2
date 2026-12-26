@@ -16,25 +16,21 @@ namespace giga::game {
 // Closed behavior kinds. Meaning rows in data/interactables.csv
 // pick one kind from this vocabulary and carry prompt/verbs/poseNode.
 enum class InteractKind : std::uint8_t {
-    Terminal = 0,
-    Corpse = 1,
-    Loot = 2,
-    Crate = 3,
-    Switch = 4,
-    LiftPanel = 5,
-    Workbench = 6,
-    Lathe = 7,
-    LabBench = 8,
-    Serve = 9,
+    Corpse = 0,
+    Loot = 1,
+    Crate = 2,
+    Switch = 3,
+    LiftPanel = 4,
+    Serve = 5,
     Count
 };
 
-inline constexpr std::uint8_t kInteractKindCount = 10u;
+inline constexpr std::uint8_t kInteractKindCount = 6u;
 
 // Meaning rows — GENERATED in CSV order.
 enum class InteractId : std::uint16_t {};
 
-inline constexpr std::uint16_t kInteractCount = 24u;
+inline constexpr std::uint16_t kInteractCount = 20u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 
@@ -49,15 +45,11 @@ struct InteractDef {
 
 extern const std::array<InteractDef, kInteractCount> kInteractTable;
 inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
-    "terminal",
     "corpse",
     "loot",
     "crate",
     "lift_call",
     "lift_panel",
-    "workbench",
-    "lathe",
-    "lab_bench",
     "serve",
     "kitchen_stove",
     "kitchen_table",

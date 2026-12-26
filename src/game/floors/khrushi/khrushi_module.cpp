@@ -1036,7 +1036,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             reg, world, layer, tx, ty, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::Terminal);
                         te != entt::null) {
-                        attach_prop_interact(reg, te, interact_row("terminal"));
                         attach_prop_light(reg, te, light_row("terminal"));
                         courtUsed.push_back(tci);
                         ++count;
@@ -1053,7 +1052,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             reg, world, layer, bx, by, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::Lathe);
                         be != entt::null) {
-                        attach_prop_interact(reg, be, interact_row("lathe"));
                         courtUsed.push_back(bci);
                         ++count;
                     }
@@ -1069,7 +1067,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             reg, world, layer, wx, wy, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, +1), PropId::Workbench);
                         we != entt::null) {
-                        attach_prop_interact(reg, we, interact_row("workbench"));
                         courtUsed.push_back(wci);
                         ++count;
                     }
@@ -1748,7 +1745,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 switch ((di >> 1) & 3u) {
                     case 0u:
                         spid = PropId::Terminal;
-                        siid = interact_row("terminal");
+                        siid = kNoInteract;
                         slid = light_row("terminal");
                         break;
                     case 1u:
@@ -1757,19 +1754,19 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         break;
                     case 2u:
                         spid = PropId::Terminal;
-                        siid = interact_row("terminal");
+                        siid = kNoInteract;
                         slid = light_row("terminal");
                         break;
                     default:
                         spid = PropId::Workbench;
-                        siid = interact_row("workbench");
+                        siid = kNoInteract;
                         break;
                 }
                 if (const Entity se = kh_stand(
                         reg, world, layer, uaX, uaY, kKhrushiSlabZ, upFace,
                         wallFace, spid);
                     se != entt::null) {
-                    attach_prop_interact(reg, se, siid);
+                    if (siid != kNoInteract) attach_prop_interact(reg, se, siid);
                     if (slid != kNoLight) attach_prop_light(reg, se, slid);
                     courtUsed.push_back(uci);
                     ++count;
@@ -2058,7 +2055,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             id, rboxes[0], floorCz, sff, hFloor, pl, ch,
                             PropId::Workbench, 1.526f, 0.662f, 0.955f);
                         ew != entt::null) {
-                        attach_prop_interact(reg, ew, interact_row("workbench"));
                         ++count;
                     }
                 } else {
@@ -2066,7 +2062,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                             id, rboxes[0], floorCz, sff, hFloor, pl, ch,
                             PropId::Terminal, 0.880f, 0.480f, 1.380f);
                         et != entt::null) {
-                        attach_prop_interact(reg, et, interact_row("terminal"));
                         attach_prop_light(reg, et, light_row("terminal"));
                         ++count;
                     }

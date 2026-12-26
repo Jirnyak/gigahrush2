@@ -755,7 +755,6 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 reg, world, layer, wbx, wby, attFloor, upFace,
                 anchor_face_pack(1, -1), PropId::Workbench);
             if (wb != entt::null) {
-                attach_prop_interact(reg, wb, interact_row("workbench"));
                 ++count;
             }
         }
@@ -1186,16 +1185,16 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         FurniturePair primary{PropId::WoodBox, kNoInteract};
         switch (kind) {
             case 0u:
-                primary = FurniturePair{PropId::Workbench, interact_row("workbench")};
+                primary = FurniturePair{PropId::Workbench, kNoInteract};
                 break;
             case 1u:
-                primary = FurniturePair{PropId::LabBench, interact_row("lab_bench")};
+                primary = FurniturePair{PropId::LabBench, kNoInteract};
                 break;
             case 2u:
-                primary = FurniturePair{PropId::Terminal, interact_row("terminal")};
+                primary = FurniturePair{PropId::Terminal, kNoInteract};
                 break;
             case 3u:
-                primary = FurniturePair{PropId::Terminal, interact_row("terminal")};
+                primary = FurniturePair{PropId::Terminal, kNoInteract};
                 break;
             case 4u:
                 primary = (rh & 16u) == 0u

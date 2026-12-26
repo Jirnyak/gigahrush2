@@ -30,15 +30,11 @@ EXPECTED_COLS = ["id", "kind", "prompt", "verbs", "actions",
 INTERACT_ACTS_MAX = 2
 
 INTERACT_KINDS = (
-    "Terminal",
     "Corpse",
     "Loot",
     "Crate",
     "Switch",
     "LiftPanel",
-    "Workbench",
-    "Lathe",
-    "LabBench",
     "Serve",
 )
 KIND_ORD = {name: i for i, name in enumerate(INTERACT_KINDS)}

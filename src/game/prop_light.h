@@ -22,9 +22,6 @@ struct PropLight {
     float intensity = 0.0f;
     float dropM     = 0.0f;
     std::uint32_t slot = kNoLightSlot;
-    // полуугол, 0 = омни
-    std::uint8_t coneDeg = 0;
-    // FlickerProfile ordinal
     std::uint8_t flicker = 0;
     std::uint16_t lightId = kNoLightId;
 };
@@ -37,7 +34,6 @@ struct PropMeshInstance {
     vec3         color{0.8f, 0.8f, 0.8f};
     vec3         scale{1.0f, 1.0f, 1.0f};
     std::uint8_t matId     = 0;
-    std::uint8_t flags     = 0;
     std::uint32_t lightSlot = kNoLightSlot;
 };
 

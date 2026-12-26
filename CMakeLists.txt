@@ -473,11 +473,6 @@ if(NOT _giga_colour_h MATCHES "kDisplayGamma = ([0-9.]+)f")
     message(FATAL_ERROR "cannot parse kDisplayGamma out of src/core/colour.h.")
 endif()
 set(_giga_gamma ${CMAKE_MATCH_1})
-file(READ ${CMAKE_SOURCE_DIR}/src/game/flicker.h _giga_flicker_h)
-if(NOT _giga_flicker_h MATCHES "Crt += ([0-9]+)")
-    message(FATAL_ERROR "cannot parse FlickerProfile::Crt out of src/game/flicker.h.")
-endif()
-set(_giga_flicker_crt ${CMAKE_MATCH_1})
 set(_giga_shader_defs
     -DGIGA_GAMMA=${_giga_gamma}
     -DGIGA_MEDIUM_RB_SLOTS=${_giga_medium_rb_slots}
@@ -490,8 +485,7 @@ set(_giga_shader_defs
     -DGIGA_LIGHT_GRID_CELL=${_giga_lgrid_cell}
     -DGIGA_LIGHT_CELL_BYTES=${_giga_lgrid_cell_bytes}
     -DGIGA_LAMP_DILATED_BIT=${_giga_lamp_dilated_bit}u
-    -DGIGA_LIGHT_FULLRES_K=${_giga_fullres_k}u
-    -DGIGA_FLICKER_CRT=${_giga_flicker_crt}u)
+    -DGIGA_LIGHT_FULLRES_K=${_giga_fullres_k}u)
 # Editing ANY header parsed above must re-run configure, or the -D values go
 # stale while the build stays green.
 #
@@ -509,8 +503,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/render/gpu_light_grid.h
     ${CMAKE_SOURCE_DIR}/src/render/gpu_medium_pass.h
     ${CMAKE_SOURCE_DIR}/src/game/light_vis_bake.h
-    ${CMAKE_SOURCE_DIR}/src/core/colour.h
-    ${CMAKE_SOURCE_DIR}/src/game/flicker.h)
+    ${CMAKE_SOURCE_DIR}/src/core/colour.h)
 set(_giga_spv_dir ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${_giga_spv_dir})
 set(_giga_spv_files "")
@@ -520,7 +513,7 @@ set(_giga_spv_files "")
 # leaves the stale .spv in place, and the change looks like it did nothing. Kept an
 # explicit list rather than a GLOB — a stray .glsl should not silently start forcing
 # every shader to recompile.
-set(_giga_glsl_includes ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl ${CMAKE_SOURCE_DIR}/shaders/material_look.glsl ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl ${CMAKE_SOURCE_DIR}/shaders/volumetric_fog.glsl ${CMAKE_SOURCE_DIR}/shaders/flicker.glsl ${CMAKE_SOURCE_DIR}/shaders/shadow_march.glsl ${CMAKE_SOURCE_DIR}/shaders/eye_medium.glsl ${CMAKE_SOURCE_DIR}/shaders/body_look.glsl ${CMAKE_SOURCE_DIR}/shaders/look_palette.glsl)
+set(_giga_glsl_includes ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl ${CMAKE_SOURCE_DIR}/shaders/material_look.glsl ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl ${CMAKE_SOURCE_DIR}/shaders/volumetric_fog.glsl ${CMAKE_SOURCE_DIR}/shaders/shadow_march.glsl ${CMAKE_SOURCE_DIR}/shaders/eye_medium.glsl ${CMAKE_SOURCE_DIR}/shaders/body_look.glsl ${CMAKE_SOURCE_DIR}/shaders/look_palette.glsl)
 foreach(_sh prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag particle.vert particle.frag shard.vert shard.frag post_pass.vert post_pass.frag)
     # raymarch.frag — потребитель полурезного света (сэмплит полупасс вместо
     # собственного surface_light); производитель — raymarch_light ниже.

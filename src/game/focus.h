@@ -15,7 +15,7 @@ namespace giga::game {
 
 struct Focus {
     Entity entity = entt::null;
-    InteractKind kind = InteractKind::Terminal;
+    InteractKind kind{};
     vec3 pos{0.0f, 0.0f, 0.0f};
     float dist = 0.0f;
     bool valid() const { return entity != entt::null; }

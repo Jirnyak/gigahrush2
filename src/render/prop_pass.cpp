@@ -625,7 +625,7 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     bindings[1].stride    = sizeof(PropInstance);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    VkVertexInputAttributeDescription attrs[12]{};
+    VkVertexInputAttributeDescription attrs[11]{};
     attrs[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   pos)};
     attrs[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   normal)};
     attrs[2] = {2, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, origin)};
@@ -633,17 +633,16 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     attrs[4] = {4, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, color)};
     attrs[5] = {5, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, matId)};
     attrs[6] = {6, 1, VK_FORMAT_R16_UINT,          offsetof(PropInstance, lightSlot)};
-    attrs[7] = {7, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, flags)};
-    attrs[8] = {9, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, scale)};
-    attrs[9] = {10, 0, VK_FORMAT_R32G32_SFLOAT,   offsetof(PropVertex,   uv)};
-    attrs[10] = {11, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, seed)};
-    attrs[11] = {12, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, look)};
+    attrs[7] = {9, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, scale)};
+    attrs[8] = {10, 0, VK_FORMAT_R32G32_SFLOAT,   offsetof(PropVertex,   uv)};
+    attrs[9] = {11, 1, VK_FORMAT_R32_UINT,        offsetof(PropInstance, seed)};
+    attrs[10] = {12, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, look)};
 
     VkPipelineVertexInputStateCreateInfo vi{};
     vi.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vi.vertexBindingDescriptionCount   = 2;
     vi.pVertexBindingDescriptions      = bindings;
-    vi.vertexAttributeDescriptionCount = 12;
+    vi.vertexAttributeDescriptionCount = 11;
     vi.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo ia{};

@@ -80,7 +80,6 @@ void ParticleBridgeState::merge_ecs_prop_meshes(const Registry& reg, LayerId lay
         pi.color = m.color;
         pi.scale = m.scale;
         pi.matId = m.matId;
-        pi.flags = m.flags;
         pi.look = m.layer;
         pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
                            ? static_cast<std::uint16_t>(m.lightSlot)
