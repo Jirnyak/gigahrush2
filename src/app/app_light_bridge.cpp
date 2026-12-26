@@ -91,8 +91,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             pos, radiusM, color, intensity, dir, cosOuter, sc, key, tier});
     };
 
-    for (std::size_t hi = 0; hi < lampTable.hands.size(); ++hi) {
-        const game::HandLamp& h = lampTable.hands[hi];
+    for (const game::HandLamp& h : lampTable.hands) {
         float d2 = 0.0f;
         if (!light_reaches_view(h.pos, h.radiusM, d2)) continue;
         const float intensity =
@@ -105,33 +104,10 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
         const bool isSpot = h.cosOuter > -1.5f;
         const std::uint8_t tier = isSpot ? 0u : 1u;
         const std::uint64_t key =
-            (static_cast<std::uint64_t>(tier) << 56u) |
-            (static_cast<std::uint64_t>(hi) & 0xFFFFFFFFu);
+            (static_cast<std::uint64_t>(tier) << 56u) | static_cast<std::uint64_t>(h.seed);
         push_dyn(tier, key, h.pos, h.radiusM, h.color, intensity, d2,
                  isSpot ? h.dir : vec3{0.0f, 0.0f, 1.0f},
                  isSpot ? h.cosOuter : -2.0f);
-    }
-
-    for (auto e : reg.view<const game::Projectile, const Transform>()) {
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != activeLayer) continue;
-        const game::Projectile& proj = reg.get<const game::Projectile>(e);
-        if (proj.ttlMs == 0 || !game::light_valid(proj.light)) continue;
-        const game::LightDef& ld = game::light_def(proj.light);
-        const float radiusM = static_cast<float>(ld.radiusMm) * 0.001f;
-        float d2 = 0.0f;
-        if (!light_reaches_view(tr.pos, radiusM, d2)) continue;
-        const float intensity =
-            static_cast<float>(ld.intensityE3) * 0.001f *
-            (safeNoFlicker
-                 ? 1.0f
-                 : flicker_factor(
-                       static_cast<FlickerProfile>(ld.flicker),
-                       static_cast<std::uint32_t>(entt::to_integral(e)), timeSec));
-        const std::uint64_t key =
-            (1ull << 56u) | (1ull << 48u) |
-            static_cast<std::uint64_t>(entt::to_integral(e));
-        push_dyn(1u, key, tr.pos, radiusM, game::light_color(ld), intensity, d2);
     }
 
     if (simTick > 0u) {
@@ -193,39 +169,18 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             const Transform& tr = lampView.get<const Transform>(e);
             if (tr.layer != activeLayer) continue;
             const game::PropLight& pl = lampView.get<const game::PropLight>(e);
-            if (reg.all_of<game::StaticPropTag>(e) &&
-                pl.slot < lampTable.level.size()) {
-                const float baseLevel = lampTable.level[pl.slot];
-                float intensity = baseLevel;
-                const auto prof = static_cast<FlickerProfile>(pl.flicker);
-                if (!safeNoFlicker && baseLevel > gpu::kTombstoneIntensity &&
-                    prof != FlickerProfile::None) {
-                    const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
-                    float d2 = 0.0f;
-                    if (light_reaches_view(pos, pl.radiusM, d2)) {
-                        intensity =
-                            baseLevel * flicker_factor(prof, pl.slot, timeSec);
-                    }
-                }
-                grid.set_static_intensity(pl.slot, intensity);
-                continue;
+            if (!reg.all_of<game::StaticPropTag>(e) || pl.slot >= lampTable.level.size()) continue;
+            const float baseLevel = lampTable.level[pl.slot];
+            float intensity = baseLevel;
+            const auto prof = static_cast<FlickerProfile>(pl.flicker);
+            if (!safeNoFlicker && baseLevel > gpu::kTombstoneIntensity &&
+                prof != FlickerProfile::None) {
+                const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
+                float d2 = 0.0f;
+                if (light_reaches_view(pos, pl.radiusM, d2))
+                    intensity = baseLevel * flicker_factor(prof, pl.slot, timeSec);
             }
-
-            const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
-            float d2 = 0.0f;
-            if (!light_reaches_view(pos, pl.radiusM, d2)) continue;
-            const float flicker =
-                safeNoFlicker
-                    ? 1.0f
-                    : flicker_factor(
-                          static_cast<FlickerProfile>(pl.flicker),
-                          static_cast<std::uint32_t>(entt::to_integral(e)), timeSec);
-            const std::uint8_t tier = 2u;
-            const std::uint64_t key =
-                (static_cast<std::uint64_t>(tier) << 56u) |
-                static_cast<std::uint64_t>(entt::to_integral(e));
-            push_dyn(tier, key, pos, pl.radiusM, pl.color,
-                     pl.intensity * flicker, d2);
+            grid.set_static_intensity(pl.slot, intensity);
         }
     }
 

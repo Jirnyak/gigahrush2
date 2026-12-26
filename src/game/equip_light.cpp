@@ -14,6 +14,8 @@
 #include "game/look.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
+#include "game/projectile.h"
+#include "game/prop_light.h"
 
 namespace giga::game {
 
@@ -81,6 +83,31 @@ void equip_lamps_step(const Registry& reg, NpcPool& pool, LayerId layer, const G
                      static_cast<std::uint32_t>(r);
             out.push_back(h);
         }
+    }
+    for (auto [e, tr, pl] : reg.view<const Transform, const PropLight>().each()) {
+        if (tr.layer != layer || !finite_v3(tr.pos)) continue;
+        if (reg.all_of<StaticPropTag>(e) && pl.slot != kNoLightSlot) continue;
+        HandLamp h;
+        h.pos = lamp_point(reg, e, tr.pos, pl);
+        h.color = pl.color;
+        h.radiusM = pl.radiusM;
+        h.level = pl.intensity;
+        h.flicker = pl.flicker;
+        h.seed = static_cast<std::uint32_t>(entt::to_integral(e));
+        out.push_back(h);
+    }
+    for (auto [e, tr, shot] : reg.view<const Transform, const Projectile>().each()) {
+        if (tr.layer != layer || shot.ttlMs == 0 || !light_valid(shot.light) || !finite_v3(tr.pos))
+            continue;
+        const LightDef& ld = light_def(shot.light);
+        HandLamp h;
+        h.pos = tr.pos;
+        h.color = light_color(ld);
+        h.radiusM = static_cast<float>(ld.radiusMm) * 0.001f;
+        h.level = static_cast<float>(ld.intensityE3) * 0.001f;
+        h.flicker = ld.flicker;
+        h.seed = static_cast<std::uint32_t>(entt::to_integral(e));
+        out.push_back(h);
     }
 }
 
