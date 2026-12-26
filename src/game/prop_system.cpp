@@ -76,7 +76,7 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
         if (reg.all_of<PropMesh>(prop))
             matId = reg.get<PropMesh>(prop).matId;
         if (const PropOf* po = reg.try_get<PropOf>(prop); po && prop_valid(po->id)) {
-            const PropDef& d = prop_def(po->id);
+            const ItemDef& d = prop_def(po->id);
             matId = d.matId;
             constexpr float kAtomM3 = kVoxelSize * kVoxelSize * kVoxelSize;
             const float m3 = 1e-9f * static_cast<float>(d.sizeXMm) *
@@ -92,7 +92,7 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
     if (world != nullptr && dirtyCells != nullptr) {
         if (const PropOf* po = reg.try_get<PropOf>(prop);
             po && prop_valid(po->id)) {
-            const PropDef& d = prop_def(po->id);
+            const ItemDef& d = prop_def(po->id);
             if (prop_has_filling(d) &&
                 !(material_blast_mps(d.fillMatId) > 0.0f)) {
                 (void)pour_matter(*world, pos, d.fillMatId, prop_fill_atoms(d),
@@ -495,7 +495,7 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
         !std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.z) ||
         !std::isfinite(q.w))
         return entt::null;
-    const PropDef& d = prop_def(id);
+    const ItemDef& d = prop_def(id);
     const Entity prop = reg.create();
     reg.emplace<Transform>(prop, wrap_pos(seat_in_atom(anchor, pos, q, prop_half(d)), kWorldExtent),
                            layer, q);
@@ -521,7 +521,7 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
                        PropId id, float massKg)
 {
     if (!prop_valid(id) || !vec3_finite(at.pos)) return entt::null;
-    const PropDef& d = prop_def(id);
+    const ItemDef& d = prop_def(id);
     const vec3 half = prop_half(d);
     Entity e = reg.create();
     reg.emplace<DynamicBodyTag>(e);

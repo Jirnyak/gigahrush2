@@ -221,7 +221,7 @@ def prop_model(path, pid):
 def read_prop_models():
     """Модели вещей каталога в его порядке: assets/models/props/<id>.glb, <id> — имя
     строки data/props.csv (bodies.md «Формат для авторов»), порядок — по имени. Одна
-    дверь для каталога мешей и для gen_prop_table (габарит строки — из модели).
+    дверь для каталога мешей и для gen_item_table (габарит строки — из модели).
     Возврат: (id, вершины, индексы, центр, полугабарит, точки) — кадр вещи, метры."""
     out = []
     for f in sorted(os.listdir(PROPS_DIR)):

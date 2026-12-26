@@ -118,7 +118,7 @@ def main():
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     props_csv = os.path.join(os.path.dirname(CSV_PATH), "items.csv")
     with open(props_csv, encoding="utf-8", newline="") as fh:
-        prop_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+        prop_index = {r["id"].strip(): i + 1 for i, r in enumerate(csv.DictReader(fh))}
     sil_csv = os.path.join(os.path.dirname(CSV_PATH), "silhouettes.csv")
     with open(sil_csv, encoding="utf-8", newline="") as fh:
         sil_index = {r["silhouette"].strip(): i for i, r in enumerate(csv.DictReader(fh))}

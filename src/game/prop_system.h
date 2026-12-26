@@ -24,7 +24,7 @@ struct Interactable {
     std::uint32_t group = kNoPortal;
 };
 
-inline Renderable prop_renderable(const PropDef& d) {
+inline Renderable prop_renderable(const ItemDef& d) {
     return Renderable{prop_color(d), prop_mesh(d), prop_layer(d)};
 }
 

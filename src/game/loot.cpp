@@ -204,7 +204,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id
     // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
     const float massKg = static_cast<float>(item_def(id).massG) * 0.001f *
                          static_cast<float>(count);
-    const Entity e = spawn_prop_body(reg, layer, at, item_def(id).prop, massKg);
+    const Entity e = spawn_prop_body(reg, layer, at, prop_of(id), massKg);
     if (e == entt::null) return entt::null;
     reg.emplace<Pickup>(e, Pickup{id, count, charge});
     publish_item_supply(reg, e, id, static_cast<int>(count));
@@ -256,7 +256,7 @@ void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
             if (idx < 0) continue;
             const ItemSlot thing = inv.slots[idx];
             Fallen f{BodyState{.pos = tr.pos, .v = vel != nullptr ? vel->v : vec3{}}, thing};
-            const PropId prop = item_def(thing.item).prop;
+            const PropId prop = prop_of(thing.item);
             Frame at;
             if (prop_valid(prop) && body_slot_frame(reg, e, gf, slot, at)) {
                 f.body.pos = wrap_pos(

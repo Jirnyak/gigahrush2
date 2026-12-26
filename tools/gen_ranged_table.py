@@ -95,7 +95,7 @@ def main():
     mat_blast = {r["name"].strip(): float((r.get("blast_mps") or "0").strip() or "0")
                  for r in mats}
     props = items
-    prop_index = {r["id"].strip(): i for i, r in enumerate(props)}
+    prop_index = {r["id"].strip(): i + 1 for i, r in enumerate(props)}
     prop_explosive = {}
     for r in props:
         fill = (r.get("fill_mat") or "").strip()

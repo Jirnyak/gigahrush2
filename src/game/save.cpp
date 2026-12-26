@@ -372,7 +372,7 @@ bool solids_valid(const FloorEntityState& ents) {
     std::size_t propRows = 0;
     for (const SolidRow& r : ents.solids) {
         // who сверяется целиком: PropId шестнадцатибитный, и приведение спрятало бы старшие биты
-        const bool known = r.kind == SolidKind::Prop   ? r.who < kPropCount
+        const bool known = r.kind == SolidKind::Prop   ? r.who != 0u && r.who <= kItemCount
                            : r.kind == SolidKind::Item ? item_valid(static_cast<ItemId>(r.who))
                            : r.kind == SolidKind::Link ? link_known(r)
                                                        : false;
@@ -468,7 +468,7 @@ static std::uint32_t row_table_fingerprint() {
 static std::uint32_t floor_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kMatCount; ++i) h = fnv1a_cstr(h, kMatNames[i]);
-    for (std::size_t i = 0; i < kPropCount; ++i) h = fnv1a_cstr(h, kPropIds[i]);
+    for (std::size_t i = 0; i < kItemCount; ++i) h = fnv1a_cstr(h, kItemIdStrs[i]);
     for (std::size_t i = 0; i < kInteractCount; ++i) h = fnv1a_cstr(h, kInteractIds[i]);
     for (std::size_t i = 0; i < kLightCount; ++i) h = fnv1a_cstr(h, kLightIds[i]);
     for (std::size_t i = 0; i < kContainerKindCount; ++i) h = fnv1a_cstr(h, kContainerDefs[i].id);

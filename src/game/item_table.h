@@ -13,7 +13,6 @@
 #include "game/effect_table.h"
 #include "game/equip_slot.h"
 #include "game/inventory.h"
-#include "game/prop_table.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
@@ -36,20 +35,27 @@ inline constexpr std::size_t kItemResistChannels = 5;
 struct ItemDef {
     std::int32_t value;
     std::uint32_t massG;
+    std::uint32_t fillG;
     std::uint16_t spawnWeight;
     // u16 ради рубля: деньги лежат стопкой до потолка u16 (65535)
     std::uint16_t stackMax;
     std::uint16_t durability;
     std::uint16_t light;
+    std::uint16_t sizeXMm;
+    std::uint16_t sizeYMm;
+    std::uint16_t sizeZMm;
+    // строка kPropModels, 0xFFFF — примитив shape
+    std::uint16_t model;
     std::uint8_t category;
     FormRole equipRole;
     ActionId useAction;
     std::int8_t resist[kItemResistChannels];
     std::uint8_t parPct;
     std::uint8_t tier;
-    PropId prop;
+    std::uint8_t shape;
+    std::uint8_t matId;
+    std::uint8_t fillMatId;
 };
-static_assert(sizeof(ItemDef) == 28);
 static_assert(alignof(ItemDef) == 4);
 static_assert(std::is_trivially_copyable_v<ItemDef>);
 

@@ -171,12 +171,12 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         p.held = 0;
     }
     for (std::size_t r = 0; r < kPersonSlots; ++r) {
-        if (held[r] == kInvalidItem || !prop_valid(item_def(held[r]).prop)) continue;
+        if (held[r] == kInvalidItem || !prop_valid(prop_of(held[r]))) continue;
         if (bp.count >= kMaxBodyParts) break;
         const EquipSlot slot = slot_of_row(r);
         Frame at;
         if (!body_slot_frame(reg, e, gf, slot, at)) continue;
-        const PropDef& d = prop_def(item_def(held[r]).prop);
+        const ItemDef& d = item_def(held[r]);
         BodyPart& p = bp.part[bp.count++];
         p.pos = tr.pos + wrap_delta3(tr.pos, at.pos, kWorldExtent) +
                 quat_rotate(at.q, prop_grip_centre(d));

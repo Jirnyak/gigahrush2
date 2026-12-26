@@ -47,7 +47,7 @@ constexpr float kDecoyMaxLoss = 0.02f;
 
 SoundRow impact_sound_row(const Registry& reg, Entity e, CellType mat) {
     if (const PropOf* po = reg.try_get<const PropOf>(e); po != nullptr && prop_valid(po->id)) {
-        const PropDef& pd = prop_def(po->id);
+        const ItemDef& pd = prop_def(po->id);
         if (pd.massG <= kDecoyMaxMassG && !prop_has_filling(pd) && pd.matId < kMatCount &&
             kMatSoundMps[pd.matId] >= kDecoyMinSoundMps &&
             kMatLossFactor[pd.matId] <= kDecoyMaxLoss)
@@ -119,7 +119,7 @@ void impact_damage_step(Registry& reg, NpcPool& pool,
         if (!reg.all_of<BodyKind>(e)) {
             if (const PropOf* po = reg.try_get<const PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
-                const PropDef& pd = prop_def(po->id);
+                const ItemDef& pd = prop_def(po->id);
                 const std::uint32_t h = static_cast<std::uint32_t>(
                     entt::to_integral(e)) ^ std::bit_cast<std::uint32_t>(speed);
                 if (carve_roll(carve_hash(h, pd.matId, 0u),

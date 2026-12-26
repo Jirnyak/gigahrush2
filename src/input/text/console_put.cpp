@@ -367,7 +367,7 @@ bool put_props_of(const PutCall& c, PropId id, Dress&& dress) {
 }
 
 bool put_props(const PutCall& c) {
-    const PropId id = static_cast<PropId>(c.row);
+    const PropId id = static_cast<PropId>(c.row + 1);
     const InteractId use = interact_id_by_string(prop_id_str(id));
     return put_props_of(c, id, [&](Entity e) {
         if (interact_valid(use)) attach_prop_interact(*c.ctx.ecs, e, use);
@@ -583,7 +583,7 @@ bool put_items(const PutCall& c) {
     if (c.where != Where::Body) {
         vec3 at{};
         const std::uint32_t laid =
-            lay_things(c, item_def(item).prop, 1, [&](const Laid& l) {
+            lay_things(c, prop_of(item), 1, [&](const Laid& l) {
                 (void)spawn_pickup(*c.ctx.ecs, c.layer, BodyState{.pos = l.pos, .q = l.q}, item,
                                    count, c.charge);
                 at = l.pos;
@@ -616,7 +616,7 @@ struct PutTable {
 constexpr std::uint32_t kThingsMost = 512;
 
 constexpr PutTable kPutTables[] = {
-    {"props", kPropCount, kThingsMost, [](std::uint32_t i) { return kPropIds[i]; }, put_props},
+    {"props", kItemCount, kThingsMost, [](std::uint32_t i) { return kItemIdStrs[i]; }, put_props},
     {"containers", kContainerKindCount, kThingsMost,
      [](std::uint32_t i) { return kContainerDefs[i].id; }, put_containers},
     {"mobs", kMobKindCount, kBodiesMost, [](std::uint32_t i) { return kMobTokens[i]; },

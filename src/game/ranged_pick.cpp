@@ -16,7 +16,7 @@ ItemId equipped_throwable(const Inventory& inv) {
         if (!ranged_is_thrown(sl.item)) continue;
         const PropId pid = static_cast<PropId>(d->projProp);
         if (!prop_valid(pid)) continue;
-        const PropDef& pd = prop_def(pid);
+        const ItemDef& pd = prop_def(pid);
         const float v = prop_blast_mps(pd);
         const float score = 0.5f * static_cast<float>(pd.fillG) * 0.001f * v * v + 1.0f;
         if (score > bestScore) {

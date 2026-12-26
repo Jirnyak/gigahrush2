@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Generate src/game/item_table.cpp from data/items.csv.
+"""Таблица вещей: src/game/item_table.cpp, item_count.h и prop_table.h из data/items.csv.
 
-Sibling of tools/gen_mob_table.py and deliberately the same shape: the catalog is
-data, so adding an item is one CSV row plus a regenerate, never an
-edit to engine code. Not wired into CMake — the generated .cpp is committed, so
-the build needs no Python — and it hard-fails on an unknown token rather than
-mapping it to a default, because silently defaulting is how a content table rots.
+Строка таблицы — вещь: её смысл (цена, стопка, глаголы) и её тело в мире (модель или примитив,
+вещество, габарит, наполнение). prop_table.h несёт имена строк — перечисление PropId, номер
+строки с единицы, ноль — «нет вещи» — и функции тела. Неизвестное имя — отказ генерации.
 
     python tools/gen_item_table.py
+
+Столбец `model` — имя файла assets/models/props/<имя>.glb либо примитив из PropShape
+(render/prop_mesh.h); у примитива габарит стоит в ячейках size_*.
 """
 
 import csv
@@ -15,6 +16,7 @@ import os
 import sys
 
 import action_rows
+import gen_mesh_pack
 
 # Глаголы, которые предмет УТОЛЯЕТ (CANON S12.3: ресурс, тратится) — слагаемое
 # ЗАПАС предложения комнаты (S12.5). ВЫВОДЯТСЯ из колонок строки: глагол
@@ -39,6 +41,15 @@ OUT_PATH = os.path.join(REPO, "src", "game", "item_table.cpp")
 # Число предметов — производное строк (CANON S34, З1): пишется сюда, рукописного
 # пина нет ни здесь, ни в item_table.h.
 OUT_COUNT_H = os.path.join(REPO, "src", "game", "item_count.h")
+OUT_NAMES_H = os.path.join(REPO, "src", "game", "prop_table.h")
+MAT_CSV = os.path.join(REPO, "data", "materials.csv")
+
+# Номера — перечисление PropShape в render/prop_mesh.h.
+VALID_SHAPES = {
+    "Box": 0, "CylinderX": 1, "CylinderY": 2, "CylinderZ": 3, "Sphere": 4,
+}
+NO_MODEL = 0xFFFF
+SIZE_COLS = ("size_x_m", "size_y_m", "size_z_m")
 
 CATEGORY = {
     "MISC": "Misc", "WEAPON": "Weapon", "FOOD": "Food", "MEDICINE": "Medicine",
@@ -207,6 +218,86 @@ def item_mass_g(row, i):
     return g
 
 
+def camel(sid):
+    parts = [p for p in sid.replace("-", "_").split("_") if p]
+    if not parts:
+        die("empty id")
+    return "".join(p[:1].upper() + p[1:] for p in parts)
+
+
+def load_material_ids():
+    """Вещество — строка data/materials.csv по имени; номер — производное генератора."""
+    with open(MAT_CSV, encoding="utf-8", newline="") as mf:
+        rows = list(csv.DictReader(mf))
+    ids = {}
+    for r in rows:
+        nm = (r.get("name") or "").strip()
+        if not nm or nm in ids:
+            die("materials.csv: empty or duplicate name %r" % nm)
+        ids[nm] = int(r["id"])
+    return ids
+
+
+def material_ref(row, col, ids, allow_empty):
+    text = (row.get(col) or "").strip()
+    if not text:
+        if allow_empty:
+            return 0
+        die("%r: %s is empty — name a row of data/materials.csv" % (row.get("id"), col))
+    if text not in ids:
+        die("%r: %s = %r — no such material in data/materials.csv (by name)"
+            % (row.get("id"), col, text))
+    if ids[text] > 255:
+        die("%r: %s = %r has id %d — строка вещи держит uint8" % (row.get("id"), col, text, ids[text]))
+    return ids[text]
+
+
+def thing_body(r, i, massG, mat_ids, models):
+    """Тело вещи в мире: (fillG, shape, matId, fillMatId, sizes, model)."""
+    sid = r["id"]
+    model_name = (r.get("model") or "").strip()
+    if not model_name:
+        die("%r: пустой model — назови файл assets/models/props/<имя>.glb или примитив (%s)"
+            % (sid, ", ".join(sorted(VALID_SHAPES))))
+    is_model = model_name not in VALID_SHAPES
+    shape = VALID_SHAPES["Box"] if is_model else VALID_SHAPES[model_name]
+    mat_id = material_ref(r, "mat", mat_ids, allow_empty=False)
+    if mat_id == 0:
+        die("%r: mat = air — у вещи нет оболочки" % sid)
+    fill_mat_id = material_ref(r, "fill_mat", mat_ids, allow_empty=True)
+    # Наполнение — в килограммах; атом субвокселя — квант пролива, не мера количества
+    fill_text = (r.get("fill_kg") or "").strip()
+    if bool(fill_text) != (fill_mat_id != 0):
+        die("%r: fill_mat and fill_kg must be both empty or both set" % sid)
+    fill_g = 0
+    if fill_text:
+        try:
+            fill_g = int(round(float(fill_text) * 1000.0))
+        except ValueError:
+            die("%r: fill_kg = %r not a number" % (sid, fill_text))
+        if fill_g <= 0:
+            die("%r: fill_kg = %r must be positive" % (sid, fill_text))
+    model = NO_MODEL
+    if is_model:
+        if model_name not in models:
+            die("%r: model = %r, а файла assets/models/props/%s.glb нет и примитива такого нет"
+                % (sid, model_name, model_name))
+        if any((r.get(c) or "").strip() for c in SIZE_COLS):
+            die("%r: габарит строки с моделью — из модели, ячейки size_* пустые" % sid)
+        model, half = models[model_name]
+        sizes = tuple(int(round(2.0 * h * 1000.0)) for h in half)
+    else:
+        sizes = tuple(int(round(float(r.get(c) or "1.0") * 1000.0)) for c in SIZE_COLS)
+    for v in sizes:
+        if not (0 < v <= 65535):
+            die("row %d (%s): size out of range" % (i, sid))
+    # Масса вещи — оболочка с наполнением: наполнение тяжелее целого — ложь строки
+    if fill_g > massG:
+        die("%r: fill_kg %.3f kg heavier than the whole thing (mass_g %d g)"
+            % (sid, fill_g / 1000.0, massG))
+    return fill_g, shape, mat_id, fill_mat_id, sizes, model
+
+
 def weapon_limits():
     """Предел заряда из таблиц оружия: у ближнего боя прочность, у ствола магазин."""
     out = {}
@@ -259,6 +350,11 @@ def main():
     resolved = []
     verbs = load_verbs()
     lights = load_lights()
+    mat_ids = load_material_ids()
+    models = {m[0]: (k, m[4]) for k, m in enumerate(gen_mesh_pack.read_prop_models())}
+    if len(models) >= NO_MODEL:
+        die("моделей вещей %d — строка держит номер в uint16" % len(models))
+    enum_lines = []
     equip_slots = load_equip_roles()
     verb_vecs = []
     use_mss = []
@@ -309,14 +405,18 @@ def main():
             die("row %d (%s): unknown light %r (want %s)"
                 % (i, r["id"], light_tok, ", ".join(sorted(lights))))
 
+        fill_g, shape, mat_id, fill_mat_id, sizes, model = thing_body(r, i, massG, mat_ids, models)
+        enum_lines.append("    %s = %d," % (camel(r["id"]), i + 1))
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
-            "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
+            "    ItemDef{ %d, %d, %d, %d, %d, %d, %d,\n"
+            "             %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), FormRole::%s,\n"
-            "             %s, {%s}, %d, %d, PropId(%d) },"
+            "             %s, {%s}, %d, %d, %d, %d, %d },"
             % (i, i + 1, r["id"], massG,
                num(r, "value", i, 0, 2000000000),
                massG,
+               fill_g,
                spawn_weight(r, i),
                # stack_max is u16 since the ruble row (money stacks to the
                # honest u16 ceiling); field order follows ItemDef, where the
@@ -324,12 +424,13 @@ def main():
                num(r, "stack_max", i, 1, 65535),
                num(r, "durability", i, 0, 65534),
                light_id,
+               sizes[0], sizes[1], sizes[2], model,
                cat, eq,
                ("%d" % act) if act is not None else "kActionCount",
                ", ".join(str(x) for x in resists),
                num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0,
                num(r, "tier", i, 0, 255),
-               i))
+               shape, mat_id, fill_mat_id))
         vec = [0] * len(verbs)
         if act is not None:
             vec[verbs[act_verb]] = use_a
@@ -463,6 +564,12 @@ def main():
 
     write_count_header(OUT_COUNT_H, "gen_item_table.py", "items.csv", "kItemCount",
                        len(rows), "Число предметов")
+    with open(OUT_NAMES_H, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(NAMES_HEAD)
+        fh.write("enum class PropId : std::uint16_t {\n")
+        fh.write("\n".join(enum_lines))
+        fh.write("\n};\n\n")
+        fh.write(NAMES_BODY)
     sys.stderr.write("gen_item_table: wrote %d rows to %s\n" % (len(rows), OUT_PATH))
 
 
@@ -487,6 +594,98 @@ constexpr std::uint8_t u8(ItemCategory v) { return static_cast<std::uint8_t>(v);
 """
 
 FOOTER = """} // namespace giga::game
+"""
+
+NAMES_HEAD = """// GENERATED by tools/gen_item_table.py from data/items.csv — do not hand-edit.
+// Edit the CSV and re-run the generator.
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+#include "core/math.h"
+#include "ecs/mesh_catalog.h"
+#include "game/body_mesh_table.h"
+#include "game/item_table.h"
+#include "world/material_props.h"
+#include "world/types.h"
+
+namespace giga::game {
+
+// Имя строки вещи: номер строки data/items.csv с единицы, ноль — «нет вещи».
+"""
+
+NAMES_BODY = """inline bool prop_valid(PropId id) {
+    return id != PropId{0} && static_cast<std::size_t>(id) <= kItemCount;
+}
+
+inline PropId prop_of(ItemId id) { return static_cast<PropId>(item_row(id)); }
+
+inline const ItemDef& prop_def(PropId id) {
+    return kItemTable[static_cast<std::size_t>(id) - 1];
+}
+
+inline const char* prop_id_str(PropId id) {
+    return prop_valid(id) ? kItemIdStrs[static_cast<std::size_t>(id) - 1] : "";
+}
+
+inline bool prop_has_filling(const ItemDef& d) {
+    return d.fillG > 0 && d.fillMatId != 0;
+}
+
+// Квант пролива: атомов столько, сколько займёт масса наполнения при плотности своей
+// строки (атом 0.25³ м), вверх, минимум один. Не мера количества: её держит fillG.
+inline std::uint16_t prop_fill_atoms(const ItemDef& d) {
+    if (!prop_has_filling(d)) return 0u;
+    const float atomG =
+        kMatDensity[d.fillMatId] * kVoxelSize * kVoxelSize * kVoxelSize * 1000.0f;
+    if (!(atomG > 0.0f)) return 1u;
+    const float n = std::ceil(static_cast<float>(d.fillG) / atomG);
+    return static_cast<std::uint16_t>(n < 1.0f ? 1.0f : (n > 65535.0f ? 65535.0f : n));
+}
+
+// Скорость продуктов взрыва наполнения, м/с; 0 — вещь не взрывается.
+inline float prop_blast_mps(const ItemDef& d) {
+    return prop_has_filling(d) ? material_blast_mps(d.fillMatId) : 0.0f;
+}
+
+inline std::uint16_t prop_mesh(const ItemDef& d) {
+    if (d.model < kPropModelCount) return kPropModels[d.model].mesh;
+    return d.shape < kMeshCount ? d.shape : kMeshNone;
+}
+
+inline std::uint16_t prop_layer(const ItemDef& d) {
+    return d.model < kPropModelCount ? kPropModels[d.model].layer : std::uint16_t{0};
+}
+
+inline vec3 prop_half(const ItemDef& d) {
+    return vec3{static_cast<float>(d.sizeXMm) * 0.0005f,
+                static_cast<float>(d.sizeYMm) * 0.0005f,
+                static_cast<float>(d.sizeZMm) * 0.0005f};
+}
+
+// Центр габарита от хвата в кадре вещи; у примитива хват — центр
+inline vec3 prop_grip_centre(const ItemDef& d) {
+    if (d.model >= kPropModelCount) return vec3{0.0f, 0.0f, 0.0f};
+    const float* c = kPropModels[d.model].center;
+    return vec3{c[0], c[1], c[2]};
+}
+
+inline vec3 prop_material_color(std::uint8_t matId) {
+    if (matId >= kMatCount) return vec3{0.0f, 0.0f, 0.0f};
+    return vec3{kMatAlbedoR[matId], kMatAlbedoG[matId], kMatAlbedoB[matId]};
+}
+
+inline vec3 prop_color(const ItemDef& d) {
+    return prop_material_color(d.matId);
+}
+
+inline vec3 prop_color(PropId id) {
+    return prop_color(prop_def(id));
+}
+
+} // namespace giga::game
 """
 
 if __name__ == "__main__":
