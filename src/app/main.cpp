@@ -417,8 +417,6 @@ int main(int argc, char** argv) {
     bool runStartAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
-    bool attackHeld = false;
-    bool rmbHeld = false;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
@@ -485,8 +483,6 @@ int main(int argc, char** argv) {
         .wireClockReset = wireClockReset,
         .showConsole = showConsole,
         .lootEntity = lootEntity,
-        .attackHeld = attackHeld,
-        .rmbHeld = rmbHeld,
         .seatButtons = consoleCtx.buttons,
         .deeds = seatDeeds,
         .saveWanted = saveWanted,
@@ -717,8 +713,6 @@ int main(int argc, char** argv) {
         .showHud = showHud,
         .showConsole = showConsole,
         .consoleFocus = consoleFocus,
-        .attackHeld = attackHeld,
-        .rmbHeld = rmbHeld,
         .saveWanted = saveWanted,
         .loadWanted = loadWanted,
         .interactWanted = interactWanted,
@@ -934,13 +928,9 @@ int main(int argc, char** argv) {
                     cmd.look = held->dir;
                 }
                 const bool handsLive = shell.playing() && !uiHolds;
-                if (!handsLive) {
-                    attackHeld = false;
-                    rmbHeld = false;
-                }
-                if (handsLive && (attackHeld || input.hand_left_held()))
+                if (handsLive && input.hand_left_held())
                     cmd.buttons |= game::bit(game::Button::HandL);
-                if (handsLive && (rmbHeld || input.hand_right_held()))
+                if (handsLive && input.hand_right_held())
                     cmd.buttons |= game::bit(game::Button::HandR);
                 cmd.buttons |= std::exchange(consoleCtx.buttons, 0u);
                 if (!seatDeeds.empty()) {

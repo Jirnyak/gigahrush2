@@ -110,8 +110,6 @@ struct SaveBridgeCtx {
     bool& wireClockReset;
     bool& showConsole;
     Entity& lootEntity;
-    bool& attackHeld;
-    bool& rmbHeld;
     std::uint32_t& seatButtons;
     std::vector<game::Deed>& deeds;
     bool& saveWanted;

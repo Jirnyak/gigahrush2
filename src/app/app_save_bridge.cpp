@@ -155,8 +155,6 @@ void clear_shell_state(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
     ctx.lootEntity = entt::null;
-    ctx.attackHeld = false;
-    ctx.rmbHeld = false;
     ctx.seatButtons = 0;
     ctx.deeds.clear();
     ctx.saveWanted = false;

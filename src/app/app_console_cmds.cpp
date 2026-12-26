@@ -108,8 +108,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
         if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
             e.type == SDL_EVENT_WINDOW_MINIMIZED ||
             e.type == SDL_EVENT_WINDOW_HIDDEN) {
-            ctx.attackHeld = false;
-            ctx.rmbHeld = false;
             if (!ctx.shotPath && ctx.shell.playing() && ucfg.pauseOnFocusLost) {
                 ctx.shell.screen = AppScreen::Pause;
                 ctx.shell.menuPage = 0;
@@ -178,22 +176,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
             }
         }
         if (ctx.shell.playing()) {
-            if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                e.button.button == SDL_BUTTON_LEFT &&
-                ctx.shell.window == UiWindow::None) {
-                ctx.attackHeld = true;
-            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                       e.button.button == SDL_BUTTON_LEFT) {
-                ctx.attackHeld = false;
-            }
-            if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                e.button.button == SDL_BUTTON_RIGHT &&
-                ctx.shell.window == UiWindow::None) {
-                ctx.rmbHeld = true;
-            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                       e.button.button == SDL_BUTTON_RIGHT) {
-                ctx.rmbHeld = false;
-            }
             if (ctx.input.mouselook() || !ImGui::GetIO().WantCaptureMouse)
                 ctx.input.handle_event(e);
         }

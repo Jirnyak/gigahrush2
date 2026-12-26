@@ -87,8 +87,6 @@ struct ConsoleShellCtx {
     bool& showConsole;
     bool& consoleFocus;
 
-    bool& attackHeld;
-    bool& rmbHeld;
     bool& saveWanted;
     bool& loadWanted;
     bool& interactWanted;
