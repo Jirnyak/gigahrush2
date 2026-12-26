@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -386,7 +385,6 @@ std::uint32_t ca_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
                                      std::vector<std::uint64_t>& occupied) {
     std::vector<Doorway> doorways;
     cantina_doorways(ctx.number, ctx.seed, doorways);
-    std::vector<std::size_t> missed;
     std::uint32_t put = 0u;
     for (std::size_t i = 0; i < doorways.size(); ++i) {
         if (doorways[i].leaf.empty()) continue;
@@ -396,14 +394,8 @@ std::uint32_t ca_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
                                    static_cast<std::uint32_t>(i), ctx.number,
                                    ctx.seed))
                 ++put;
-            else
-                missed.push_back(i);
         }
     }
-    std::fprintf(stderr, "[cantina] door switches: %u placed, %zu missed", put,
-                 missed.size());
-    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
-    std::fprintf(stderr, "\n");
     return put;
 }
 

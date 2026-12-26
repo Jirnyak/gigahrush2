@@ -4,7 +4,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <numeric>
 #include <vector>
 
@@ -394,19 +393,14 @@ std::uint32_t hz_place_door_switches(const FloorPlaceCtx& ctx,
     hub_zero_doorways(ctx.number, ctx.seed, doorways);
     const GravityFrame gf = regime_frame(kHub_zeroGravity);
     std::uint32_t put = 0u;
-    std::uint32_t missed = 0u;
     for (std::size_t i = 0; i < doorways.size(); ++i) {
         if (doorways[i].leaf.empty()) continue;
         for (int side : {+1, -1}) {
             if (hz_put_door_switch(ctx, budget, doorways[i], gf.axis, side,
                                    static_cast<std::uint32_t>(i)))
                 ++put;
-            else
-                ++missed;
         }
     }
-    std::fprintf(stderr, "[hub_zero] door switches: %u placed, %u missed\n",
-                 put, missed);
     return put;
 }
 

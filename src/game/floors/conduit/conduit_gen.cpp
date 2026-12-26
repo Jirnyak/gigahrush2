@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 
@@ -1299,16 +1298,12 @@ std::uint32_t conduit_points(const World& world, int number, std::uint32_t seed,
     const std::uint32_t salt =
         hash3(static_cast<std::uint32_t>(number), seed, 0xC1F7u);
     std::uint32_t residents = 0;
-    std::uint32_t roomsWith = 0;
     for (std::size_t r = 0; r < rooms.size(); ++r) {
         const std::uint32_t n = cn_room_points(
             world, gf, rooms[r], hash_u32(salt ^ static_cast<std::uint32_t>(r)), out);
         residents += n;
-        if (n != 0) ++roomsWith;
     }
     const std::uint32_t mobs = cn_mob_points(world, gf, rooms, salt, out);
-    std::printf("[conduit] точки: жителей %u в %u комнатах из %zu, мобов %u\n",
-                residents, roomsWith, rooms.size(), mobs);
     return residents + mobs;
 }
 

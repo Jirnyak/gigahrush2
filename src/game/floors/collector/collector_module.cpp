@@ -12,7 +12,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <utility>
 #include <vector>
@@ -328,7 +327,6 @@ std::uint32_t co_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
             }
         }
     }
-    std::vector<std::size_t> missed;
     std::uint32_t put = 0u;
     for (std::size_t i = 0; i < doorways.size(); ++i) {
         if (doorways[i].leaf.empty() || doorways[i].axis == 2u) continue;
@@ -337,14 +335,8 @@ std::uint32_t co_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
                                    doorways[i], upAxis, side,
                                    static_cast<std::uint32_t>(i)))
                 ++put;
-            else
-                missed.push_back(i);
         }
     }
-    std::fprintf(stderr, "[collector] door switches: %u placed, %zu missed", put,
-                 missed.size());
-    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
-    std::fprintf(stderr, "\n");
     return put;
 }
 
@@ -368,7 +360,6 @@ std::uint32_t co_place_span_switches(const FloorPlaceCtx& ctx,
     const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
     const int walkZ = ways[head].cz + 1;
     std::uint32_t put = 0u;
-    std::fprintf(stderr, "[collector] span switches:");
     for (int side : {+1, -1}) {
         const int edge = side > 0 ? hi : lo;
         bool done = false;
@@ -386,13 +377,11 @@ std::uint32_t co_place_span_switches(const FloorPlaceCtx& ctx,
                 attach_prop_interact(ctx.reg, e, interact_row("span_switch"),
                                      static_cast<std::uint32_t>(head));
                 co_bit_set(occupied, airCi);
-                std::fprintf(stderr, " wall %d %d %d", wx, wy, walkZ);
                 ++put;
                 done = true;
             }
         }
     }
-    std::fprintf(stderr, " — %u placed of 2\n", put);
     return put;
 }
 

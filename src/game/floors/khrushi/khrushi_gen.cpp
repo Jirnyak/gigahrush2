@@ -11,7 +11,6 @@
 #include "world/world.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <vector>
 
 namespace giga::game {
@@ -1229,7 +1228,6 @@ void khrushi_bake_antourage(const World&, int number, std::uint32_t seed,
                             AntourageBake& out) {
     std::vector<KhrushiPole> poles;
     khrushi_poles(seed, number, poles);
-    std::uint32_t strung = 0;
     const std::size_t pitchSteps = static_cast<std::size_t>(kMacroDim / 8);
     const float hookZ =
         static_cast<float>(kKhrushiGroundCoord * kSubDim + kKhrushiPoleTopH -
@@ -1279,7 +1277,6 @@ void khrushi_bake_antourage(const World&, int number, std::uint32_t seed,
             c.pinMask = 0x81;
             c.matId = static_cast<std::uint8_t>(mats().rubber);
             out.wires.push_back(c);
-            ++strung;
         }
     }
     const int azCross = kKhrushiGroundCoord + ((kKhrushiPoleTopH - 1) >> 3);
@@ -1311,12 +1308,9 @@ void khrushi_bake_antourage(const World&, int number, std::uint32_t seed,
                 c.pinMask = 0x81;
                 c.matId = static_cast<std::uint8_t>(mats().rubber);
                 out.wires.push_back(c);
-                ++strung;
             }
         }
     }
-    std::fprintf(stderr, "[khrushi] street wires: %u strung, %zu total in bake\n",
-                 strung, out.wires.size());
 }
 
 std::uint32_t khrushi_entrances(std::uint32_t seed, int number,

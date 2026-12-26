@@ -14,7 +14,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 
@@ -1449,8 +1448,6 @@ std::uint32_t reactor_points(const World& world, int number, std::uint32_t seed,
     });
     const std::uint32_t mobs = rea_mob_points(
         world, gf, living, rea_layout_of(seed, number).s1Idx, salt, out);
-    std::printf("[reactor] точки: жителей %u в %u комнатах из %u, мобов %u\n", residents,
-                roomsWith, rooms, mobs);
     return residents + mobs;
 }
 

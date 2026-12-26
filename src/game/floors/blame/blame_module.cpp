@@ -14,7 +14,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <utility>
 #include <vector>
@@ -292,7 +291,6 @@ std::uint32_t bl_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
                                      std::vector<std::uint64_t>& occupied) {
     std::vector<Doorway> doorways;
     blame_doorways(ctx.number, ctx.seed, doorways);
-    std::vector<std::size_t> missed;
     std::uint32_t put = 0u;
     for (std::size_t i = 0u; i < doorways.size(); ++i) {
         if (doorways[i].leaf.empty()) continue;
@@ -301,17 +299,11 @@ std::uint32_t bl_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
                                    doorways[i], upAxis, side,
                                    static_cast<std::uint32_t>(i)))
                 ++put;
-            else
-                missed.push_back(i);
             int pass[3] = {doorways[i].cx, doorways[i].cy, doorways[i].cz};
             pass[doorways[i].axis] = wrap_macro(pass[doorways[i].axis] + side);
             bl_bit_set(occupied, bl_ci(pass[0], pass[1], pass[2]));
         }
     }
-    std::fprintf(stderr, "[blame] door switches: %u placed, %zu missed", put,
-                 missed.size());
-    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
-    std::fprintf(stderr, "\n");
     return put;
 }
 

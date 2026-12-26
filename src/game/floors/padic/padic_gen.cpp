@@ -6,7 +6,6 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 
-#include <cstdio>
 #include "world/subfield.h"
 #include "world/matter_stamp.h"
 #include "world/types.h"
@@ -1515,8 +1514,6 @@ std::uint32_t padic_points(const World& world, int number, std::uint32_t seed,
         residents += pd_room_resident(
             world, frame, boxes[i], seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
             out);
-    std::printf("[padic] точки: мобов %u, жителей %u в %zu комнатах\n", mobs, residents,
-                boxes.size());
     return mobs + residents;
 }
 

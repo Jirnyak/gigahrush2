@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
@@ -480,22 +479,11 @@ void cryo_place_door_switches(CryoPlaceState& st, const GravityFrame& gf) {
             }
         }
     }
-    std::vector<std::size_t> missed;
-    std::uint32_t put = 0u;
     for (std::size_t i = 0; i < doorways.size(); ++i) {
         if (doorways[i].leaf.empty()) continue;
-        for (int side : {+1, -1}) {
-            if (cryo_put_door_switch(st, gf, doorways[i], side,
-                                     static_cast<std::uint32_t>(i)))
-                ++put;
-            else
-                missed.push_back(i);
-        }
+        for (int side : {+1, -1})
+            (void)cryo_put_door_switch(st, gf, doorways[i], side, static_cast<std::uint32_t>(i));
     }
-    std::fprintf(stderr, "[cryo_vault] door switches: %u placed, %zu missed",
-                 put, missed.size());
-    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
-    std::fprintf(stderr, "\n");
 }
 
 void cryo_place_vestibules(CryoPlaceState& st) {

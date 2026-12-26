@@ -14,7 +14,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <numeric>
 #include <utility>
@@ -811,14 +810,13 @@ std::uint32_t kh_place_door_switches(const FloorPlaceCtx& ctx) {
     std::vector<Doorway> ways;
     khrushi_doorways(ctx.number, ctx.seed, ways);
     const GravityFrame gf = steer_frame_of(&ctx.world.gravity());
-    std::uint32_t put = 0u, missed = 0u;
+    std::uint32_t put = 0u;
     for (std::size_t i = 0; i < ways.size(); ++i) {
         if (ways[i].leaf.empty()) continue;
         for (int side : {-1, +1}) {
             const Entity e =
                 kh_put_door_switch(ctx.reg, ctx.world, ctx.layer, gf, ways[i], side);
             if (e == entt::null) {
-                ++missed;
                 continue;
             }
             attach_prop_interact(ctx.reg, e, interact_row("door_switch"),
@@ -826,8 +824,6 @@ std::uint32_t kh_place_door_switches(const FloorPlaceCtx& ctx) {
             ++put;
         }
     }
-    std::fprintf(stderr, "[khrushi] кнопки дверей: проёмов %zu, поставлено %u, не встало %u\n",
-                 ways.size(), put, missed);
     return put;
 }
 
@@ -1803,9 +1799,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     KhRoomScratch scratch;
     std::vector<KhPropSpot> spots;
     std::vector<std::pair<int, int>> rcells;
-    std::uint32_t furnished = 0;
-    std::uint32_t noSpot = 0, wanted = 0;
-    std::uint32_t roomLamps = 0, burntLamps = 0, crates = 0;
     auto try_place_room_item = [&](RoomId id, const RoomBox& rbox, int floorCz,
                                    const SurfaceFace& sff, int hFloor,
                                    std::vector<KhPlacedBox>& pl,
@@ -1889,11 +1882,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         rl != entt::null) {
                         attach_prop_light(reg, rl, roomLid);
                         ++count;
-                        ++roomLamps;
                     }
                 }
-            } else {
-                ++burntLamps;
             }
         }
 
@@ -1903,7 +1893,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             if (interact_fits_room(f.interact, declared)) ++want;
         if (want == 0) {
             if (declared[kVerbStore] <= 0 || !hasFloorInfo) continue;
-            ++wanted;
             kh_init_room_scratch(scratch, grid, rboxes[0], floorCz, pl);
             const int hFloor = floorCz * kSubDim + static_cast<int>(sff.layer) + 1;
             const std::uint32_t ph = hash_u32(
@@ -1936,7 +1925,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                          (ph & 8u) != 0u ? container_row("contraband_stash") : container_row("med_cabinet"));
                             break;
                     }
-                    ++crates;
                 }
             } else if (kind == 6u) {
                 pe = try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
@@ -1950,23 +1938,15 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                          fuel ? 0.171f : 0.220f,
                                          fuel ? 0.455f : 0.396f);
             }
-            if (pe != entt::null) {
-                ++count;
-                ++furnished;
-            } else {
-                ++noSpot;
-            }
+            if (pe != entt::null) ++count;
             continue;
         }
-        wanted += static_cast<std::uint32_t>(want);
         bool compactHandled = false;
         const std::uint32_t cp = kh_place_compact_room(
             reg, world, ctx.rooms, layer, id, rboxes[0], declared, pl, scratch,
             compactHandled);
         if (compactHandled) {
             count += cp;
-            furnished += cp;
-            if (cp == 0u) ++noSpot;
             if (hasFloorInfo && declared[kVerbToilet] > 0) {
                 const int hFloor = floorCz * kSubDim + static_cast<int>(sff.layer) + 1;
                 const std::uint32_t mh = hash_u32(
@@ -1978,7 +1958,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     mc != entt::null) {
                     attach_crate(reg, mc, container_row("med_cabinet"));
                     ++count;
-                    ++crates;
                 }
                 const std::uint32_t rh = hash_u32(
                     salt ^ 0x52414432u ^
@@ -1987,7 +1966,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                         rh, PropId::Radiator, 0.860f, 0.180f,
                                         0.620f) != entt::null) {
                     ++count;
-                    ++furnished;
                 }
             }
             if (hasFloorInfo && declared[kVerbEat] > 0) {
@@ -2001,14 +1979,12 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         kc != entt::null) {
                         attach_crate(reg, kc, container_row("kitchen_cupboard"));
                         ++count;
-                        ++crates;
                     }
                     if (try_place_room_item(
                             id, rboxes[0], floorCz, sff, hFloor, pl,
                             hash_u32(kh ^ 0x7A15u), PropId::MetalChair,
                             0.460f, 0.460f, 0.840f) != entt::null) {
                         ++count;
-                        ++furnished;
                     }
                 }
             }
@@ -2016,12 +1992,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         }
 
         if (!hasFloorInfo) {
-            ++noSpot;
             continue;
         }
         kh_init_room_scratch(scratch, grid, rboxes[0], floorCz, pl);
         const int hFloor = floorCz * kSubDim + static_cast<int>(sff.layer) + 1;
-        std::uint32_t roomPlaced = 0u;
         for (const FurniturePair& f : kKhrushiFurniture) {
             if (!interact_fits_room(f.interact, declared)) continue;
             if (const Entity ef = try_place_room_item(
@@ -2030,8 +2004,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 ef != entt::null) {
                 attach_prop_interact(reg, ef, f.interact);
                 ++count;
-                ++furnished;
-                ++roomPlaced;
             }
         }
         if (declared[kVerbEat] > 0) {
@@ -2044,7 +2016,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                         pl, chh, PropId::MetalChair, 0.460f,
                                         0.460f, 0.840f) != entt::null) {
                     ++count;
-                    ++furnished;
                 }
             }
         }
@@ -2056,14 +2027,12 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                         ch ^ 0x43484152u, PropId::MetalChair,
                                         0.460f, 0.460f, 0.840f) != entt::null) {
                     ++count;
-                    ++furnished;
                 }
                 if ((ch & 1u) == 0u &&
                     try_place_room_item(id, rboxes[0], floorCz, sff, hFloor, pl,
                                         ch ^ 0x52414449u, PropId::Radiator,
                                         0.860f, 0.180f, 0.620f) != entt::null) {
                     ++count;
-                    ++furnished;
                 }
             }
             if ((ch & 3u) == 0u) {
@@ -2075,7 +2044,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ec != entt::null) {
                         attach_crate(reg, ec, container_row("room_stash"));
                         ++count;
-                        ++crates;
                     }
                 } else if (role == 1u) {
                     if (const Entity ec = try_place_room_item(
@@ -2084,7 +2052,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ec != entt::null) {
                         attach_crate(reg, ec, container_row("residential_closet"));
                         ++count;
-                        ++crates;
                     }
                 } else if (role == 2u) {
                     if (const Entity ew = try_place_room_item(
@@ -2093,7 +2060,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         ew != entt::null) {
                         attach_prop_interact(reg, ew, interact_row("workbench"));
                         ++count;
-                        ++furnished;
                     }
                 } else {
                     if (const Entity et = try_place_room_item(
@@ -2106,7 +2072,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                              : interact_row("terminal"));
                         attach_prop_light(reg, et, light_row("terminal"));
                         ++count;
-                        ++furnished;
                     }
                 }
             }
@@ -2118,7 +2083,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                     rh, PropId::Radiator,
                                     0.860f, 0.180f, 0.620f) != entt::null) {
                 ++count;
-                ++furnished;
             }
         }
         if (declared[kVerbSleep] > 0) {
@@ -2129,15 +2093,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                     rh2, PropId::Radiator, 0.860f, 0.180f,
                                     0.620f) != entt::null) {
                 ++count;
-                ++furnished;
             }
         }
-        if (roomPlaced == 0u) ++noSpot;
     }
     count += kh_place_door_switches(ctx);
-    std::printf("[khrushi] мебель: %u вещей из %u заказанных, зон %zu, из них без места %u; "
-                "ламп комнат %u (погашено %u); ящиков %u\n",
-                furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps, crates);
     return count;
 }
 
@@ -2293,8 +2252,6 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
             ++onRoof;
         }
     }
-    std::printf("[khrushi] крыши: %u точек мобов на %zu крышах\n", onRoof,
-                roofs.size());
     const GravityFrame frame = regime_frame(kKhrushiGravity);
     std::vector<RoomBox> boxes;
     khrushi_room_boxes(number, seed, boxes);
@@ -2313,7 +2270,6 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
         if (isMotherHall && added > 0u) motherPut = true;
         residents += added;
     }
-    std::printf("[khrushi] жители: %u точек в %zu комнатах\n", residents, boxes.size());
     return onRoof + residents;
 }
 

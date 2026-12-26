@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 
@@ -1306,7 +1305,6 @@ std::uint32_t bazaar_points(const World& world, int number, std::uint32_t seed,
     const std::uint32_t residents =
         baz_resident_points(world, f, boxes, doors, s1, number, seed, out);
     const std::uint32_t mobs = baz_mob_points(world, f, boxes, doors, s1, out);
-    std::printf("[bazaar] точки: жителей %u, мобов %u\n", residents, mobs);
     return residents + mobs;
 }
 

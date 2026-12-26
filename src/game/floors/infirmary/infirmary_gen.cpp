@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <vector>
@@ -1206,8 +1205,6 @@ std::uint32_t infirmary_points(const World& world, int number,
         v, cells, kInfMobSpacing,
         hash3(static_cast<std::uint32_t>(number), seed, 0x6D6F62u),
         SpawnWho::Mob, out);
-    std::printf("[infirmary] точки воплощения: жителей %u, мобов %u\n",
-                residents, mobs);
     return residents + mobs;
 }
 

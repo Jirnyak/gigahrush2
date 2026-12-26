@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 
@@ -1326,7 +1325,6 @@ std::uint32_t hydroponics_points(const World& world, int number, std::uint32_t s
     const std::uint32_t residents =
         hp_resident_points(world, f, boxes, number, seed, out);
     const std::uint32_t mobs = hp_mob_points(world, f, boxes, out);
-    std::printf("[hydroponics] точки: жителей %u, мобов %u\n", residents, mobs);
     return residents + mobs;
 }
 

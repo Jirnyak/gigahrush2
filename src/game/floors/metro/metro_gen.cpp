@@ -14,7 +14,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 
@@ -1359,7 +1358,6 @@ std::uint32_t metro_points(const World& world, int number, std::uint32_t seed,
         met_resident_points(world, f, boxes, doors, number, seed, out);
     const std::uint32_t mobs =
         met_mob_points(world, f, boxes, doors, met_layout_of(seed, number), out);
-    std::printf("[metro] точки: жителей %u, мобов %u\n", residents, mobs);
     return residents + mobs;
 }
 

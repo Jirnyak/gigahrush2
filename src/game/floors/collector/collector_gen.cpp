@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 
@@ -1729,8 +1728,6 @@ std::uint32_t collector_points(const World& world, int number, std::uint32_t see
                      if (placed != 0) ++roomsWith;
                  });
     const std::uint32_t mobs = cl_mob_points(world, gf, plan, rooms, salt, out);
-    std::printf("[collector] точки: жителей %u в %u комнатах из %u, мобов %u\n",
-                residents, roomsWith, count, mobs);
     return residents + mobs;
 }
 

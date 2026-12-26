@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <vector>
@@ -1433,8 +1432,6 @@ std::uint32_t depot_points(const World& world, int number, std::uint32_t seed,
         v, cells, kDpMobSpacing,
         hash3(static_cast<std::uint32_t>(number), seed, 0x6D6F62u),
         SpawnWho::Mob, out);
-    std::printf("[depot] точки воплощения: жителей %u, мобов %u\n", residents,
-                mobs);
     return residents + mobs;
 }
 
