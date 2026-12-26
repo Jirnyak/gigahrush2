@@ -31,12 +31,11 @@ struct CabinFixture {};
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafMat);
 
-// «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
-// субвоксели её материала.
-bool door_closed(const World& w, const MaskGroup& g);
+// Группа включена — её вещество стоит не так, как при рождении этажа; спрашивают у мира и кармана
+bool group_on(const World& w, const Doors& doors, std::uint32_t group);
 
-DeedRefusal group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
-                         LayerId layer, std::vector<std::uint32_t>& dirty,
+DeedRefusal group_switch(World& w, const Doors& doors, std::uint32_t group, bool on,
+                         const Registry& reg, LayerId layer, std::vector<std::uint32_t>& dirty,
                          NoiseField* noise = nullptr, std::uint32_t actor = 0u);
 
 // Исполнитель деяния «включить»: выключатель на якоре называет группу; досягаемость судит зовущий

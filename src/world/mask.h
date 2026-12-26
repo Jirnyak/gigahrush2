@@ -20,6 +20,8 @@ struct MaskCell {
     SubMask allow;
 };
 
+inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
+
 struct MaskGroup {
     // ЧЕМ (двери); 0 у чистого щита
     CellType mat = 0;
@@ -30,9 +32,12 @@ struct MaskGroup {
     std::uint32_t atoms = 0;
     // Убранные кубики, маска на клетку в порядке cells; память у хозяина списка: копия группы смотрит в подлинник
     std::span<SubMask> pocket;
+    // Запись-хозяин группы и следующая запись той же группы в списке этажа
+    std::uint32_t head = kNoPortal;
+    std::uint32_t next = kNoPortal;
+    // стоит в мире, пока группа выключена; включённая — наоборот
+    bool shown = false;
 };
-
-inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
 
 // Все маски этажа + кэши горячего пути. Слот перерабатывается вместе с
 // этажом: clear_all при перештамповке.

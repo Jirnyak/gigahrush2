@@ -450,11 +450,10 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 if (aimedEnt && ctx.focus.kind == game::InteractKind::Switch) {
                     handled = true;
                     const auto* sw = ctx.reg.try_get<const game::Interactable>(aimed);
-                    const bool open =
-                        sw != nullptr && sw->group < ctx.doors.list.size() &&
-                        !game::door_closed(ctx.stack.layer(ctx.activeLayer),
-                                           ctx.doors.list[sw->group]);
-                    deed_on(ctx.deeds, aimed, game::kVerbSwitch, open ? 0u : 1u);
+                    const bool on =
+                        sw != nullptr && game::group_on(ctx.stack.layer(ctx.activeLayer),
+                                                        ctx.doors, sw->group);
+                    deed_on(ctx.deeds, aimed, game::kVerbSwitch, on ? 0u : 1u);
                 }
                 if (!handled && aimedEnt) {
                     const auto* ia = ctx.reg.try_get<const game::Interactable>(aimed);

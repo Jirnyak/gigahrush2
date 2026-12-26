@@ -98,23 +98,21 @@ NpcId input_record(const ActiveFloor& f) {
     return ref != nullptr ? ref->id : kInvalidNpc;
 }
 
-const MaskGroup* lift_leaf(const ActiveFloor& f, int hub) {
-    if (hub < 0 || hub >= kFastHubsPerFloor) return nullptr;
-    return f.doors.lift[hub] == kNoPortal ? nullptr : &f.doors.list[f.doors.lift[hub]];
+std::uint32_t lift_group(const ActiveFloor& f, int hub) {
+    return hub < 0 || hub >= kFastHubsPerFloor ? kNoPortal : f.doors.lift[hub];
 }
 
-// держит только тело в проёме: выбитая створка не встанет никогда, и лифт ждал бы её вечно
+// Створка рождается стоящей: включённая — убрана. Держит лифт только тело в проёме: выбитая
+// створка не встанет никогда, и лифт ждал бы её вечно
 bool lift_shut(Core& c, int hub, std::vector<std::uint32_t>& dirty) {
     ActiveFloor& f = c.floor;
-    const MaskGroup* leaf = lift_leaf(f, hub);
-    return leaf == nullptr ||
-           group_switch(world_of(c), *leaf, false, f.reg, f.layer, dirty) != DeedRefusal::Body;
+    return group_switch(world_of(c), f.doors, lift_group(f, hub), false, f.reg, f.layer, dirty) !=
+           DeedRefusal::Body;
 }
 
 void lift_open(Core& c, int hub) {
     ActiveFloor& f = c.floor;
-    if (const MaskGroup* leaf = lift_leaf(f, hub))
-        (void)group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
+    (void)group_switch(world_of(c), f.doors, lift_group(f, hub), true, f.reg, f.layer, f.doorDirty);
 }
 
 // пока лифт ждёт, ездок может выйти: без этой пробы заявка увезла бы его с любого места этажа

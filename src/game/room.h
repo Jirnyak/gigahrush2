@@ -14,6 +14,10 @@
 
 namespace giga::game {
 
+// вещество записи — то, что floors.csv назвал этажу в столбце door
+inline constexpr CellType kFloorLeafMat = 0xFFFFu;
+inline constexpr std::uint32_t kOwnGroup = 0xFFFFFFFFu;
+
 struct Doorway {
     std::uint8_t cx = 0;
     std::uint8_t cy = 0;
@@ -25,6 +29,11 @@ struct Doorway {
     std::uint8_t axis = 0;
     // Сечение стены в проёме задаёт модуль: из мира его не вывести, когда косяки выбиты карвом
     SubMask leaf;
+    CellType mat = kFloorLeafMat;
+    // место записи-хозяина в списке модуля: записи одного хозяина — одна группа
+    std::uint32_t group = kOwnGroup;
+    // вещество записи стоит в мире при рождении этажа; иначе лежит в кармане
+    bool shown = false;
 };
 
 inline constexpr std::uint16_t kRoomTagHermetic = 1u << 0;

@@ -129,21 +129,32 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafM
     }
 
     std::uint32_t shapeless = 0;
-    for (const Doorway& w : ways) {
-        if (w.leaf.empty() || w.h == 0) {
+    std::uint32_t strays = 0;
+    const std::uint32_t count = static_cast<std::uint32_t>(ways.size());
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const Doorway& w = ways[i];
+        const CellType mat = w.mat == kFloorLeafMat ? leafMat : w.mat;
+        const bool formed = !w.leaf.empty() && w.h != 0 && mat < kMatCount &&
+                            material_phase(mat) == MatPhase::Solid;
+        doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, formed ? mat : leafMat, w.leaf));
+        MaskGroup& g = doors.list.back();
+        // пустая запись держит номер: он равен её месту в списке модуля
+        if (!formed) {
             ++shapeless;
-            // пустая группа держит номер: он равен порядку проёма в списке модуля
-            doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat, w.leaf));
-            doors.list.back().cells.clear();
-            continue;
+            g.cells.clear();
         }
-        doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat, w.leaf));
+        g.shown = w.shown;
+        // хозяин — запись, которая сама себе группа: цепочки хозяев не складываются
+        const bool joins = w.group < count && w.group != i && ways[w.group].group == kOwnGroup;
+        if (w.group != kOwnGroup && w.group != i && !joins) ++strays;
+        g.head = joins ? w.group : i;
     }
-    if (shapeless != 0)
+    if (shapeless != 0 || strays != 0)
         std::fprintf(stderr,
-                     "[door] ДЕФЕКТ МОДУЛЯ: %u проёмов объявлены без формы "
-                     "полотна (Doorway::leaf пуст) — двери в них не стоят\n",
-                     shapeless);
+                     "[door] ДЕФЕКТ МОДУЛЯ: записей групп без формы или с нетвёрдым веществом "
+                     "%u, с несуществующим хозяином %u — первые не стоят, вторые сами себе "
+                     "группа\n",
+                     shapeless, strays);
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hcx = 0, hcy = 0;
@@ -155,8 +166,16 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafM
             static_cast<std::uint8_t>(wrap_macro(hcx + kLiftSideStep[hub][0])),
             static_cast<std::uint8_t>(wrap_macro(hcy + kLiftSideStep[hub][1])),
             static_cast<std::uint8_t>(kFloorArrivalCoord), /*h=*/1, leafMat, shaftWall));
+        doors.list.back().head = doors.lift[hub];
+        doors.list.back().shown = true;
     }
 
+    for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
+        MaskGroup& g = doors.list[i];
+        if (g.head == i) continue;
+        g.next = doors.list[g.head].next;
+        doors.list[g.head].next = i;
+    }
     for (const MaskGroup& g : doors.list)
         for (const MaskCell& mc : g.cells) doors.pocket.push_back(mc.allow);
     std::size_t at = 0;
@@ -166,22 +185,31 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways, CellType leafM
     }
 }
 
-bool door_closed(const World& w, const MaskGroup& g) {
+namespace {
+
+bool stands(const World& w, const MaskGroup& g) {
     for (const MaskCell& mc : g.cells)
         if (!own_standing(w, g, mc).empty()) return true;
     return false;
 }
 
-namespace {
+bool pocketed(const MaskGroup& g) {
+    for (const SubMask& m : g.pocket)
+        if (!m.empty()) return true;
+    return false;
+}
 
 bool pocket_put(World& w, const MaskGroup& g, std::vector<std::uint32_t>& dirty) {
     bool wrote = false;
     for (std::size_t i = 0; i < g.pocket.size(); ++i) {
         MaskCell put{g.cells[i].ci, {}};
         if (put.ci >= kMacroCells) continue;
-        // занятое чужим твёрдым место кубика не съедает: он ждёт в кармане
+        // Свой стоящий кубик в кармане не лежит: иначе дыра в нём заросла бы при следующем включении.
+        // Место, занятое чужим твёрдым, кубика не съедает: он ждёт в кармане
+        const SubMask own = own_standing(w, g, g.cells[i]);
         const SubMask& solid = w.grid().masks()[put.ci];
         for (std::size_t wd = 0; wd < kSubMaskWords; ++wd) {
+            g.pocket[i].words[wd] &= ~own.words[wd];
             put.allow.words[wd] = g.pocket[i].words[wd] & ~solid.words[wd];
             g.pocket[i].words[wd] &= solid.words[wd];
         }
@@ -216,21 +244,47 @@ void door_publish_sound(const MaskGroup& g, bool closing, LayerId layer,
 
 }
 
-DeedRefusal group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
-                         LayerId layer, std::vector<std::uint32_t>& dirty,
+bool group_on(const World& w, const Doors& doors, std::uint32_t group) {
+    if (group >= doors.list.size()) return false;
+    for (std::uint32_t i = doors.list[group].head; i != kNoPortal; i = doors.list[i].next) {
+        const MaskGroup& g = doors.list[i];
+        if (g.shown ? pocketed(g) && !stands(w, g) : stands(w, g)) return true;
+    }
+    return false;
+}
+
+DeedRefusal group_switch(World& w, const Doors& doors, std::uint32_t group, bool on,
+                         const Registry& reg, LayerId layer, std::vector<std::uint32_t>& dirty,
                          NoiseField* noise, std::uint32_t actor) {
-    if (!open && body_in_portal(g, reg, layer)) return DeedRefusal::Body;
-    if (open ? pocket_take(w, g, dirty) : pocket_put(w, g, dirty))
-        door_publish_sound(g, !open, layer, noise, actor);
-    return open || door_closed(w, g) ? DeedRefusal::None : DeedRefusal::Dead;
+    if (group >= doors.list.size()) return DeedRefusal::Dead;
+    const std::uint32_t head = doors.list[group].head;
+    // встаёт запись, чьё рождение не равно биту группы; тело мешает только встающему
+    for (std::uint32_t i = head; i != kNoPortal; i = doors.list[i].next)
+        if (doors.list[i].shown != on && body_in_portal(doors.list[i], reg, layer))
+            return DeedRefusal::Body;
+    bool wrote = false;
+    // Сперва уходят, потом встают: две записи одной группы вправе делить место
+    for (std::uint32_t i = head; i != kNoPortal; i = doors.list[i].next)
+        if (doors.list[i].shown == on) wrote = pocket_take(w, doors.list[i], dirty) || wrote;
+    bool rises = false;
+    bool stood = false;
+    for (std::uint32_t i = head; i != kNoPortal; i = doors.list[i].next) {
+        const MaskGroup& g = doors.list[i];
+        if (g.shown == on) continue;
+        rises = true;
+        wrote = pocket_put(w, g, dirty) || wrote;
+        stood = stood || stands(w, g);
+    }
+    if (wrote) door_publish_sound(doors.list[head], rises, layer, noise, actor);
+    return !rises || stood ? DeedRefusal::None : DeedRefusal::Dead;
 }
 
 DeedRefusal switch_use(World& w, const Registry& reg, const Doors& doors, LayerId layer,
                        Entity sw, bool on, std::vector<std::uint32_t>& dirty,
                        NoiseField* noise, std::uint32_t actor) {
     const Interactable* ia = reg.valid(sw) ? reg.try_get<const Interactable>(sw) : nullptr;
-    if (ia == nullptr || ia->group >= doors.list.size()) return DeedRefusal::Dead;
-    return group_switch(w, doors.list[ia->group], on, reg, layer, dirty, noise, actor);
+    if (ia == nullptr) return DeedRefusal::Dead;
+    return group_switch(w, doors, ia->group, on, reg, layer, dirty, noise, actor);
 }
 
 static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,
@@ -292,6 +346,17 @@ static Entity lift_put_under_ceiling(Registry& reg, const World& world, LayerId 
 
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId layer,
                         std::vector<std::uint32_t>& dirty, bool corridor) {
+    std::uint32_t blocked = 0;
+    const std::uint32_t own = doors.lift[0] < doors.list.size()
+                                  ? doors.lift[0]
+                                  : static_cast<std::uint32_t>(doors.list.size());
+    for (std::uint32_t i = 0; corridor && i < own; ++i)
+        if (doors.list[i].shown &&
+            group_switch(w, doors, i, false, reg, layer, dirty) == DeedRefusal::Body)
+            ++blocked;
+    if (blocked != 0)
+        std::fprintf(stderr, "[door] при рождении этажа %u групп не встали: в объёме тело\n",
+                     blocked);
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         if (doors.lift[hub] == kNoPortal ||
             doors.lift[hub] >= doors.list.size())
@@ -343,7 +408,8 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors, LayerId lay
                          "[lift] hub %d: у потолка кабины нет открытой "
                          "грани — лампа не рождена\n",
                          hub);
-        if (corridor && group_switch(w, p, false, reg, layer, dirty) != DeedRefusal::None)
+        if (corridor &&
+            group_switch(w, doors, doors.lift[hub], false, reg, layer, dirty) != DeedRefusal::None)
             std::fprintf(stderr,
                          "[lift] hub %d: в проёме тело — створка осталась открытой\n",
                          hub);
