@@ -3,11 +3,13 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/rng.h"
 #include "core/math.h"
 #include "core/wrap.h"
+#include "world/gravity.h"
 #include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -76,12 +78,15 @@ inline void baz_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
 struct BazLightBudget {
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard =
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
 
 Entity baz_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
                const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -89,6 +94,9 @@ Entity baz_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
                  int floorCy, int floorCz, std::uint8_t floorFace,
                  std::uint8_t backFace, PropId id) {
     if (floorFace >= 6 || backFace >= 6) return entt::null;
+    floorCx = wrap_macro(floorCx);
+    floorCy = wrap_macro(floorCy);
+    floorCz = wrap_macro(floorCz);
     const int upAxis = anchor_face_axis(floorFace);
     const int upSign = anchor_face_dir(floorFace);
     const int backAxis = anchor_face_axis(backFace);
@@ -99,9 +107,9 @@ Entity baz_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     if (sff.columns == 0) return entt::null;
     const int floorAt[3] = {floorCx, floorCy, floorCz};
     int at[3] = {floorCx, floorCy, floorCz};
-    at[upAxis] += upSign;
+    at[upAxis] = wrap_macro(at[upAxis] + upSign);
     int wc[3] = {at[0], at[1], at[2]};
-    wc[backAxis] -= backDir;
+    wc[backAxis] = wrap_macro(wc[backAxis] - backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
     if (sfw.columns == 0) return entt::null;
     const auto& d = prop_def(id);
@@ -125,7 +133,8 @@ Entity baz_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat baz_orient_on_face(std::uint8_t face, float spin) {
@@ -147,6 +156,9 @@ quat baz_orient_on_face(std::uint8_t face, float spin) {
 Entity baz_hang(Registry& reg, const World& world, LayerId layer, int supCx, int supCy,
                 int supCz, std::uint8_t hangFace, PropId id, float dropM, float yaw) {
     if (hangFace >= 6 || !std::isfinite(dropM) || !std::isfinite(yaw)) return entt::null;
+    supCx = wrap_macro(supCx);
+    supCy = wrap_macro(supCy);
+    supCz = wrap_macro(supCz);
     const SurfaceFace sf = surface_face_at(world.grid(), supCx, supCy, supCz, hangFace);
     if (sf.columns == 0) return entt::null;
     const int axis = anchor_face_axis(hangFace);
@@ -161,21 +173,26 @@ Entity baz_hang(Registry& reg, const World& world, LayerId layer, int supCx, int
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     baz_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
 Entity baz_place_light(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM) {
-    if (lid == kNoLight) return entt::null;
+    if (lid == kNoLight || face >= 6u) return entt::null;
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
-    const std::uint32_t ci =
-        baz_ci(cx + (ax == 0 ? dir : 0), cy + (ax == 1 ? dir : 0),
-               cz + (ax == 2 ? dir : 0));
+    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
+    if (!ctx.world.grid().mask(airX, airY, airZ).empty()) return entt::null;
+    const std::uint32_t ci = baz_ci(airX, airY, airZ);
     if (baz_bit_get(budget.occupied, ci)) return entt::null;
-    const Entity e = baz_hang(ctx.reg, ctx.world, ctx.layer, cx, cy, cz, face,
+    const Entity e = baz_hang(ctx.reg, ctx.world, ctx.layer, wx, wy, wz, face,
                               prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
@@ -190,7 +207,8 @@ Entity baz_place_stand(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
     const int fz = wrap_macro(floorZ);
     const int az = wrap_macro(floorZ + 1);
     const std::uint32_t ci = baz_ci(fx, fy, az);
-    if (baz_bit_get(budget.occupied, ci)) return entt::null;
+    if (baz_bit_get(budget.occupied, ci) || baz_bit_get(budget.doorGuard, ci))
+        return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!grid.mask(fx, fy, az).empty()) return entt::null;
     Entity e = baz_stand(ctx.reg, ctx.world, ctx.layer, fx, fy, fz, kFacePosZ,
@@ -262,6 +280,92 @@ Entity baz_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                    yaw);
 }
 
+bool baz_put_door_switch(const FloorPlaceCtx& ctx, BazLightBudget& budget,
+                         const GravityFrame& gf, const Doorway& dw, int side,
+                         std::uint32_t group) {
+    if (dw.axis == gf.axis) return false;
+    const int tanAxis = 3 - dw.axis - gf.axis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float halfDepth = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.0005f;
+    const MacroGrid& grid = ctx.world.grid();
+    const std::uint8_t face = anchor_face_pack(dw.axis, side);
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = baz_ci(air[0], air[1], air[2]);
+        if (baz_bit_get(budget.occupied, airCi)) continue;
+        if (!grid.mask(air[0], air[1], air[2]).empty()) continue;
+        const SurfaceFace sf = surface_face_at(grid, wall[0], wall[1], wall[2], face);
+        if (sf.columns < 32u) continue;
+        const SubVoxelAnchor anchor = anchor_from_surface(sf);
+        if (!anchor_alive(ctx.world, anchor)) continue;
+        const float recess =
+            static_cast<float>(side > 0 ? kSubDim - 1 - static_cast<int>(sf.layer)
+                                        : static_cast<int>(sf.layer)) *
+            kVoxelSize;
+        const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
+        vec3 pos{
+            (static_cast<float>(air[0]) + 0.5f) * kCellSize,
+            (static_cast<float>(air[1]) + 0.5f) * kCellSize,
+            (static_cast<float>(air[2]) + 0.5f) * kCellSize,
+        };
+        vec_axis(pos, dw.axis) += static_cast<float>(-side) * (slide + recess);
+        vec_axis(pos, gf.axis) +=
+            static_cast<float>(gf.upSign) * (kHandM - 0.5f * kCellSize);
+        vec3 up{};
+        vec_axis(up, gf.axis) = static_cast<float>(gf.upSign);
+        vec3 back{};
+        vec_axis(back, dw.axis) = static_cast<float>(-side);
+        const Entity e = put_prop(
+            ctx.reg, ctx.layer, kSwitch, anchor, wrap_pos(pos, kWorldExtent),
+            quat_from_basis(cross(back, up), back, up));
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        baz_bit_set(budget.occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t baz_place_door_switches(const FloorPlaceCtx& ctx,
+                                      BazLightBudget& budget) {
+    std::vector<Doorway> doorways;
+    bazaar_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            baz_bit_set(budget.doorGuard, baz_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                baz_bit_set(budget.doorGuard, baz_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    const GravityFrame gf = steer_frame_of(&ctx.world.gravity());
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (baz_put_door_switch(ctx, budget, gf, doorways[i], side,
+                                    static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[bazaar] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
+}
+
 void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
                           std::uint32_t& placed) {
     const LightId lRed = light_row("lift_beacon_red");
@@ -288,14 +392,14 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (baz_place_light(ctx, budget, hx + 4, hy, 31, kFaceNegZ,
+        if (baz_place_light(ctx, budget, hx + 3, hy + 1, 31, kFaceNegZ,
                             PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
                             1.4f) != entt::null)
             ++placed;
-        if (baz_place_light(ctx, budget, hx - 4, hy + 4, 31, kFaceNegZ,
+        if (baz_place_light(ctx, budget, hx - 3, hy + 3, 31, kFaceNegZ,
                             PropId::BareBulb, quadMain[hub], 1.8f) != entt::null)
             ++placed;
-        if (baz_place_light(ctx, budget, hx + 4, hy - 4, 31, kFaceNegZ,
+        if (baz_place_light(ctx, budget, hx + 3, hy - 3, 31, kFaceNegZ,
                             PropId::BareBulb, quadFill[hub], 1.8f) != entt::null)
             ++placed;
         if (baz_place_light(ctx, budget, hx + 1, hy, 5, 0u, PropId::FloodLamp,
@@ -435,10 +539,10 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
         if (baz_place_light(ctx, budget, midX, midY, 31, kFaceNegZ,
                             PropId::FloodLamp, lSodium, 1.2f) != entt::null)
             ++placed;
-        if (baz_place_light(ctx, budget, w.px0 + 2, w.py0 + 2, 31, kFaceNegZ,
+        if (baz_place_light(ctx, budget, w.px0 + 3, w.py0 + 3, 31, kFaceNegZ,
                             PropId::FloodLamp, lDuty, 1.4f) != entt::null)
             ++placed;
-        if (baz_place_light(ctx, budget, w.px1 - 2, w.py1 - 2, 31, kFaceNegZ,
+        if (baz_place_light(ctx, budget, w.px1 - 3, w.py1 - 3, 31, kFaceNegZ,
                             PropId::FloodLamp, lDuty, 1.4f) != entt::null)
             ++placed;
 
@@ -964,7 +1068,7 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
                         container_row("public_box"), 9599u) != entt::null)
         ++placed;
     static constexpr int kS1Origins[3][2] = {
-        {28, 56}, {100, 4}, {57, 28},
+        {4, 58}, {100, 4}, {54, 4},
     };
     const std::uint32_t s1Ix =
         hash3(static_cast<std::uint32_t>(ctx.number), ctx.seed, 0xB451u) % 3u;
@@ -1200,7 +1304,7 @@ void baz_place_market_nooks(const FloorPlaceCtx& ctx, BazLightBudget& budget,
 std::uint32_t bazaar_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     BazLightBudget budget;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = baz_place_door_switches(ctx, budget);
     baz_place_hub_plazas(ctx, budget, placed);
     baz_place_shanghai_wells_and_garlands(ctx, budget, placed);
     baz_place_workshops_service_and_s1(ctx, budget, placed);

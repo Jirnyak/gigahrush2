@@ -46,7 +46,6 @@ inline constexpr std::uint64_t kCryoPostsY7 = 0x9900000000000000ull;
 inline constexpr std::uint64_t kCryoPostsX0 = 0x0100000101000001ull;
 inline constexpr std::uint64_t kCryoPostsX7 = 0x8000008080000080ull;
 inline constexpr std::uint64_t kCryoConduit2x2 = cryo_rect_mask(3, 4, 3, 4);
-inline constexpr std::uint64_t kCryoSlitVentY = 0x0000005555000000ull;
 
 struct CryoMats {
     CellType concrete;
@@ -54,7 +53,6 @@ struct CryoMats {
     CellType painted_concrete;
     CellType slab_tan;
     CellType plaster;
-    CellType brick;
     CellType glass;
     CellType rust;
     CellType tin;
@@ -79,7 +77,6 @@ const CryoMats& cryo_mats() {
         material_row("painted_concrete"),
         material_row("slab_tan"),
         material_row("plaster"),
-        material_row("brick"),
         material_row("glass"),
         material_row("rust"),
         material_row("tin"),
@@ -943,7 +940,7 @@ void cryo_stamp_secrets(MacroGrid& g, SubField<CellType>& sm) {
                 const bool eyeSlit = (x == 37 && z == 10 && (wz == 2 || wz == 3));
                 const bool topVent = (x == 37 && z == 11 && (wz >= 4 && wz <= 5));
                 if (topVent) {
-                    put_bits(g, sm, x, s1WallY, z, wz, kCryoSlitVentY, m.tread);
+                    put_bits(g, sm, x, s1WallY, z, wz, kCryoWallY34, m.glass);
                 } else {
                     put_bits(g, sm, x, s1WallY, z, wz, kCryoWallY34,
                              eyeSlit ? m.glass : m.plaster);

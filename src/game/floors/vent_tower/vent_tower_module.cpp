@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <utility>
 #include <vector>
@@ -63,11 +64,14 @@ bool vt_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
 }
 
 bool vt_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    if (!grid.mask(wrap_macro(wx + 1), wy, wz).empty() &&
+        !grid.mask(wrap_macro(wx - 1), wy, wz).empty())
         return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
+    if (!grid.mask(wx, wrap_macro(wy + 1), wz).empty() &&
+        !grid.mask(wx, wrap_macro(wy - 1), wz).empty())
         return true;
     return false;
 }
@@ -181,7 +185,8 @@ constexpr float vt_prop_half_h(PropId id) {
 Entity vt_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -269,17 +274,32 @@ Entity vt_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                              int wx, int wy, int wz, std::uint8_t wallFace,
                              PropId pid, float depthM, float heightShiftM,
                              VtCrateKind crateKind, int number,
-                             std::uint32_t seed) {
+                             std::uint32_t seed,
+                             bool allowLowObstruction = false) {
+    const int sx = wrap_macro(wx);
+    const int sy = wrap_macro(wy);
+    const int sz = wrap_macro(wz);
     const MacroGrid& grid = world.grid();
-    if (vt_cell_empty(grid, vt_ci(wx, wy, wz))) return entt::null;
-    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, wallFace);
-    if (sf.columns < 32) return entt::null;
+    if (vt_cell_empty(grid, vt_ci(sx, sy, sz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, sx, sy, sz, wallFace);
+    if (sf.columns < 16) return entt::null;
     const int ax = anchor_face_axis(wallFace);
     const int dir = anchor_face_dir(wallFace);
-    const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
-    const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz);
-    if (!vt_cell_empty(grid, vt_ci(rx, ry, rz))) return entt::null;
+    const int rx = wrap_macro(sx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(sy + (ax == 1 ? dir : 0));
+    const int rz = sz;
+    bool clear = vt_cell_empty(grid, vt_ci(rx, ry, rz));
+    if (!clear && allowLowObstruction) {
+        const SubMask& m = grid.mask(rx, ry, rz);
+        clear = true;
+        for (int s = 4; s < kSubDim; ++s) {
+            if (m.words[s] != 0ull) {
+                clear = false;
+                break;
+            }
+        }
+    }
+    if (!clear) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
         kVoxelSize;
@@ -300,6 +320,72 @@ Entity vt_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                             pid, yaw);
     vt_attach_crate_kind(reg, e, crateKind, number, seed);
     return e;
+}
+
+bool vt_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                        std::vector<std::uint64_t>& occupied, const Doorway& dw,
+                        int upAxis, int side, std::uint32_t group, int number,
+                        std::uint32_t seed) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - static_cast<int>(dw.axis) - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = vt_ci(air[0], air[1], air[2]);
+        if (vt_bit_get(occupied, airCi)) continue;
+        const Entity e = vt_place_wall_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize, kVtCrateNone, number, seed, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        vt_bit_set(occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t vt_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                     std::vector<std::uint64_t>& occupied,
+                                     std::vector<std::uint64_t>& doorGuard) {
+    std::vector<Doorway> doorways;
+    vent_tower_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            vt_bit_set(doorGuard, vt_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                vt_bit_set(doorGuard, vt_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (vt_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                   doorways[i], upAxis, side,
+                                   static_cast<std::uint32_t>(i), ctx.number,
+                                   ctx.seed))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[vent_tower] door switches: %u placed, %zu missed",
+                 put, missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 bool vt_try_hang_light(Registry& reg, const World& world, LayerId layer,
@@ -795,8 +881,10 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed =
+        vt_place_door_switches(ctx, gf.axis, occupied, doorGuard);
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
@@ -950,7 +1038,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             if (vt_try_hang_light(reg, world, layer, occupied,
                                   kVtShaftCz + kShaftWallLights[si][0],
                                   kVtShaftCz + kShaftWallLights[si][1],
-                                  kVtTierWalkZ[t] + 4, face,
+                                  t == 0 ? 8 : kVtTierWalkZ[t] + 4, face,
                                   PropId::FloodLamp, lid, 0.20f, 0.0f))
                 ++placed;
         }
@@ -1091,7 +1179,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
         }
     }
     static constexpr int kCoreLampFaces[4][4] = {
-        { 3,  0, 0, +1}, {-3,  0, 0, -1}, { 0,  3, 1, +1}, { 0, -3, 1, -1},
+        { 1,  0, 0, +1}, {-1,  0, 0, -1}, { 0,  1, 1, +1}, { 0, -1, 1, -1},
     };
     for (int bladeIdx = 0; bladeIdx < 4; ++bladeIdx) {
         const int cz = 11 + bladeIdx * 12;
@@ -1202,7 +1290,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                               s2y0 + 1, 6, downFace, PropId::BareBulb,
                               light_row("quartz_uv_lamp"), 0.14f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, s2x0 + 5,
+        if (vt_try_hang_light(reg, world, layer, occupied, s2x0 + 4,
                               s2y0 + 2, 6, anchor_face_pack(0, +1),
                               PropId::BareBulb,
                               light_row("emergency_red_plafon"), 0.14f, 0.0f))
@@ -1427,7 +1515,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
 
     static constexpr int kMachTiers[2][2] = {{16, 64}, {112, 64}};
     for (const auto& mt : kMachTiers) {
-        for (int sz : {6, 14, 22}) {
+        for (int sz : {5, 14, 22}) {
             if (vt_try_hang_light(reg, world, layer, occupied,
                                   mt[0], mt[1], sz, anchor_face_pack(0, +1),
                                   PropId::BareBulb, light_row("duty_lantern"),

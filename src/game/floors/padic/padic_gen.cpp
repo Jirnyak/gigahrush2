@@ -577,7 +577,7 @@ void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
                         mats().ceramic_tile,
                         mats().lino,
                         mats().door_steel,
-                        mats().brick,
+                        mats().rust,
                     };
                     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
                         std::uint8_t hx8 = 0u, hy8 = 0u;
@@ -754,7 +754,7 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                 wmat = (wh & 3u) != 0u ? mats().white_ceramic_tile
                                        : mats().ceramic_tile;
             } else if (w.kind == 3 || k0 == 4 || k1 == 4) {
-                wmat = (wh & 1u) != 0u ? mats().brick : mats().painted_wood;
+                wmat = (wh & 1u) != 0u ? mats().dirty_concrete : mats().painted_wood;
             } else {
                 wmat = (wh % 3u) != 0u ? mats().wallpaper : mats().plaster;
             }
@@ -1145,7 +1145,98 @@ void pd_room_plan(const Plan& p, Visit&& visit) {
     declared[kRoleStairLanding][kVerbSocial] = 2;
     declared[kRoleStash][kVerbStore] = 10;
 
-    const std::uint16_t tags[kRoleCount] = {};
+    std::uint16_t tags[kRoleCount] = {};
+    tags[kRoleAirlock] = kRoomTagHermetic;
+    tags[kRoleLiqPost] = kRoomTagHermetic;
+
+    auto is_hermetic_cand = [&](std::size_t ri, int storeyB) -> bool {
+        if (is_room_excluded_at(p, ri, storeyB)) return false;
+        const Rect& r = p.rooms[ri].r;
+        if ((r.x1 - r.x0 - 1) < 3 || (r.y1 - r.y0 - 1) < 3) return false;
+        if (room_near_hub(r)) return false;
+        for (int y = r.y0; y <= r.y1; ++y)
+            for (int x = r.x0; x <= r.x1; ++x)
+                if (is_lattice_shaft_cell(x, y)) return false;
+        int openings = 0;
+        int doorX = -1;
+        int doorY = -1;
+        for (int x = r.x0; x <= r.x1; ++x) {
+            if (p.opening[p2(x, r.y0)] != 0u) {
+                if (x == r.x0 || x == r.x1) return false;
+                ++openings;
+                doorX = wrap_macro(x);
+                doorY = wrap_macro(r.y0);
+            }
+            if (p.opening[p2(x, r.y1)] != 0u) {
+                if (x == r.x0 || x == r.x1) return false;
+                ++openings;
+                doorX = wrap_macro(x);
+                doorY = wrap_macro(r.y1);
+            }
+        }
+        for (int y = r.y0 + 1; y < r.y1; ++y) {
+            if (p.opening[p2(r.x0, y)] != 0u) {
+                ++openings;
+                doorX = wrap_macro(r.x0);
+                doorY = wrap_macro(y);
+            }
+            if (p.opening[p2(r.x1, y)] != 0u) {
+                ++openings;
+                doorX = wrap_macro(r.x1);
+                doorY = wrap_macro(y);
+            }
+        }
+        if (openings != 1) return false;
+        for (const SecretChamber& sc : p.secrets) {
+            if (sc.b == storeyB && wrap_macro(sc.doorX) == doorX &&
+                wrap_macro(sc.doorY) == doorY)
+                return false;
+        }
+        bool hasDoor = false;
+        for (const Doorway& d : p.doors) {
+            if (d.cx == doorX && d.cy == doorY) {
+                hasDoor = true;
+                break;
+            }
+        }
+        return hasDoor;
+    };
+
+    constexpr std::size_t kNoPick = ~std::size_t{0};
+    auto pick_hub_shelters = [&](int storeyB, std::size_t (&out)[kFastHubsPerFloor]) {
+        for (int h = 0; h < kFastHubsPerFloor; ++h) out[h] = kNoPick;
+        for (int h = 0; h < kFastHubsPerFloor; ++h) {
+            std::uint8_t hx = 0u, hy = 0u;
+            fast_hub_cell(h, hx, hy);
+            int bestDist = 1 << 20;
+            std::size_t bestRi = kNoPick;
+            for (std::size_t ri = 0u; ri < p.rooms.size(); ++ri) {
+                bool taken = false;
+                for (int prev = 0; prev < h; ++prev)
+                    if (out[prev] == ri) taken = true;
+                if (taken || !is_hermetic_cand(ri, storeyB)) continue;
+                const Rect& r = p.rooms[ri].r;
+                const int mx = wrap_macro((r.x0 + r.x1) / 2);
+                const int my = wrap_macro((r.y0 + r.y1) / 2);
+                const int d = std::abs(wrap_delta(static_cast<int>(hx), mx, kMacroDim)) +
+                              std::abs(wrap_delta(static_cast<int>(hy), my, kMacroDim));
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestRi = ri;
+                }
+            }
+            out[h] = bestRi;
+        }
+    };
+    auto in_picks = [&](const std::size_t (&picks)[kFastHubsPerFloor], std::size_t ri) {
+        for (int h = 0; h < kFastHubsPerFloor; ++h)
+            if (picks[h] == ri) return true;
+        return false;
+    };
+    std::size_t airlockRooms[kFastHubsPerFloor];
+    std::size_t liqPostRooms[kFastHubsPerFloor];
+    pick_hub_shelters(kPadicGroundCoord, airlockRooms);
+    pick_hub_shelters(21, liqPostRooms);
 
     std::int16_t declStair[kVerbCount] = {};
     declStair[kVerbSocial] = 2;
@@ -1190,13 +1281,12 @@ void pd_room_plan(const Plan& p, Visit&& visit) {
             const int sx = pr.r.x1 - pr.r.x0 - 1;
             const int sy = pr.r.y1 - pr.r.y0 - 1;
             if (sx <= 0 || sy <= 0) continue;
-            const RoomBox box{w8(pr.r.x0 + 1), w8(pr.r.y0 + 1),
-                              static_cast<std::uint8_t>(b),
-                              static_cast<std::uint8_t>(sx),
-                              static_cast<std::uint8_t>(sy),
-                              static_cast<std::uint8_t>(kStorey)};
             std::uint8_t role = pr.leaf;
-            if (basement) {
+            if (b == kPadicGroundCoord && in_picks(airlockRooms, ri)) {
+                role = kRoleAirlock;
+            } else if (b == 21 && in_picks(liqPostRooms, ri)) {
+                role = kRoleLiqPost;
+            } else if (basement) {
                 role = pr.leaf == kLeafDwelling ? kRoleBasementShaft : kRoleStrip;
             } else if (attic) {
                 role = kRoleAtticLoft;
@@ -1208,6 +1298,14 @@ void pd_room_plan(const Plan& p, Visit&& visit) {
                 role = kRoleBath;
             }
             const std::uint16_t tag = tags[role];
+            // Гермобокс строго по внутреннему воздуху (sz=2), чтобы щит покрыл плиту потолка b+2.
+            const std::uint8_t boxSz =
+                (tag & kRoomTagHermetic) != 0u ? 2u : static_cast<std::uint8_t>(kStorey);
+            const RoomBox box{w8(pr.r.x0 + 1), w8(pr.r.y0 + 1),
+                              static_cast<std::uint8_t>(b),
+                              static_cast<std::uint8_t>(sx),
+                              static_cast<std::uint8_t>(sy),
+                              boxSz};
             visit(box, tag, declared[role]);
         }
     }

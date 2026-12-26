@@ -361,3 +361,36 @@ ask_cryo_vault,С фильтрами и ядром слизи не замёрз�
 ask_cryo_vault,Что лежит за сейфами и в Дарах Шва?,cha_6|smart_6,,,,,lore_cryo_t3_secret,харизма или интеллект 6: редкий ордер и артефакты
 ask_cryo_vault,На бегу по мостикам проскочу к выходу?,fast_6,,,,,lore_cryo_rush,скорость 6: скоростной проход диагональных мостиков
 ask_cryo_vault,Назад,,,,,,ask_floors_deep,вернуться к глубинным ярусам
+meeting_entry_fork,,partner_is_olga,,,,,olga_meeting,ветка врача Ольги Дмитриевны
+meeting_entry_fork,,partner_is_yakov,,,,,yakov_meeting,ветка мастера Якова Давидовича
+meeting_entry_fork,,partner_is_viktor,,,,,viktor_meeting,ветка Виктора Стрельникова
+meeting_entry_fork,,partner_is_mother_khrushi,,,,,mother_meeting,ветка пролога Коммуналки
+meeting_entry_fork,,partner_is_chief_ministry,,,,,chief_meeting,ветка пролога Министерства
+meeting_entry_fork,,partner_is_sergeant_garrison,,,,,sergeant_meeting,ветка пролога Казарма
+meeting_entry_fork,,partner_is_supervisor_nii,,,,,supervisor_meeting,ветка пролога НИИ
+meeting_entry_fork,,,,,,,meeting,обычный житель: стандартный корень разговора
+olga_meeting,Что случилось на моём этаже?,,,,,,olga_aftermath,уточнить обстоятельства эвакуации
+olga_meeting,Есть какая работёнка?,,,give,,,quest,выдача или сдача первого поручения
+olga_meeting,Давай меняться,,,trade,,,,обмен медикаментами
+olga_meeting,Расспросить про дела,,,,,,ask_block,переход в общее меню сведений
+olga_meeting,Пойду пройдусь,,,,,,,выход из разговора
+yakov_meeting,"Ты говорил, волна шла не по графику?",,,,,,yakov_samosbor,зацепка личной линии про отвод самосбора
+yakov_meeting,Есть работа по мастерской?,,,give,,,quest,поручение Якова
+yakov_meeting,"Посмотрим, что у тебя на обмен",,,trade,,,,торговля запчастями
+yakov_meeting,Расспросить про дела,,,,,,ask_block,переход в общее меню сведений
+yakov_meeting,"Ладно, не отвлекаю",,,,,,,выход
+viktor_meeting,Из-за тебя там все легли.,,,,,,viktor_papers,конфронтация без обязательного боя (GAME.md §4.6)
+viktor_meeting,Есть что на обмен?,,,trade,,,,торговля с Виктором
+viktor_meeting,Хватит болтать,,,,,,,выход (бой остаётся свободным действием мира)
+mother_meeting,Что ещё принести?,,,give,,,quest,взять или сдать бытовое поручение
+mother_meeting,"Гляну, что дома осталось",,,trade,,,,бытовой обмен
+mother_meeting,Скоро вернусь,,,,,,,выход
+chief_meeting,Какое ещё поручение по кабинетам?,,,give,,,quest,поручение секретариата
+chief_meeting,По бумагам и запасу сверимся,,,trade,,,,обмен документами
+chief_meeting,Пойду за ведомостью,,,,,,,выход
+sergeant_meeting,"Есть, готов к наряду",,,give,,,quest,поручение казармы
+sergeant_meeting,Нужно снаряжение со склада,,,trade,,,,обмен на посту
+sergeant_meeting,Выполняю,,,,,,,выход
+supervisor_meeting,Что ещё нужно по журналу?,,,give,,,quest,поручение лаборатории
+supervisor_meeting,Сверим расходники,,,trade,,,,обмен реагентами
+supervisor_meeting,Сейчас принесу,,,,,,,выход

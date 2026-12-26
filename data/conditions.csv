@@ -206,3 +206,15 @@ is_olga,persona:self:olga_medic:1,запись — анкета olga_medic (вр
 partner_is_olga,persona:partner:olga_medic:1,собеседник — анкета olga_medic (врач Ольга Дмитриевна)
 partner_owes,debt:self::1,собеседник должен говорящему
 owes_partner,debt:partner::1,говорящий должен собеседнику: отнял у него или у дорогого ему и не вернул
+is_yakov,persona:self:yakov_master:1,запись — анкета yakov_master (мастер Яков Давидович): точка мастерской этажа 0 ставит под неё тело
+partner_is_yakov,persona:partner:yakov_master:1,собеседник — анкета yakov_master (мастер Яков Давидович)
+is_viktor,persona:self:viktor_seeker:1,запись — анкета viktor_seeker (Виктор Стрельников): точка архива ставит под неё тело
+partner_is_viktor,persona:partner:viktor_seeker:1,собеседник — анкета viktor_seeker (Виктор Стрельников)
+is_mother_khrushi,persona:self:mother_khrushi:1,запись — анкета mother_khrushi (Нина Степанова): точка квартиры пролога Коммуналки
+partner_is_mother_khrushi,persona:partner:mother_khrushi:1,собеседник — анкета mother_khrushi (Нина Степанова)
+is_chief_ministry,persona:self:chief_ministry:1,запись — анкета chief_ministry (Аркадий Воронцов): точка кабинета пролога Министерства
+partner_is_chief_ministry,persona:partner:chief_ministry:1,собеседник — анкета chief_ministry (Аркадий Воронцов)
+is_sergeant_garrison,persona:self:sergeant_garrison:1,запись — анкета sergeant_garrison (Семён Крылов): точка поста пролога Казарма
+partner_is_sergeant_garrison,persona:partner:sergeant_garrison:1,собеседник — анкета sergeant_garrison (Семён Крылов)
+is_supervisor_nii,persona:self:supervisor_nii:1,запись — анкета supervisor_nii (Елена Громова): точка лаборатории пролога НИИ
+partner_is_supervisor_nii,persona:partner:supervisor_nii:1,собеседник — анкета supervisor_nii (Елена Громова)

@@ -32,6 +32,7 @@ struct BlameMats {
     CellType glass;
     CellType lino;
     CellType methane;
+    CellType painted_concrete;
     CellType pipe_metal;
     CellType plaster;
     CellType rubber;
@@ -61,6 +62,7 @@ const BlameMats& mats() {
         material_row("glass"),
         material_row("lino"),
         material_row("methane"),
+        material_row("painted_concrete"),
         material_row("pipe_metal"),
         material_row("plaster"),
         material_row("rubber"),
@@ -81,6 +83,7 @@ inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
 inline constexpr std::uint64_t kCable2x2 = 0x0000001818000000ull;
 inline constexpr std::uint64_t kThinX34 = 0x1818181818181818ull;
+inline constexpr std::uint64_t kThinY34 = 0x000000FFFF000000ull;
 inline constexpr std::uint64_t kThinX01 = 0x0303030303030303ull;
 inline constexpr std::uint64_t kEdgeX0 = 0x0101010101010101ull;
 inline constexpr std::uint64_t kEdgeX7 = 0x8080808080808080ull;
@@ -88,6 +91,13 @@ inline constexpr std::uint64_t kEdgeY0 = 0x00000000000000FFull;
 inline constexpr std::uint64_t kEdgeY7 = 0xFF00000000000000ull;
 inline constexpr std::uint64_t kVentX = 0x1800180018001800ull;
 inline constexpr std::uint64_t kBracketBeamY = 0x0000001818000000ull;
+
+inline constexpr int kHermPostHorizons[4] = {0, 4, 8, 12};
+inline constexpr int kHermPostDx0 = 6;
+inline constexpr int kHermPostDx1 = 12;
+inline constexpr int kHermPostDy0 = -4;
+inline constexpr int kHermPostDy1 = 1;
+inline constexpr int kHermPostDoorDx = 9;
 
 inline std::uint32_t lcg(std::uint32_t& s) {
     s = s * 1664525u + 1013904223u;
@@ -199,7 +209,9 @@ void sculpt_masses(Sculpt& s, const Plan& p) {
                 const int ym = y & 15;
                 CellType mat = mats().concrete;
                 if (ym < 4) mat = mats().dirty_concrete;
-                else if (infillBand && ym >= 5 && ym <= 12) mat = mats().brick;
+                else if (infillBand && ym >= 5 && ym <= 12)
+                    mat = style == 1 ? mats().asbestos_slate
+                                     : mats().painted_concrete;
                 for (int x = x0; x < x1; ++x) s.at(x, y, z) = mat;
             }
         }
@@ -337,7 +349,7 @@ void sculpt_town(Sculpt& s, const Plan& p, std::uint32_t& rng,
                             mat = (z == p.zPlat && !corner) ? mats().shop_shutter
                                                             : mats().tin;
                         } else if (style == 2 && !corner) {
-                            mat = mats().brick;
+                            mat = mats().painted_concrete;
                         } else if (style == 3 && !corner) {
                             mat = mats().asbestos_slate;
                         }
@@ -488,7 +500,7 @@ void carve_arrival_drifts(Sculpt& s, const std::vector<std::uint8_t>& extAir,
                 const int py = oy + uy * d;
                 s.at(px, py, 3) = kCellAir;
                 s.at(px, py, 4) = kCellAir;
-                s.at(px, py, 5) = kCellAir;
+                if (d >= 3) s.at(px, py, 5) = kCellAir;
                 if (!s.solid(px, py, 2)) s.at(px, py, 2) = mats().rubber_floor;
             }
             const int mx = wrap_macro(ox + ux * bestDist);
@@ -536,6 +548,16 @@ void sculpt_lattice(Sculpt& s, NodeInfo (&nodes)[kLatticeDim][kLatticeDim]) {
                     for (int dx = -kFastLobbyR; dx <= kFastLobbyR; ++dx)
                         if (!s.solid(cx + dx, cy + dy, zb))
                             s.at(cx + dx, cy + dy, zb) = mats().rubber_floor;
+                if (k == 0 || ((k & 3) == 0 && fast_hub_near(cx, cy) >= 0)) {
+                    for (int dy = -2; dy <= 2; ++dy)
+                        for (int dx = -2; dx <= 2; ++dx) {
+                            if (std::abs(dx) <= kFastShaftR &&
+                                std::abs(dy) <= kFastShaftR)
+                                continue;
+                            if (!s.solid(cx + dx, cy + dy, zb + 3))
+                                s.at(cx + dx, cy + dy, zb + 3) = mats().concrete;
+                        }
+                }
                 if (pylon && (k & 1) == 0) {
                     for (int dx : {-3, -2, 2, 3})
                         for (int dz = 1; dz <= 2; ++dz)
@@ -596,20 +618,51 @@ void carve_spirals_and_arteries_in_sculpt(Sculpt& s) {
         }
     }
 
+    auto in_lobby_core = [](int x, int y) {
+        const int wx = wrap_macro(x);
+        const int wy = wrap_macro(y);
+        const int lx = lattice_coord(lattice_axis_of(wx));
+        const int ly = lattice_coord(lattice_axis_of(wy));
+        return std::abs(wrap_delta(lx, wx, kDim)) <= 2 &&
+               std::abs(wrap_delta(ly, wy, kDim)) <= 2;
+    };
+
     static constexpr int kHorizons[] = {0, 4, 8, 12};
     for (int k : kHorizons) {
         const int walkZ = 8 * k + 3;
         for (int ny = 0; ny < kLatticeDim; ++ny) {
             const int ay = lattice_coord(ny) + 2;
-            for (int x = 0; x < kDim; ++x)
-                for (int hz = 0; hz < 3; ++hz)
+            for (int x = 0; x < kDim; ++x) {
+                const int hLim = in_lobby_core(x, ay) ? 2 : 3;
+                for (int hz = 0; hz < hLim; ++hz)
                     s.at(x, ay, walkZ + hz) = kCellAir;
+            }
         }
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             const int ax = lattice_coord(nx) - 2;
-            for (int y = 0; y < kDim; ++y)
-                for (int hz = 0; hz < 3; ++hz)
+            for (int y = 0; y < kDim; ++y) {
+                const int hLim = in_lobby_core(ax, y) ? 2 : 3;
+                for (int hz = 0; hz < hLim; ++hz)
                     s.at(ax, y, walkZ + hz) = kCellAir;
+            }
+        }
+    }
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        for (int k : kHorizons) {
+            const int ceilZ = 8 * k + 5;
+            for (int dy = -2; dy <= 2; ++dy)
+                for (int dx = -2; dx <= 2; ++dx) {
+                    if (std::abs(dx) <= kFastShaftR &&
+                        std::abs(dy) <= kFastShaftR)
+                        continue;
+                    if (!s.solid(hx + dx, hy + dy, ceilZ))
+                        s.at(hx + dx, hy + dy, ceilZ) = mats().concrete;
+                }
         }
     }
 
@@ -620,6 +673,94 @@ void carve_spirals_and_arteries_in_sculpt(Sculpt& s) {
                 for (int dy = -kFastShaftR; dy <= kFastShaftR; ++dy)
                     for (int dx = -kFastShaftR; dx <= kFastShaftR; ++dx)
                         s.at(cx + dx, cy + dy, z) = kCellAir;
+        }
+    }
+}
+
+void sculpt_hermetic_posts(Sculpt& s) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        for (int k : kHermPostHorizons) {
+            const int walkZ = 8 * k + 3;
+            const int floorZ = walkZ - 1;
+            const int ceilZ = walkZ + 2;
+            for (int dy = kHermPostDy0; dy <= kHermPostDy1; ++dy) {
+                const bool edgeY = (dy == kHermPostDy0 || dy == kHermPostDy1);
+                for (int dx = kHermPostDx0; dx <= kHermPostDx1; ++dx) {
+                    const bool edgeX = (dx == kHermPostDx0 || dx == kHermPostDx1);
+                    const bool wall = edgeX || edgeY;
+                    const bool corner = edgeX && edgeY;
+                    const bool door = (dx == kHermPostDoorDx && dy == kHermPostDy1);
+                    const int px = hx + dx;
+                    const int py = hy + dy;
+                    s.at(px, py, floorZ) =
+                        wall ? mats().dirty_concrete : mats().rubber_floor;
+                    s.at(px, py, ceilZ) =
+                        wall ? mats().dirty_concrete : mats().concrete;
+                    for (int dz = 0; dz < 2; ++dz) {
+                        if (!wall || door) {
+                            s.at(px, py, walkZ + dz) = kCellAir;
+                        } else if (corner) {
+                            s.at(px, py, walkZ + dz) = mats().dirty_concrete;
+                        } else {
+                            s.at(px, py, walkZ + dz) =
+                                dz == 0 ? mats().concrete : mats().painted_concrete;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void stamp_hermetic_post_shells(MacroGrid& g, SubField<CellType>& sm) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        for (int k : kHermPostHorizons) {
+            const int walkZ = 8 * k + 3;
+            const int floorZ = walkZ - 1;
+            const int ceilZ = walkZ + 2;
+            for (int dy = kHermPostDy0; dy <= kHermPostDy1; ++dy) {
+                const bool edgeY = (dy == kHermPostDy0 || dy == kHermPostDy1);
+                for (int dx = kHermPostDx0; dx <= kHermPostDx1; ++dx) {
+                    const bool edgeX = (dx == kHermPostDx0 || dx == kHermPostDx1);
+                    const bool wall = edgeX || edgeY;
+                    const bool corner = edgeX && edgeY;
+                    const bool door = (dx == kHermPostDoorDx && dy == kHermPostDy1);
+                    const int px = hx + dx;
+                    const int py = hy + dy;
+                    put_cell(g, sm, px, py, floorZ,
+                             wall ? mats().dirty_concrete : mats().rubber_floor);
+                    put_cell(g, sm, px, py, ceilZ,
+                             wall ? mats().dirty_concrete : mats().concrete);
+                    for (int dz = 0; dz < 2; ++dz) {
+                        if (!wall || door) {
+                            put_cell(g, sm, px, py, walkZ + dz, kCellAir);
+                        } else if (corner) {
+                            put_cell(g, sm, px, py, walkZ + dz,
+                                     mats().dirty_concrete);
+                        } else {
+                            put_cell(g, sm, px, py, walkZ + dz,
+                                     dz == 0 ? mats().concrete
+                                             : mats().painted_concrete);
+                        }
+                    }
+                }
+            }
+            const int extY = hy + kHermPostDy1 + 1;
+            for (int dx = kHermPostDoorDx - 1; dx <= kHermPostDoorDx + 1; ++dx) {
+                const int px = hx + dx;
+                put_cell(g, sm, px, extY, walkZ, kCellAir);
+                put_cell(g, sm, px, extY, walkZ + 1, kCellAir);
+                if (g.mask(wrap_macro(px), wrap_macro(extY), floorZ).empty())
+                    put_bits(g, sm, px, extY, floorZ, 7, kAllBits, mats().tread);
+            }
         }
     }
 }
@@ -1468,7 +1609,7 @@ void stamp_lattice_arteries(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
         mats().ceramic_tile,
         mats().lino,
         mats().door_steel,
-        mats().brick,
+        mats().rust,
     };
     for (int k : kHorizons) {
         const int walkZ = 8 * k + 3;
@@ -1642,8 +1783,27 @@ void pour_hanging_acid_and_gas(World& world, const Plan& p) {
 
 }
 
-std::uint32_t blame_doorways(int, std::uint32_t, std::vector<Doorway>&) {
-    return 0u;
+std::uint32_t blame_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
+    out.clear();
+    SubMask leafY;
+    for (int wz = 0; wz < kSubDim; ++wz) leafY.words[wz] = kThinY34;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        for (int k : kHermPostHorizons) {
+            Doorway d;
+            d.cx = static_cast<std::uint8_t>(wrap_macro(hx + kHermPostDoorDx));
+            d.cy = static_cast<std::uint8_t>(wrap_macro(hy + kHermPostDy1));
+            d.cz = static_cast<std::uint8_t>(8 * k + 3);
+            d.h = 2u;
+            d.axis = 1u;
+            d.leaf = leafY;
+            out.push_back(d);
+        }
+    }
+    return static_cast<std::uint32_t>(out.size());
 }
 
 void blame_declare_rules(World& world, int, std::uint32_t) {
@@ -1692,6 +1852,7 @@ void generate_blame_floor(World& world, int number, std::uint32_t seed) {
     std::vector<ArrivalDrift> drifts;
     carve_arrival_drifts(s, extAir, drifts);
     carve_spirals_and_arteries_in_sculpt(s);
+    sculpt_hermetic_posts(s);
 
     sm.reserve_pages(200000);
     stamp_sculpt(g, sm, s);
@@ -1712,6 +1873,7 @@ void generate_blame_floor(World& world, int number, std::uint32_t seed) {
     stamp_lattice_arteries(g, sm, s);
     stamp_beacon_cable_trunks(g, sm);
     stamp_pylon_slits_and_grates(world, g, sm, nodes);
+    stamp_hermetic_post_shells(g, sm);
 }
 
 namespace {
@@ -1790,14 +1952,35 @@ void bl_room_plan(int number, std::uint32_t seed, std::vector<BlRoomPlan>& out) 
                                   static_cast<std::uint8_t>(8 * k + 3),
                                   5, 5, 2};
                 std::int16_t zoneVerbs[kVerbCount] = {};
-                zoneVerbs[kVerbShelter] = 10;
+                zoneVerbs[kVerbWander] = 6;
                 spans(bastionBoxes, kBastionCount, kVerbPatrol, box, zoneVerbs);
                 spans(postBoxes, kPostCount, kVerbPatrol, box, zoneVerbs);
                 spans(craneBoxes, kCraneCount, kVerbWork, box, zoneVerbs);
                 spans(relayBoxes, kRelayCount, kVerbStore, box, zoneVerbs);
-                declare_zone(box, kRoomTagHermetic, zoneVerbs);
+                declare_zone(box, 0u, zoneVerbs);
             }
         }
+
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int hx = static_cast<int>(hx8);
+        const int hy = static_cast<int>(hy8);
+        for (int k : kHermPostHorizons) {
+            const RoomBox box{
+                static_cast<std::uint8_t>(wrap_macro(hx + kHermPostDx0 + 1)),
+                static_cast<std::uint8_t>(wrap_macro(hy + kHermPostDy0 + 1)),
+                static_cast<std::uint8_t>(8 * k + 3),
+                static_cast<std::uint8_t>(kHermPostDx1 - kHermPostDx0 - 1),
+                static_cast<std::uint8_t>(kHermPostDy1 - kHermPostDy0 - 1),
+                2u};
+            std::int16_t zoneVerbs[kVerbCount] = {};
+            zoneVerbs[kVerbShelter] = 10;
+            zoneVerbs[kVerbPatrol] = 4;
+            zoneVerbs[kVerbStore] = 4;
+            declare_zone(box, kRoomTagHermetic, zoneVerbs);
+        }
+    }
 }
 
 }

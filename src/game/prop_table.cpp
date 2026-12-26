@@ -108,39 +108,39 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [50] notice_board
     PropDef{ 15000, 0, 0, 0, 29, 0, 1200, 80, 850, 83, 0 },
     // [51] loaf
-    PropDef{ 400, 0, 0, 1, 44, 0, 220, 110, 100, 255, 0 },
+    PropDef{ 400, 0, 0, 1, 44, 0, 220, 110, 100, 72, 0 },
     // [52] tin_can
-    PropDef{ 400, 0, 3, 1, 33, 0, 80, 80, 110, 255, 0 },
+    PropDef{ 400, 0, 0, 1, 33, 0, 80, 79, 110, 116, 0 },
     // [53] briquette
-    PropDef{ 400, 0, 0, 1, 32, 0, 140, 90, 40, 255, 0 },
+    PropDef{ 400, 0, 0, 1, 32, 0, 140, 90, 42, 27, 0 },
     // [54] bottle
-    PropDef{ 600, 0, 3, 1, 17, 0, 80, 80, 280, 255, 0 },
+    PropDef{ 600, 0, 0, 1, 17, 0, 74, 75, 280, 23, 0 },
     // [55] vial
-    PropDef{ 60, 0, 3, 1, 17, 0, 35, 35, 80, 255, 0 },
+    PropDef{ 60, 0, 0, 1, 17, 0, 34, 33, 80, 122, 0 },
     // [56] pill_pack
-    PropDef{ 120, 0, 0, 1, 32, 0, 90, 60, 25, 255, 0 },
+    PropDef{ 120, 0, 0, 1, 32, 0, 90, 60, 22, 89, 0 },
     // [57] bandage_roll
-    PropDef{ 120, 0, 3, 1, 30, 0, 70, 70, 80, 255, 0 },
+    PropDef{ 120, 0, 0, 1, 30, 0, 69, 70, 80, 14, 0 },
     // [58] medkit
-    PropDef{ 180, 0, 0, 1, 32, 0, 200, 130, 60, 255, 0 },
+    PropDef{ 180, 0, 0, 1, 32, 0, 200, 128, 56, 77, 0 },
     // [59] ammo_pack
     PropDef{ 45, 0, 0, 1, 33, 0, 100, 60, 44, 6, 0 },
     // [60] paper_sheet
-    PropDef{ 20, 0, 0, 1, 50, 0, 210, 150, 15, 255, 0 },
+    PropDef{ 20, 0, 0, 1, 50, 0, 210, 150, 15, 88, 0 },
     // [61] book_block
-    PropDef{ 200, 0, 0, 1, 50, 0, 200, 140, 40, 255, 0 },
+    PropDef{ 200, 0, 0, 1, 50, 0, 189, 156, 42, 22, 0 },
     // [62] key_small
-    PropDef{ 30, 0, 0, 1, 33, 0, 80, 25, 12, 255, 0 },
+    PropDef{ 30, 0, 0, 1, 33, 0, 80, 22, 12, 63, 0 },
     // [63] armor_vest
-    PropDef{ 8000, 0, 0, 1, 30, 0, 450, 320, 100, 255, 0 },
+    PropDef{ 8000, 0, 0, 1, 30, 0, 450, 340, 115, 10, 0 },
     // [64] meat_lump
-    PropDef{ 400, 0, 0, 1, 37, 0, 180, 120, 60, 255, 0 },
+    PropDef{ 400, 0, 0, 1, 37, 0, 156, 120, 68, 74, 0 },
     // [65] device_box
     PropDef{ 600, 0, 0, 1, 32, 0, 115, 72, 195, 37, 0 },
     // [66] jar
-    PropDef{ 200, 0, 3, 1, 17, 0, 90, 90, 120, 255, 0 },
+    PropDef{ 200, 0, 0, 1, 17, 0, 89, 90, 117, 62, 0 },
     // [67] bucket
-    PropDef{ 1500, 0, 3, 1, 33, 0, 280, 280, 300, 255, 0 },
+    PropDef{ 1500, 0, 0, 1, 33, 0, 241, 272, 300, 28, 0 },
     // [68] ammo_box
     PropDef{ 1500, 0, 0, 1, 33, 0, 265, 82, 170, 5, 0 },
     // [69] food_can
@@ -323,6 +323,24 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 3125, 0, 4, 0, 37, 0, 150, 150, 150, 255, 0 },
     // [158] trubnyy_avtomat_shot
     PropDef{ 1067, 0, 4, 0, 15, 0, 150, 150, 150, 255, 0 },
+    // [159] air_compressor
+    PropDef{ 135000, 0, 0, 0, 20, 0, 1200, 536, 900, 2, 0 },
+    // [160] airlock_console
+    PropDef{ 180000, 0, 0, 0, 11, 0, 1638, 934, 1492, 3, 0 },
+    // [161] archive_shelf
+    PropDef{ 95000, 0, 0, 0, 11, 0, 964, 632, 2000, 7, 0 },
+    // [162] boiler_control_cabinet
+    PropDef{ 160000, 0, 0, 0, 20, 0, 1312, 638, 1888, 19, 0 },
+    // [163] diesel_generator
+    PropDef{ 640000, 60000, 0, 0, 20, 27, 1860, 947, 1506, 38, 0 },
+    // [164] exhaust_fan
+    PropDef{ 42000, 0, 0, 0, 33, 0, 934, 360, 934, 44, 0 },
+    // [165] filing_cabinet
+    PropDef{ 75000, 0, 0, 0, 11, 0, 877, 376, 1450, 46, 0 },
+    // [166] hand_truck
+    PropDef{ 24000, 0, 0, 0, 15, 0, 560, 609, 895, 59, 0 },
+    // [167] welding_unit
+    PropDef{ 145000, 10000, 0, 0, 15, 34, 702, 550, 1320, 126, 0 },
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -485,6 +503,15 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "kantselyarskiy_idol_shot",
     "chervie_avatar_shot",
     "trubnyy_avtomat_shot",
+    "air_compressor",
+    "airlock_console",
+    "archive_shelf",
+    "boiler_control_cabinet",
+    "diesel_generator",
+    "exhaust_fan",
+    "filing_cabinet",
+    "hand_truck",
+    "welding_unit",
 }};
 
 } // namespace giga::game

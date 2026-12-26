@@ -18,7 +18,7 @@ namespace giga::game {
 
 inline constexpr GravityRegime kCantinaGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kCantinaGenVersion = 11;
+inline constexpr std::uint32_t kCantinaGenVersion = 12;
 
 struct CantinaRect {
     int x0, y0, x1, y1;

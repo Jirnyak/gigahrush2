@@ -18,7 +18,7 @@ namespace giga::game {
 
 inline constexpr GravityRegime kBoilerGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kBoilerGenVersion = 18;
+inline constexpr std::uint32_t kBoilerGenVersion = 19;
 
 void boiler_declare_rules(World& world, int number, std::uint32_t seed);
 

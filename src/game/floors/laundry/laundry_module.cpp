@@ -3,11 +3,14 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/wrap.h"
+#include "world/anchor.h"
+#include "world/gravity.h"
 #include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -19,11 +22,14 @@ namespace {
 
 inline constexpr std::uint8_t kLdFacePosZ = 4u;
 inline constexpr std::uint8_t kLdFaceNegZ = 5u;
+inline constexpr int kLdSlabZ = 8;
 inline constexpr int kLdDeckSlabZ = 12;
 inline constexpr int kLdLoftSlabZ = 20;
 
 struct LdLightBudget {
     std::vector<std::uint64_t> occupied =
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
 
@@ -81,7 +87,8 @@ constexpr float ld_prop_half_h(PropId id) {
 Entity ld_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -171,16 +178,133 @@ Entity ld_place_light(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
     if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
-    const std::uint32_t ci =
-        ld_ci(cx + (ax == 0 ? dir : 0), cy + (ax == 1 ? dir : 0),
-              cz + (ax == 2 ? dir : 0));
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    const MacroGrid& grid = ctx.world.grid();
+    if (ld_cell_empty(grid, ld_ci(wx, wy, wz))) return entt::null;
+    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
+    const std::uint32_t ci = ld_ci(airX, airY, airZ);
     if (ld_bit_get(budget.occupied, ci)) return entt::null;
-    const Entity e = ld_hang(ctx.reg, ctx.world, ctx.layer, cx, cy,
-                             cz, face, prop, dropM, 0.0f);
+    if (!ld_cell_empty(grid, ci)) return entt::null;
+    const Entity e = ld_hang(ctx.reg, ctx.world, ctx.layer, wx, wy,
+                             wz, face, prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     ld_bit_set(budget.occupied, ci);
     return e;
+}
+
+bool ld_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 4; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
+}
+
+Entity ld_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
+                             int wx, int wy, int wz, std::uint8_t wallFace,
+                             PropId pid, float depthM, float heightShiftM,
+                             bool allowLowObstruction = false) {
+    const int sx = wrap_macro(wx);
+    const int sy = wrap_macro(wy);
+    const int sz = wrap_macro(wz);
+    const MacroGrid& grid = world.grid();
+    if (ld_cell_empty(grid, ld_ci(sx, sy, sz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, sx, sy, sz, wallFace);
+    if (sf.columns < 16) return entt::null;
+    const int ax = anchor_face_axis(wallFace);
+    const int dir = anchor_face_dir(wallFace);
+    const int rx = wrap_macro(sx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(sy + (ax == 1 ? dir : 0));
+    const int rz = sz;
+    const bool clear = allowLowObstruction
+        ? ld_cell_clear_at_hand(grid, rx, ry, rz)
+        : ld_cell_empty(grid, ld_ci(rx, ry, rz));
+    if (!clear) return entt::null;
+    const float recess =
+        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
+        kVoxelSize;
+    const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
+    vec3 pos{
+        (static_cast<float>(rx) + 0.5f) * kCellSize,
+        (static_cast<float>(ry) + 0.5f) * kCellSize,
+        (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
+    };
+    if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
+    else pos.y += static_cast<float>(-dir) * (slide + recess);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw =
+        ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                : (dir > 0 ? kPi : 0.0f);
+    return ld_put(reg, world, layer, pos, anchor_from_surface(sf), pid, yaw);
+}
+
+bool ld_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                        std::vector<std::uint64_t>& occupied, const Doorway& dw,
+                        int upAxis, int side, std::uint32_t group) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - static_cast<int>(dw.axis) - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = ld_ci(air[0], air[1], air[2]);
+        if (ld_bit_get(occupied, airCi)) continue;
+        const Entity e = ld_place_wall_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        ld_bit_set(occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t ld_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                     std::vector<std::uint64_t>& occupied,
+                                     std::vector<std::uint64_t>& doorGuard) {
+    std::vector<Doorway> doorways;
+    laundry_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            ld_bit_set(doorGuard, ld_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                ld_bit_set(doorGuard, ld_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (ld_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                   doorways[i], upAxis, side,
+                                   static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[laundry] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 Entity ld_place_stand(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
@@ -191,6 +315,7 @@ Entity ld_place_stand(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
     const int az = wrap_macro(floorZ + 1);
     const std::uint32_t aci = ld_ci(fx, fy, az);
     if (ld_bit_get(budget.occupied, aci)) return entt::null;
+    if (ld_bit_get(budget.doorGuard, aci)) return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!ld_cell_empty(grid, aci)) return entt::null;
     if (ld_cell_empty(grid, ld_ci(fx, fy, fz))) return entt::null;
@@ -344,14 +469,14 @@ void ld_place_hubs(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             ++placed;
         }
 
-        const Entity fnt = ld_place_stand(ctx, budget, hx - 1, hy - 4, 2, 2u,
+        const Entity fnt = ld_place_stand(ctx, budget, hx - 2, hy - 4, 2, 2u,
                                           PropId::DrinkingFountain);
         if (fnt != entt::null) {
             attach_prop_interact(ctx.reg, fnt, iFountain);
             ++placed;
         }
 
-        if (ld_place_stand(ctx, budget, hx, hy - 4, 2, 2u,
+        if (ld_place_stand(ctx, budget, hx - 4, hy - 4, 2, 2u,
                            PropId::MetalChair) != entt::null)
             ++placed;
         if (ld_place_stand(ctx, budget, hx + 1, hy - 4, 2, 2u,
@@ -459,7 +584,7 @@ void ld_place_halls(const FloorPlaceCtx& ctx, LdLightBudget& budget,
             ++placed;
 
         const Entity tbl =
-            ld_place_stand(ctx, budget, westSide ? r.x1 : r.x0, r.y0 + 6, 2,
+            ld_place_stand(ctx, budget, westSide ? r.x1 : r.x0, r.y0 + 5, 2,
                            westSide ? 1u : 0u, PropId::KitchenTable);
         if (tbl != entt::null) {
             attach_prop_interact(ctx.reg, tbl, iTable);
@@ -571,18 +696,18 @@ void ld_place_halls(const FloorPlaceCtx& ctx, LdLightBudget& budget,
         if (ld_place_light(ctx, budget, 101, 92, 8, kLdFaceNegZ,
                            PropId::FloodLamp, lDrl, 0.28f) != entt::null)
             ++placed;
-        if (ld_place_light(ctx, budget, 102, 95, 8, kLdFaceNegZ,
+        if (ld_place_light(ctx, budget, 101, 95, 8, kLdFaceNegZ,
                            PropId::BareBulb, lEmerg, 0.25f) != entt::null)
             ++placed;
     }
 
-    if (ld_place_light(ctx, budget, 64, 64, kLdDeckSlabZ, kLdFaceNegZ,
+    if (ld_place_light(ctx, budget, 64, 64, kLdSlabZ, kLdFaceNegZ,
                        PropId::BareBulb, lCage, 0.3f) != entt::null)
         ++placed;
-    if (ld_place_light(ctx, budget, 62, 20, kLdDeckSlabZ, kLdFaceNegZ,
+    if (ld_place_light(ctx, budget, 62, 20, kLdSlabZ, kLdFaceNegZ,
                        PropId::BareBulb, lCage, 0.3f) != entt::null)
         ++placed;
-    if (ld_place_light(ctx, budget, 62, 108, kLdDeckSlabZ, kLdFaceNegZ,
+    if (ld_place_light(ctx, budget, 62, 108, kLdSlabZ, kLdFaceNegZ,
                        PropId::BareBulb, lCage, 0.3f) != entt::null)
         ++placed;
 }
@@ -631,7 +756,7 @@ void ld_place_showers(const FloorPlaceCtx& ctx, LdLightBudget& budget,
                                 300u + static_cast<std::uint32_t>(wi)) !=
             entt::null)
             ++placed;
-        if (ld_place_crate(ctx, budget, 74, propY, 2, backFace,
+        if (ld_place_crate(ctx, budget, 72, propY, 2, backFace,
                            PropId::SupplyCrate,
                            container_row("laundry_decon_chest"),
                            305u + static_cast<std::uint32_t>(wi)) != entt::null)
@@ -639,7 +764,7 @@ void ld_place_showers(const FloorPlaceCtx& ctx, LdLightBudget& budget,
         if (ld_place_wall_prop(ctx, 68, wallY, 4, backFace,
                                PropId::NoticeBoard) != entt::null)
             ++placed;
-        if (ld_place_wall_prop(ctx, 74, wallY, 4, backFace,
+        if (ld_place_wall_prop(ctx, 72, wallY, 4, backFace,
                                PropId::SignQuarantine) != entt::null)
             ++placed;
 
@@ -818,10 +943,10 @@ void ld_place_loft(const FloorPlaceCtx& ctx, LdLightBudget& budget,
     if (ld_place_stand(ctx, budget, 61, 64, kLdLoftSlabZ, 0u,
                        PropId::AcidBarrel) != entt::null)
         ++placed;
-    if (ld_place_stand(ctx, budget, 61, 61, kLdLoftSlabZ, 0u,
+    if (ld_place_stand(ctx, budget, 61, 66, kLdLoftSlabZ, 0u,
                        PropId::AcidCanister) != entt::null)
         ++placed;
-    if (ld_place_stand(ctx, budget, 66, 66, kLdLoftSlabZ, 1u,
+    if (ld_place_stand(ctx, budget, 66, 61, kLdLoftSlabZ, 1u,
                        PropId::AcidBarrel) != entt::null)
         ++placed;
     if (ld_place_stand(ctx, budget, 54, 58, kLdLoftSlabZ, 2u,
@@ -843,19 +968,19 @@ void ld_place_crawl_and_s1(const FloorPlaceCtx& ctx, LdLightBudget& budget,
     const LightId lDuty = light_row("duty_lantern");
     const LightId lEmerg = light_row("emergency_red_plafon");
 
-    if (ld_place_stand(ctx, budget, 38, 48, 2, 2u, PropId::CableDrum) !=
+    if (ld_place_stand(ctx, budget, 39, 48, 2, 2u, PropId::CableDrum) !=
         entt::null)
         ++placed;
     if (ld_place_crate(ctx, budget, 39, 49, 2, 3u, PropId::WoodBox,
                        container_row("switchboard_box"), 430u) != entt::null)
         ++placed;
-    if (ld_place_stand(ctx, budget, 40, 48, 2, 2u, PropId::ElectricalShield) !=
+    if (ld_place_stand(ctx, budget, 41, 48, 2, 2u, PropId::ElectricalShield) !=
         entt::null)
         ++placed;
-    if (ld_place_light(ctx, budget, 40, 48, 4, kLdFaceNegZ, PropId::BareBulb,
+    if (ld_place_light(ctx, budget, 43, 48, 4, kLdFaceNegZ, PropId::BareBulb,
                        lDuty, 0.2f) != entt::null)
         ++placed;
-    if (ld_place_light(ctx, budget, 88, 48, 4, kLdFaceNegZ, PropId::BareBulb,
+    if (ld_place_light(ctx, budget, 89, 48, 4, kLdFaceNegZ, PropId::BareBulb,
                        lDuty, 0.2f) != entt::null)
         ++placed;
 
@@ -927,6 +1052,9 @@ std::uint32_t laundry_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     LdLightBudget budget;
     std::uint32_t placed = 0u;
+    const GravityFrame gf = steer_frame_of(&ctx.world.gravity());
+    placed +=
+        ld_place_door_switches(ctx, gf.axis, budget.occupied, budget.doorGuard);
     ld_place_hubs(ctx, budget, placed);
     ld_place_halls(ctx, budget, placed);
     ld_place_showers(ctx, budget, placed);

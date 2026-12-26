@@ -107,8 +107,8 @@ inline constexpr LdRect kLdHalls[4] = {
 };
 
 inline constexpr LdRect kLdShowers[2] = {
-    {50, 10, 75, 17},
-    {50, 110, 75, 117},
+    {50, 10, 73, 17},
+    {50, 110, 73, 117},
 };
 
 inline constexpr LdRect kLdSteam[2] = {
@@ -125,7 +125,7 @@ inline constexpr LdRect kLdS1Cands[3] = {
 inline constexpr LaundryRect kLdS2Cands[3] = {
     {110, 54, 116, 58},
     {10, 69, 16, 73},
-    {70, 80, 76, 84},
+    {108, 72, 114, 76},
 };
 
 inline constexpr LdRect kLdTanks[2] = {
@@ -414,10 +414,10 @@ void ld_stamp_ceiling(MacroGrid& g, SubField<CellType>& sm) {
 }
 
 bool ld_hall_door(int x, int y, const LdRect& r) {
-    if (x == r.x1 + 1 && y >= r.y0 + 6 && y <= r.y0 + 7) return true;
-    if (x == r.x0 - 1 && y >= r.y1 - 7 && y <= r.y1 - 6) return true;
-    if (y == r.y1 + 1 && x >= r.x0 + 6 && x <= r.x0 + 7) return true;
-    if (y == r.y0 - 1 && x >= r.x1 - 7 && x <= r.x1 - 6) return true;
+    if (x == r.x1 + 1 && y == r.y0 + 6) return true;
+    if (x == r.x0 - 1 && y == r.y1 - 6) return true;
+    if (y == r.y1 + 1 && x == r.x0 + 6) return true;
+    if (y == r.y0 - 1 && x == r.x1 - 6) return true;
     return false;
 }
 
@@ -456,7 +456,7 @@ void ld_stamp_showers(MacroGrid& g, SubField<CellType>& sm) {
     for (const LdRect& r : kLdShowers) {
         const int doorY = (r.y0 == 10) ? r.y1 + 1 : r.y0 - 1;
         for (int x = r.x0 - 1; x <= r.x1 + 1; ++x) {
-            const bool door = (x >= 61 && x <= 62);
+            const bool door = (x == 61);
             for (int z = kLdGroundZ; z <= 7; ++z) {
                 if (!(door && z <= kLdGroundZ + 1)) {
                     put_cell(g, sm, x, doorY, z,
@@ -492,10 +492,9 @@ void ld_stamp_service_rooms(MacroGrid& g, SubField<CellType>& sm) {
                     (x == r.x0 || x == r.x1 || y == r.y0 || y == r.y1);
                 if (!border) continue;
                 const bool gap =
-                    (ri == 0 && x == r.x1 && (y == 27 || y == 28)) ||
-                    (ri == 1 && x == r.x0 && (y == 73 || y == 74));
+                    (ri == 0 && x == r.x1 && y == 27) ||
+                    (ri == 1 && x == r.x0 && y == 73);
                 const bool plasterCut =
-                    (ri == 0 && y == r.y1 && (x == 15 || x == 16)) ||
                     (ri == 1 && y == r.y0 && (x == 73 || x == 74));
                 for (int z = kLdGroundZ; z <= 7; ++z) {
                     if (gap && z <= kLdGroundZ + 1) continue;
@@ -575,10 +574,10 @@ void ld_stamp_hubs(MacroGrid& g, SubField<CellType>& sm) {
                 const int dy = y - cy > 0 ? y - cy : cy - y;
                 if ((dx != 3 || dy > 3) && (dy != 3 || dx > 3)) continue;
                 bool gap = false;
-                if (y == cy - 3 && (x == cx - 1 || x == cx)) gap = true;
-                if (y == cy + 3 && (x == cx - 1 || x == cx)) gap = true;
-                if (x == cx - 3 && (y == cy - 1 || y == cy)) gap = true;
-                if (x == cx + 3 && (y == cy - 1 || y == cy)) gap = true;
+                if (y == cy - 3 && x == cx - 1) gap = true;
+                if (y == cy + 3 && x == cx) gap = true;
+                if (x == cx - 3 && y == cy - 1) gap = true;
+                if (x == cx + 3 && y == cy) gap = true;
                 for (int z = kLdGroundZ; z <= 7; ++z) {
                     if (gap && z <= kLdGroundZ + 1) continue;
                     put_cell(g, sm, x, y, z, m.concrete);
@@ -611,6 +610,8 @@ void ld_stamp_crawl(MacroGrid& g, SubField<CellType>& sm) {
                      m.pipe_metal);
         }
     }
+    put_cell(g, sm, 36, 49, kLdGroundZ, m.concrete);
+    put_cell(g, sm, 92, 48, kLdGroundZ, m.concrete);
 }
 
 void ld_stamp_s1(MacroGrid& g, SubField<CellType>& sm, const LdRect& s1) {
@@ -1216,12 +1217,13 @@ std::uint32_t laundry_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
         leafX.words[wz] = kLdLeafX;
         leafY.words[wz] = kLdLeafY;
     }
-    const auto push = [&](int x, int y, int z, std::uint8_t axis) {
+    const auto push = [&](int x, int y, int z, std::uint8_t axis,
+                          std::uint8_t h = 2u) {
         Doorway d;
         d.cx = static_cast<std::uint8_t>(wrap_macro(x));
         d.cy = static_cast<std::uint8_t>(wrap_macro(y));
         d.cz = static_cast<std::uint8_t>(z);
-        d.h = 2u;
+        d.h = h;
         d.axis = axis;
         d.leaf = (axis == 0u) ? leafX : leafY;
         out.push_back(d);
@@ -1248,8 +1250,8 @@ std::uint32_t laundry_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     push(61, 109, kLdGroundZ, 1u);
     push(19, 27, kLdGroundZ, 0u);
     push(69, 73, kLdGroundZ, 0u);
-    push(36, 48, kLdGroundZ, 0u);
-    push(92, 49, kLdGroundZ, 0u);
+    push(36, 48, kLdGroundZ, 0u, 1u);
+    push(92, 49, kLdGroundZ, 0u, 1u);
 
     return static_cast<std::uint32_t>(out.size());
 }

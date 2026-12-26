@@ -626,13 +626,14 @@ void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
     const std::uint32_t bldgHash = hash_u32(
         static_cast<std::uint32_t>(b.x0) * 73856093u ^
         static_cast<std::uint32_t>(b.y0) * 19349663u);
-    const bool brickBldg = (bldgHash & 1u) != 0u;
-    const CellType wallMat = brickBldg ? mats().brick : mats().slab_tan;
-    const CellType gableMat = brickBldg
-                                  ? mats().brick
+    const bool paintedPanel = (bldgHash % 3u) == 0u;
+    const CellType wallMat =
+        paintedPanel ? mats().painted_concrete : mats().concrete;
+    const CellType gableMat = paintedPanel
+                                  ? mats().concrete
                                   : ((bldgHash & 2u) != 0u
                                          ? mats().dirty_concrete
-                                         : mats().slab_tan);
+                                         : mats().concrete);
 
     for (int fa = 0; fa < La; ++fa)
         for (int dc = 0; dc < kBldgDepth; ++dc) {
@@ -681,11 +682,14 @@ void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
                     continue;
                 }
                 if (H == 2) {
-                    put_hlayer(g, sm, x, y, H, band, mats().brick);
+                    put_hlayer(g, sm, x, y, H, band, mats().slab_tan);
                     continue;
                 }
                 const CellType faceMat =
-                    (court && H < kStoreyRise) ? mats().brick : wallMat;
+                    (court && H < kStoreyRise)
+                        ? (paintedPanel ? mats().concrete
+                                        : mats().painted_concrete)
+                        : wallMat;
                 if (groundShutter && H < kStoreyRise && H <= 8) {
                     put_hlayer(g, sm, x, y, H, band & ~win, faceMat);
                     put_hlayer(g, sm, x, y, H, band & win, mats().shop_shutter);
@@ -733,7 +737,7 @@ void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
             if (!breakCorner) {
                 for (int H = topH; H < topH + 2; ++H)
                     put_hlayer(g, sm, x, y, H, band,
-                               H == topH ? mats().brick : mats().asbestos_slate);
+                               H == topH ? mats().slab_tan : mats().asbestos_slate);
                 put_hlayer(g, sm, x + (b.axis ? (side ? 1 : -1) : 0),
                            y + (b.axis ? 0 : (side ? 1 : -1)), topH,
                            b.axis ? (side ? kEdgeX0 : kEdgeX7)
@@ -749,7 +753,7 @@ void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
                     ? (b.courtSign > 0 ? kEdgeX7 : kEdgeX0)
                     : (b.courtSign > 0 ? kEdgeY7 : kEdgeY0);
                 put_hlayer(g, sm, cxOut, cyOut, 9, headerEdge, mats().door_hermetic);
-                put_hlayer(g, sm, cxOut, cyOut, 10, headerEdge, mats().brick);
+                put_hlayer(g, sm, cxOut, cyOut, 10, headerEdge, mats().slab_tan);
                 const std::uint64_t guideStrip = b.axis
                     ? 0x000000FFFF000000ull
                     : 0x1818181818181818ull;
@@ -758,7 +762,7 @@ void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
                     const int gy = y + (b.axis ? 0 : b.courtSign * st);
                     put_bits(g, sm, gx, gy, kKhrushiSlabZ, kSubDim - 1,
                              guideStrip,
-                             st == 0 ? mats().door_hermetic : mats().brick);
+                             st == 0 ? mats().door_hermetic : mats().slab_tan);
                 }
             }
         }
@@ -773,12 +777,12 @@ void stamp_building(World& world, MacroGrid& g, SubField<CellType>& sm,
                 if (breakGable && H >= topH - kStoreyRise) continue;
                 put_hlayer(g, sm, x, y, H, band,
                            H < 2 ? mats().dirty_concrete
-                                 : (H == 2 ? mats().brick : gableMat));
+                                 : (H == 2 ? mats().slab_tan : gableMat));
             }
             if (!breakGable) {
                 for (int H = topH; H < topH + 2; ++H)
                     put_hlayer(g, sm, x, y, H, band,
-                               H == topH ? mats().brick : mats().asbestos_slate);
+                               H == topH ? mats().slab_tan : mats().asbestos_slate);
                 put_hlayer(g, sm, x + (b.axis ? 0 : (end ? 1 : -1)),
                            y + (b.axis ? (end ? 1 : -1) : 0), topH,
                            b.axis ? (end ? kEdgeY0 : kEdgeY7)
@@ -1089,10 +1093,13 @@ void stamp_hub_kiosk(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
                      mats().asbestos_slate);
             for (int z = z0; z <= z0 + 1; ++z) {
                 for (int wz = 0; wz < kSubDim; ++wz) {
+                    const CellType wallKiosk =
+                        (z == z0 && wz < 2) ? mats().dirty_concrete
+                                            : mats().painted_concrete;
                     if (dx == 2)
-                        put_bits(g, sm, x, y, z, wz, kBandXHi, mats().brick);
+                        put_bits(g, sm, x, y, z, wz, kBandXHi, wallKiosk);
                     if (dy == 1)
-                        put_bits(g, sm, x, y, z, wz, kBandYHi, mats().brick);
+                        put_bits(g, sm, x, y, z, wz, kBandYHi, wallKiosk);
                     if (dy == 0) {
                         const bool sideWin =
                             (z == z0 + 1) && (dx == 1) && (wz >= 1 && wz <= 3);
@@ -1101,7 +1108,7 @@ void stamp_hub_kiosk(MacroGrid& g, SubField<CellType>& sm, int cx, int cy) {
                         put_bits(g, sm, x, y, z, wz, kBandYLo,
                                  sideWin ? mats().glass
                                          : (sideTrim ? mats().pipe_metal
-                                                     : mats().brick));
+                                                     : wallKiosk));
                     }
                     if (dx == 0) {
                         const bool eyeSlit =
@@ -1540,7 +1547,7 @@ void generate_khrushi_floor(World& world, int number, std::uint32_t seed) {
         mats().ceramic_tile,
         mats().lino,
         mats().door_steel,
-        mats().brick,
+        mats().rust,
     };
     for (int nj = 0; nj < kLatticeDim; ++nj)
         for (int ni = 0; ni < kLatticeDim; ++ni) {

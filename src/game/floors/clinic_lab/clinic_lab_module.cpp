@@ -3,11 +3,13 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/wrap.h"
+#include "world/anchor.h"
 #include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -22,6 +24,8 @@ inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct LabLightState {
     std::vector<std::uint64_t> occupied =
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
 
@@ -80,7 +84,8 @@ constexpr float lab_prop_half_h(PropId id) {
 Entity lab_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
                const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -124,7 +129,8 @@ Entity lab_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat lab_orient_on_face(std::uint8_t face, float spin) {
@@ -160,15 +166,24 @@ Entity lab_hang(Registry& reg, const World& world, LayerId layer, int supCx, int
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     lab_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
 Entity lab_place_light(const FloorPlaceCtx& ctx, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM) {
-    if (lid == kNoLight) return entt::null;
-    const Entity e = lab_hang(ctx.reg, ctx.world, ctx.layer, cx, cy, cz, face,
+    if (lid == kNoLight || face >= 6u) return entt::null;
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    const int ax = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
+    if (!ctx.world.grid().mask(airX, airY, airZ).empty()) return entt::null;
+    const Entity e = lab_hang(ctx.reg, ctx.world, ctx.layer, wx, wy, wz, face,
                               prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
@@ -182,7 +197,8 @@ Entity lab_place_stand(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
     const int fz = wrap_macro(floorZ);
     const int az = wrap_macro(floorZ + 1);
     const std::uint32_t aci = lab_ci(fx, fy, az);
-    if (lab_bit_get(st.occupied, aci)) return entt::null;
+    if (lab_bit_get(st.occupied, aci) || lab_bit_get(st.doorGuard, aci))
+        return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!lab_cell_empty(grid, aci)) return entt::null;
     if (lab_cell_empty(grid, lab_ci(fx, fy, fz))) return entt::null;
@@ -222,8 +238,16 @@ Entity lab_place_crate(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
     return e;
 }
 
-Entity lab_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
-                           int wallCz, std::uint8_t face, PropId id) {
+bool lab_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 2; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
+}
+
+Entity lab_place_wall_fixture(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                              int wallCz, std::uint8_t face, PropId id,
+                              float heightShiftM, bool allowPlinth) {
     const MacroGrid& grid = ctx.world.grid();
     const int wx = wrap_macro(wallCx);
     const int wy = wrap_macro(wallCy);
@@ -235,7 +259,9 @@ Entity lab_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const int rx = wrap_macro(wx + (axis == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (axis == 1 ? dir : 0));
     const int rz = wrap_macro(wz);
-    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    const bool clear = allowPlinth ? lab_cell_clear_at_hand(grid, rx, ry, rz)
+                                   : grid.mask(rx, ry, rz).empty();
+    if (!clear) return entt::null;
     const float halfDepth = static_cast<float>(prop_def(id).sizeYMm) * 0.0005f;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -243,7 +269,7 @@ Entity lab_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
     vec3 pos{(static_cast<float>(rx) + 0.5f) * kCellSize,
              (static_cast<float>(ry) + 0.5f) * kCellSize,
-             (static_cast<float>(rz) + 0.5f) * kCellSize};
+             (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM};
     if (axis == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
     else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
@@ -251,8 +277,70 @@ Entity lab_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const float yaw =
         axis == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
                   : (dir > 0 ? kPi : 0.0f);
-    return lab_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf), id,
-                   yaw);
+    return lab_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf),
+                   id, yaw);
+}
+
+Entity lab_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                           int wallCz, std::uint8_t face, PropId id) {
+    return lab_place_wall_fixture(ctx, wallCx, wallCy, wallCz, face, id, 0.0f,
+                                  false);
+}
+
+bool lab_put_door_switch(const FloorPlaceCtx& ctx, LabLightState& st,
+                         const Doorway& dw, int side, std::uint32_t group) {
+    if (dw.axis >= 2u) return false;
+    const int tanAxis = 1 - static_cast<int>(dw.axis);
+    constexpr float kHandM = 1.2f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        const Entity e = lab_place_wall_fixture(
+            ctx, wall[0], wall[1], wall[2], anchor_face_pack(dw.axis, side),
+            PropId::LiftButton, kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        lab_bit_set(st.occupied, lab_ci(air[0], air[1], air[2]));
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t lab_place_door_switches(const FloorPlaceCtx& ctx,
+                                      LabLightState& st) {
+    std::vector<Doorway> doorways;
+    clinic_lab_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            lab_bit_set(st.doorGuard, lab_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                lab_bit_set(st.doorGuard, lab_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (lab_put_door_switch(ctx, st, doorways[i], side,
+                                    static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[clinic_lab] door switches: %u placed, %zu missed",
+                 put, missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
@@ -362,7 +450,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
         if (lab_place_stand(ctx, st, c.cx - 4, c.cy + 3, 2, 1u,
                             PropId::MetalChair) != entt::null)
             ++placed;
-        if (lab_place_wall_prop(ctx, c.cx - kClinicCameraHalf + 1, c.cy - 2, 4,
+        if (lab_place_wall_prop(ctx, c.cx - kClinicCameraHalf, c.cy - 2, 4,
                                 0u,
                                 isBreach ? PropId::SignBiohazard
                                          : PropId::SignQuarantine) !=
@@ -608,13 +696,13 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
         if (lab_place_stand(ctx, st, lx + 8, ly + 6, 2, 0u,
                             PropId::WaterBarrel) != entt::null)
             ++placed;
-        if (lab_place_wall_prop(ctx, lx + 7, ly - 1, 4, 2u,
+        if (lab_place_wall_prop(ctx, lx + 9, ly - 1, 4, 2u,
                                 PropId::SignBiohazard) != entt::null)
             ++placed;
-        if (lab_place_wall_prop(ctx, lx + 3, ly - 1, 4, 2u,
+        if (lab_place_wall_prop(ctx, lx + 5, ly - 1, 4, 2u,
                                 PropId::NoticeBoard) != entt::null)
             ++placed;
-        if (lab_place_wall_prop(ctx, lx + 11, ly - 1, 4, 2u,
+        if (lab_place_wall_prop(ctx, lx + 13, ly - 1, 4, 2u,
                                 PropId::WaterValve) != entt::null)
             ++placed;
         if (lab_place_light(ctx, lx + 7, ly + 6, 8, kFaceNegZ,
@@ -724,7 +812,7 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_crate(ctx, st, 17, 117, 2, 0u, PropId::SupplyCrate,
                         container_row("weapon_crate"), 233u) != entt::null)
         ++placed;
-    if (lab_place_crate(ctx, st, 14, 110, 2, 0u, PropId::WoodBox,
+    if (lab_place_crate(ctx, st, 10, 110, 2, 2u, PropId::WoodBox,
                         container_row("kitchen_cupboard"), 232u) != entt::null)
         ++placed;
     if (lab_place_light(ctx, 14, 114, 8, kFaceNegZ, PropId::BareBulb, lDrl,
@@ -758,7 +846,7 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
             ++placed;
     }
     static constexpr int kRampLts[4][2] = {
-        {19, 44}, {108, 44}, {44, 19}, {44, 108},
+        {19, 54}, {108, 44}, {44, 19}, {44, 108},
     };
     for (int ri = 0; ri < 4; ++ri) {
         if (lab_place_light(ctx, kRampLts[ri][0], kRampLts[ri][1], 11,
@@ -935,7 +1023,7 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
             ++placed;
     }
 
-    const int hatchLights[2][2] = {{36, 36}, {94, 94}};
+    const int hatchLights[2][2] = {{35, 36}, {82, 91}};
     for (const auto& h : hatchLights) {
         if (lab_place_light(ctx, h[0], h[1], 2, kFaceNegZ, PropId::BareBulb,
                             lDuty, 0.15f) != entt::null)
@@ -995,7 +1083,7 @@ void lab_place_s2(const FloorPlaceCtx& ctx, LabLightState& st,
 std::uint32_t clinic_lab_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 14u) return 0u;
     LabLightState st;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = lab_place_door_switches(ctx, st);
     lab_place_foyers(ctx, st, placed);
     lab_place_cameras(ctx, st, placed);
     lab_place_labs_and_wings(ctx, st, placed);

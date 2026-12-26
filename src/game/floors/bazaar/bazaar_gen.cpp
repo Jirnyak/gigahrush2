@@ -118,9 +118,9 @@ inline constexpr BazWell kBazWells[2] = {
 };
 
 inline constexpr BazRect kBazSecretS1Cands[3] = {
-    {28, 56, 35, 62},
+    {4, 58, 11, 64},
     {100, 4, 107, 10},
-    {57, 28, 64, 34},
+    {54, 4, 61, 10},
 };
 
 inline BazRect baz_pick_s1(int number, std::uint32_t seed) {
@@ -650,7 +650,7 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
                 const bool isDoor = (x == h.doorX && y == h.doorY);
                 for (int z = 3; z <= 6; ++z) {
                     if (isDoor && (z == 3 || z == 4)) continue;
-                    put_cell(g, sm, x, y, z, m.brick);
+                    put_cell(g, sm, x, y, z, m.concrete);
                 }
             }
         }
@@ -661,18 +661,13 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
 
     const BazRect workshops[2] = {kBazWorkshopA, kBazWorkshopB};
     for (const BazRect& ws : workshops) {
-        const int midX = (ws.x0 + ws.x1) / 2;
         const int midY = (ws.y0 + ws.y1) / 2;
         for (int y = ws.y0; y <= ws.y1; ++y) {
             for (int x = ws.x0; x <= ws.x1; ++x) {
                 const bool border =
                     (x == ws.x0 || x == ws.x1 || y == ws.y0 || y == ws.y1);
                 if (!border) continue;
-                const bool open =
-                    ((x == ws.x0 || x == ws.x1) && y >= midY - 1 &&
-                     y <= midY + 1) ||
-                    ((y == ws.y0 || y == ws.y1) && x >= midX - 1 &&
-                     x <= midX + 1);
+                const bool open = (x == ws.x0 && y == midY);
                 for (int z = 3; z <= 6; ++z) {
                     if (open && (z == 3 || z == 4)) continue;
                     const bool sideWin = !open && (z == 4) &&
@@ -878,7 +873,7 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
 }
 
 template <class Visit>
-void baz_room_plan(Visit&& visit) {
+void baz_room_plan(const BazRect& s1, Visit&& visit) {
     auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
                     std::uint16_t tags,
                     const std::array<std::int16_t, kVerbCount>& v) {
@@ -948,6 +943,8 @@ void baz_room_plan(Visit&& visit) {
     decl(kBazCageS2.x0 + 1, kBazCageS2.y0 + 1, 3,
          kBazCageS2.x1 - kBazCageS2.x0 - 1,
          kBazCageS2.y1 - kBazCageS2.y0 - 1, 3, 0u, vWorkshop);
+    decl(s1.x0 + 1, s1.y0 + 1, 3, s1.x1 - s1.x0 - 1, s1.y1 - s1.y0 - 1, 3,
+         0u, vWorkshop);
 }
 
 inline constexpr int kBazFootSub = 4;
@@ -1286,8 +1283,9 @@ std::uint32_t bazaar_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
 std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
-    baz_room_plan([&](const RoomBox& b, std::uint16_t tags,
-                      const std::array<std::int16_t, kVerbCount>& v) {
+    const BazRect s1 = baz_pick_s1(number, seed);
+    baz_room_plan(s1, [&](const RoomBox& b, std::uint16_t tags,
+                          const std::array<std::int16_t, kVerbCount>& v) {
         const std::uint16_t owner = floor_room_owner(seed, number, idx++, tags);
         if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom) ++count;
     });
@@ -1297,14 +1295,14 @@ std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out) {
 std::uint32_t bazaar_points(const World& world, int number, std::uint32_t seed,
                             SpawnPoints& out) {
     std::vector<RoomBox> boxes;
-    baz_room_plan([&](const RoomBox& b, std::uint16_t,
-                      const std::array<std::int16_t, kVerbCount>&) {
+    const BazRect s1 = baz_pick_s1(number, seed);
+    baz_room_plan(s1, [&](const RoomBox& b, std::uint16_t,
+                          const std::array<std::int16_t, kVerbCount>&) {
         boxes.push_back(b);
     });
     const GravityFrame f = regime_frame(kBazaarGravity);
     std::vector<Doorway> doors;
     bazaar_doorways(number, seed, doors);
-    const BazRect s1 = baz_pick_s1(number, seed);
     const std::uint32_t residents =
         baz_resident_points(world, f, boxes, doors, s1, number, seed, out);
     const std::uint32_t mobs = baz_mob_points(world, f, boxes, doors, s1, out);

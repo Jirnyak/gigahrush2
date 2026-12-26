@@ -18,7 +18,7 @@ namespace giga::game {
 
 inline constexpr GravityRegime kVent_towerGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kVent_towerGenVersion = 10;
+inline constexpr std::uint32_t kVent_towerGenVersion = 11;
 
 void vent_tower_declare_rules(World& world, int number, std::uint32_t seed);
 

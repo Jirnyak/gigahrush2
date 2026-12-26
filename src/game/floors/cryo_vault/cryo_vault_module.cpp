@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
@@ -46,11 +47,12 @@ bool cryo_headroom_clear(const MacroGrid& grid, int x, int y, int z) {
 }
 
 bool cryo_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
+    const int wz = wrap_macro(cz);
+    if (!grid.mask(wrap_macro(cx + 1), wrap_macro(cy), wz).empty() &&
+        !grid.mask(wrap_macro(cx - 1), wrap_macro(cy), wz).empty())
         return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
+    if (!grid.mask(wrap_macro(cx), wrap_macro(cy + 1), wz).empty() &&
+        !grid.mask(wrap_macro(cx), wrap_macro(cy - 1), wz).empty())
         return true;
     return false;
 }
@@ -150,6 +152,7 @@ void cryo_attach_crate_preset(Registry& reg, Entity e, CryoCratePreset preset,
 struct CryoPlaceState {
     const FloorPlaceCtx& ctx;
     std::vector<std::uint64_t> occupied;
+    std::vector<std::uint64_t> doorGuard;
     std::uint8_t upFace;
     std::uint8_t downFace;
     std::uint32_t placed = 0u;
@@ -158,7 +161,8 @@ struct CryoPlaceState {
 Entity cryo_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
                 const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -166,6 +170,9 @@ Entity cryo_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
                   int floorCy, int floorCz, std::uint8_t floorFace,
                   std::uint8_t backFace, PropId id) {
     if (floorFace >= 6 || backFace >= 6) return entt::null;
+    floorCx = wrap_macro(floorCx);
+    floorCy = wrap_macro(floorCy);
+    floorCz = wrap_macro(floorCz);
     const int upAxis = anchor_face_axis(floorFace);
     const int upSign = anchor_face_dir(floorFace);
     const int backAxis = anchor_face_axis(backFace);
@@ -176,9 +183,9 @@ Entity cryo_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     if (sff.columns == 0) return entt::null;
     const int floorAt[3] = {floorCx, floorCy, floorCz};
     int at[3] = {floorCx, floorCy, floorCz};
-    at[upAxis] += upSign;
+    at[upAxis] = wrap_macro(at[upAxis] + upSign);
     int wc[3] = {at[0], at[1], at[2]};
-    wc[backAxis] -= backDir;
+    wc[backAxis] = wrap_macro(wc[backAxis] - backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
     if (sfw.columns == 0) return entt::null;
     const auto& d = prop_def(id);
@@ -202,7 +209,8 @@ Entity cryo_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat cryo_orient_on_face(std::uint8_t face, float spin) {
@@ -224,6 +232,9 @@ quat cryo_orient_on_face(std::uint8_t face, float spin) {
 Entity cryo_hang(Registry& reg, const World& world, LayerId layer, int supCx, int supCy,
                  int supCz, std::uint8_t hangFace, PropId id, float dropM, float yaw) {
     if (hangFace >= 6 || !std::isfinite(dropM) || !std::isfinite(yaw)) return entt::null;
+    supCx = wrap_macro(supCx);
+    supCy = wrap_macro(supCy);
+    supCz = wrap_macro(supCz);
     const SurfaceFace sf = surface_face_at(world.grid(), supCx, supCy, supCz, hangFace);
     if (sf.columns == 0) return entt::null;
     const int axis = anchor_face_axis(hangFace);
@@ -238,7 +249,7 @@ Entity cryo_hang(Registry& reg, const World& world, LayerId layer, int supCx, in
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     cryo_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -315,7 +326,8 @@ bool cryo_try_stand_prop(CryoPlaceState& st, int floorX, int floorY, int floorZ,
     const int airY = wrap_macro(fy + (ax == 1 ? dir : 0));
     const int airZ = wrap_macro(fz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = cryo_ci(airX, airY, airZ);
-    if (cryo_bit_get(st.occupied, ci)) return false;
+    if (cryo_bit_get(st.occupied, ci) || cryo_bit_get(st.doorGuard, ci))
+        return false;
     const MacroGrid& grid = st.ctx.world.grid();
     if (!cryo_cell_empty(grid, ci)) return false;
     if (cryo_cell_empty(grid, cryo_ci(fx, fy, fz))) return false;
@@ -401,6 +413,89 @@ bool cryo_place_wall_fixture(CryoPlaceState& st, int wx, int wy, int wz,
     }
     ++st.placed;
     return true;
+}
+
+bool cryo_put_door_switch(CryoPlaceState& st, const GravityFrame& gf,
+                          const Doorway& dw, int side, std::uint32_t group) {
+    if (dw.axis == gf.axis) return false;
+    const int tanAxis = 3 - dw.axis - gf.axis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float halfDepth = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.0005f;
+    const MacroGrid& grid = st.ctx.world.grid();
+    const std::uint8_t face = anchor_face_pack(dw.axis, side);
+    for (int along : {-1, +1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = cryo_ci(air[0], air[1], air[2]);
+        if (cryo_bit_get(st.occupied, airCi)) continue;
+        if (!cryo_cell_empty(grid, airCi)) continue;
+        const SurfaceFace sf = surface_face_at(grid, wall[0], wall[1], wall[2], face);
+        if (sf.columns < 32u) continue;
+        const SubVoxelAnchor anchor = anchor_from_surface(sf);
+        if (!anchor_alive(st.ctx.world, anchor)) continue;
+        const float recess =
+            static_cast<float>(side > 0 ? kSubDim - 1 - static_cast<int>(sf.layer)
+                                        : static_cast<int>(sf.layer)) *
+            kVoxelSize;
+        const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
+        vec3 pos{
+            (static_cast<float>(air[0]) + 0.5f) * kCellSize,
+            (static_cast<float>(air[1]) + 0.5f) * kCellSize,
+            (static_cast<float>(air[2]) + 0.5f) * kCellSize,
+        };
+        vec_axis(pos, dw.axis) += static_cast<float>(-side) * (slide + recess);
+        vec_axis(pos, gf.axis) +=
+            static_cast<float>(gf.upSign) * (kHandM - 0.5f * kCellSize);
+        vec3 up{};
+        vec_axis(up, gf.axis) = static_cast<float>(gf.upSign);
+        vec3 back{};
+        vec_axis(back, dw.axis) = static_cast<float>(-side);
+        const Entity e = put_prop(
+            st.ctx.reg, st.ctx.layer, kSwitch, anchor, wrap_pos(pos, kWorldExtent),
+            quat_from_basis(cross(back, up), back, up));
+        if (e == entt::null) continue;
+        attach_prop_interact(st.ctx.reg, e, interact_row("door_switch"), group);
+        cryo_bit_set(st.occupied, airCi);
+        ++st.placed;
+        return true;
+    }
+    return false;
+}
+
+void cryo_place_door_switches(CryoPlaceState& st, const GravityFrame& gf) {
+    std::vector<Doorway> doorways;
+    cryo_vault_doorways(st.ctx.number, st.ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            cryo_bit_set(st.doorGuard, cryo_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                cryo_bit_set(st.doorGuard, cryo_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (cryo_put_door_switch(st, gf, doorways[i], side,
+                                     static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[cryo_vault] door switches: %u placed, %zu missed",
+                 put, missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
 }
 
 void cryo_place_vestibules(CryoPlaceState& st) {
@@ -656,13 +751,13 @@ void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
         (void)cryo_try_hang_light(st, kT3Floods[i][0], kT3Floods[i][1], 19,
                                   PropId::FloodLamp, lWeld, 0.22f);
     }
-    (void)cryo_try_hang_light(st, 48, 33, 19, PropId::BareBulb, lCherenkov,
+    (void)cryo_try_hang_light(st, 47, 33, 19, PropId::BareBulb, lCherenkov,
                               0.20f);
-    (void)cryo_try_hang_light(st, 48, 63, 19, PropId::BareBulb, lCherenkov,
+    (void)cryo_try_hang_light(st, 49, 63, 19, PropId::BareBulb, lCherenkov,
                               0.20f);
-    (void)cryo_try_hang_light(st, 33, 48, 19, PropId::BareBulb, lDrl, 0.20f);
-    (void)cryo_try_hang_light(st, 63, 48, 19, PropId::BareBulb, lDrl, 0.20f);
-    (void)cryo_try_hang_light(st, 48, 48, 19, PropId::FloodLamp, lWeld,
+    (void)cryo_try_hang_light(st, 33, 47, 19, PropId::BareBulb, lDrl, 0.20f);
+    (void)cryo_try_hang_light(st, 63, 49, 19, PropId::BareBulb, lDrl, 0.20f);
+    (void)cryo_try_hang_light(st, 47, 47, 19, PropId::FloodLamp, lWeld,
                               0.22f);
 
     (void)cryo_try_stand_prop(st, 48, 33, 14, fPosY, PropId::Terminal, iTerm,
@@ -853,7 +948,7 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
                                   0.18f);
         (void)cryo_try_hang_light(st, 49, 105, 8, PropId::FloodLamp, lDrl,
                                   0.18f);
-        (void)cryo_try_hang_light(st, 46, 104, 8, PropId::BareBulb, lDuty,
+        (void)cryo_try_hang_light(st, 47, 104, 8, PropId::BareBulb, lDuty,
                                   0.16f);
         (void)cryo_try_hang_light(st, 54, 105, 8, PropId::BareBulb, lSodium,
                                   0.16f);
@@ -1047,9 +1142,9 @@ void cryo_place_corridors_and_secrets(CryoPlaceState& st) {
 
     (void)cryo_try_hang_light(st, 90, 63, 8, PropId::BareBulb, lEmerg, 0.16f);
     (void)cryo_try_hang_light(st, 97, 63, 8, PropId::BareBulb, lCage, 0.16f);
-    (void)cryo_try_stand_prop(st, 98, 62, 2, fPosX, PropId::AcidBarrel,
+    (void)cryo_try_stand_prop(st, 94, 62, 2, fPosY, PropId::AcidBarrel,
                               kNoInteract, kNoLight, kCryoCrateNone, 511u);
-    (void)cryo_try_stand_prop(st, 97, 64, 2, fPosX, PropId::AcidCanister,
+    (void)cryo_try_stand_prop(st, 94, 64, 2, fNegY, PropId::AcidCanister,
                               kNoInteract, kNoLight, kCryoCrateNone, 512u);
 
     (void)cryo_try_hang_light(st, 104, 63, 8, PropId::BareBulb, lQuartz, 0.16f);
@@ -1094,11 +1189,13 @@ std::uint32_t cryo_vault_place(const FloorPlaceCtx& ctx) {
     CryoPlaceState st{
         ctx,
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
         anchor_face_pack(gf.axis, gf.upSign),
         anchor_face_pack(gf.axis, -gf.upSign),
         0u,
     };
 
+    cryo_place_door_switches(st, gf);
     cryo_place_vestibules(st);
     cryo_place_atrium_and_vertical(st);
     cryo_place_wings_and_halls(st);

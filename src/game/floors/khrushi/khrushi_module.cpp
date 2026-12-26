@@ -908,6 +908,18 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     attach_prop_light(reg, b2, light_row("duty_lantern"));
                     ++count;
                 }
+                const int bx3 = wrap_macro(rc + kFastLobbyR);
+                const int by3 = wrap_macro(cc - kFastLobbyR);
+                if (const Entity b3 = kh_hang(
+                        reg, world, layer, bx3, by3, kKhrushiGroundCoord,
+                        upFace, PropId::BareBulb, 0.08f);
+                    b3 != entt::null) {
+                    attach_prop_light(
+                        reg, b3,
+                        (hubIdx & 3) == 0 ? light_row("sodium_depot_lamp")
+                                          : light_row("duty_lantern"));
+                    ++count;
+                }
             } else if (((ni + nj) & 1) != 0) {
                 const int bnx = wrap_macro(rc + kFastLobbyR);
                 const int bny = wrap_macro(cc - kFastLobbyR);
@@ -935,10 +947,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 reg, world, layer, cxOut, cyOut, kKhrushiGroundCoord + 1,
                 downFace, PropId::BareBulb, 0.16f);
             pb != entt::null) {
-            attach_prop_light(
-                reg, pb,
-                (di & 1u) == 0u ? light_row("flat_bulb")
-                                : light_row("duty_lantern"));
+            attach_prop_light(reg, pb, light_row("drl_fluorescent"));
             ++count;
         }
         for (int s : {0, 2, 4, 6}) {
@@ -1845,18 +1854,20 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             const bool lowStorey = rboxes[0].z <= 8u;
             bool wantLamp = false;
             LightId roomLid = light_row("flat_bulb");
+            const bool groundStorey =
+                static_cast<int>(rboxes[0].z) == kKhrushiGroundCoord;
             if (declared[kVerbShelter] > 0) {
-                wantLamp = (lh % (lowStorey ? 2u : 3u)) == 0u;
+                wantLamp = true;
                 roomLid = light_row("bunker_cage_lamp");
             } else if (declared[kVerbSocial] > 0) {
-                wantLamp = (lh % (lowStorey ? 2u : 7u)) == 0u;
+                wantLamp = groundStorey || (lh % (lowStorey ? 2u : 7u)) == 0u;
                 roomLid = light_row("flat_bulb");
             } else if (declared[kVerbEat] > 0) {
                 wantLamp = (lh % (lowStorey ? 3u : 11u)) == 0u;
                 roomLid = (lh & 8u) != 0u ? light_row("drl_fluorescent")
                                           : light_row("flat_bulb");
             } else if (declared[kVerbSleep] > 0) {
-                wantLamp = (lh % (lowStorey ? 4u : 15u)) == 0u;
+                wantLamp = groundStorey || (lh % (lowStorey ? 4u : 15u)) == 0u;
                 roomLid = light_row("flat_bulb");
             } else if (declared[kVerbToilet] > 0) {
                 wantLamp = (lh % (lowStorey ? 5u : 19u)) == 0u;
@@ -2203,7 +2214,9 @@ bool kh_pt_stands(const World& world, const GravityFrame& f, const int (&foot)[3
 }
 
 std::uint32_t kh_room_residents(const World& world, const GravityFrame& f, const RoomBox& box,
-                                std::uint32_t key, SpawnPoints& out) {
+                                std::uint32_t key, SpawnPoints& out,
+                                SpawnWho firstWho = SpawnWho::Resident,
+                                std::uint16_t firstCondRow = 0) {
     const int o[3] = {box.x, box.y, box.z};
     const int s[3] = {box.sx, box.sy, box.sz};
     const std::uint32_t na = static_cast<std::uint32_t>(s[f.tanA]);
@@ -2235,7 +2248,9 @@ std::uint32_t kh_room_residents(const World& world, const GravityFrame& f, const
             if (found) break;
         }
         if (!found) continue;
-        if (!spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]), SpawnWho::Resident))
+        const SpawnWho who = (placed == 0u) ? firstWho : SpawnWho::Resident;
+        const std::uint16_t row = (placed == 0u) ? firstCondRow : std::uint16_t{0};
+        if (!spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]), who, row))
             break;
         ++placed;
     }
@@ -2283,11 +2298,21 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
     const GravityFrame frame = regime_frame(kKhrushiGravity);
     std::vector<RoomBox> boxes;
     khrushi_room_boxes(number, seed, boxes);
+    bool motherPut = false;
     std::uint32_t residents = 0;
-    for (std::size_t i = 0; i < boxes.size(); ++i)
-        residents += kh_room_residents(
-            world, frame, boxes[i],
-            seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u, out);
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const RoomBox& b = boxes[i];
+        const bool isMotherHall =
+            !motherPut && b.z == kKhrushiGroundCoord &&
+            b.sx <= 3 && b.sy <= 3 && b.sx * b.sy == 6;
+        const std::uint32_t added = kh_room_residents(
+            world, frame, b,
+            seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u, out,
+            isMotherHall ? SpawnWho::ResidentCond : SpawnWho::Resident,
+            isMotherHall ? spawn_cond("is_mother_khrushi") : std::uint16_t{0});
+        if (isMotherHall && added > 0u) motherPut = true;
+        residents += added;
+    }
     std::printf("[khrushi] жители: %u точек в %zu комнатах\n", residents, boxes.size());
     return onRoof + residents;
 }

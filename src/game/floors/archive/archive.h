@@ -18,7 +18,8 @@ namespace giga::game {
 
 inline constexpr GravityRegime kArchiveGravity = GravityRegime::NegZ;
 
-inline constexpr std::uint32_t kArchiveGenVersion = 16;
+inline constexpr int kArchiveGroundCoord = 3;
+inline constexpr std::uint32_t kArchiveGenVersion = 17;
 
 void archive_declare_rules(World& world, int number, std::uint32_t seed);
 

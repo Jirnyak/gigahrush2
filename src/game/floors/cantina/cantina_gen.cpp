@@ -333,7 +333,7 @@ void ca_stamp_kitchen_block(MacroGrid& g, SubField<CellType>& sm) {
     }
     for (int y = y0; y <= y1; ++y) {
         for (int z = 3; z <= 7; ++z) {
-            const bool eastServiceDoor = (y >= 45 && y <= 46 && z <= 4);
+            const bool eastServiceDoor = (y == 45 && z <= 4);
             if (!eastServiceDoor)
                 put_cell(g, sm, x1, y, z, mats().white_ceramic_tile);
             const bool westDoor =
@@ -411,7 +411,7 @@ void ca_stamp_aux_rooms(MacroGrid& g, SubField<CellType>& sm,
     }
     for (int y = 59; y <= 71; ++y) {
         for (int z = 3; z <= 6; ++z) {
-            const bool westDoor = (y >= 64 && y <= 65 && z <= 4);
+            const bool westDoor = (y == 64 && z <= 4);
             if (!westDoor) put_cell(g, sm, 107, y, z, mats().brick);
             const bool skipS2 =
                 (lay.s2Idx == 2 && y >= 64 && y <= 66 && z >= 3 && z <= 5);
@@ -424,7 +424,7 @@ void ca_stamp_aux_rooms(MacroGrid& g, SubField<CellType>& sm,
 
     for (int x = 63; x <= 75; ++x) {
         for (int z = 3; z <= 6; ++z) {
-            const bool southDoor = (x >= 68 && x <= 69 && z <= 4);
+            const bool southDoor = (x == 68 && z <= 4);
             if (!southDoor)
                 put_cell(g, sm, x, 99, z,
                          z == 3 ? mats().brick : mats().painted_concrete);
@@ -454,7 +454,7 @@ void ca_stamp_aux_rooms(MacroGrid& g, SubField<CellType>& sm,
     for (int y = 55; y <= 65; ++y) {
         for (int z = 3; z <= 6; ++z) {
             put_cell(g, sm, 0, y, z, mats().white_ceramic_tile);
-            const bool eastDoor = (y >= 59 && y <= 60 && z <= 4);
+            const bool eastDoor = (y == 59 && z <= 4);
             if (!eastDoor)
                 put_cell(g, sm, 9, y, z, mats().white_ceramic_tile);
         }
@@ -837,6 +837,8 @@ std::uint32_t cantina_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     out.push_back(Doorway{w8(107), w8(64), 3u, 2u, 0u, leafX});
     out.push_back(Doorway{w8(68), w8(99), 3u, 2u, 1u, leafY});
     out.push_back(Doorway{w8(9), w8(59), 3u, 2u, 0u, leafX});
+    out.push_back(Doorway{w8(4), w8(0), 3u, 2u, 1u, leafY});
+    out.push_back(Doorway{w8(80), w8(95), 3u, 2u, 1u, leafY});
     return static_cast<std::uint32_t>(out.size());
 }
 
@@ -917,8 +919,8 @@ void ca_room_plan(int number, std::uint32_t seed, Plan&& plan) {
     vHerm[kVerbShelter] = 16;
     vHerm[kVerbStore] = 10;
     vHerm[kVerbSocial] = 6;
-    decl(0, 0, 3, 8, 6, 3, kRoomTagHermetic, vHerm);
-    decl(76, 90, 3, 9, 6, 3, kRoomTagHermetic, vHerm);
+    decl(1, 1, 3, 7, 4, 4, kRoomTagHermetic, vHerm);
+    decl(77, 91, 3, 7, 4, 4, kRoomTagHermetic, vHerm);
 
     std::int16_t vSecret[kVerbCount] = {};
     vSecret[kVerbStore] = 28;
