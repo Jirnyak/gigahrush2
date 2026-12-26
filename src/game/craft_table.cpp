@@ -2,7 +2,7 @@
 // data/items.csv + data/craft_recipes.csv — do not hand-edit. Edit the CSVs and
 // re-run the generator; see [craft.h].
 //
-// 492 recipes, one per item id, carrying 5838 authored composition units in total.
+// 636 recipes, one per item id, carrying 5838 authored composition units in total.
 //
 // 185 knowledge sources teaching 1358 recipes between them.
 //
@@ -1510,6 +1510,438 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(0) },
     // [491] id 492  bit_metamatter  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [492] id 493  terminal  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [493] id 494  electrical_shield  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [494] id 495  bare_bulb  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [495] id 496  flood_lamp  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [496] id 497  padic_stair_bulb  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [497] id 498  kitchen_stove  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [498] id 499  kitchen_table  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [499] id 500  toilet_pan  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [500] id 501  bed_cot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [501] id 502  supply_crate  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [502] id 503  fuel_barrel  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [503] id 504  street_lamp  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [504] id 505  lift_button  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [505] id 506  lift_panel  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [506] id 507  workbench  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [507] id 508  lathe  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [508] id 509  lab_bench  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [509] id 510  sofa  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [510] id 511  sink  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [511] id 512  acid_barrel  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [512] id 513  blood_blob  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [513] id 514  bundle  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [514] id 515  psi_clot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [515] id 516  gas_cylinder  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [516] id 517  acid_canister  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [517] id 518  fuel_canister  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [518] id 519  napalm_canister  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [519] id 520  toxic_canister  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [520] id 521  water_barrel  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [521] id 522  steel_ball  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [522] id 523  wood_box  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [523] id 524  radiator  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [524] id 525  drinking_fountain  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [525] id 526  bench  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [526] id 527  medicine_cabinet  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [527] id 528  water_valve  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [528] id 529  notice_board  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [529] id 530  loaf  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [530] id 531  tin_can  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [531] id 532  briquette  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [532] id 533  bottle  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [533] id 534  vial  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [534] id 535  pill_pack  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [535] id 536  bandage_roll  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [536] id 537  medkit  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [537] id 538  ammo_pack  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [538] id 539  paper_sheet  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [539] id 540  book_block  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [540] id 541  key_small  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [541] id 542  armor_vest  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [542] id 543  meat_lump  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [543] id 544  device_box  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [544] id 545  jar  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [545] id 546  bucket  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [546] id 547  ammo_box  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [547] id 548  food_can  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [548] id 549  ration_pack  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [549] id 550  bread_loaf  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [550] id 551  glass_bottle  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [551] id 552  thermos  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [552] id 553  medkit_box  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [553] id 554  tape_roll  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [554] id 555  lab_vial  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [555] id 556  field_radio  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [556] id 557  dosimeter  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [557] id 558  dossier_folder  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [558] id 559  paper_doc  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [559] id 560  spray_can  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [560] id 561  gasmask  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [561] id 562  bolt_rifle  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [562] id 563  oil_tin  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [563] id 564  hand_tool  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [564] id 565  vintage_lighter  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [565] id 566  reagent_sack  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [566] id 567  trophy_cup  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [567] id 568  armor_vest_6b2  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [568] id 569  sealed_package  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [569] id 570  stone_idol  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [570] id 571  vacuum_cleaner  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [571] id 572  wet_rag  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [572] id 573  boiler_unit  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [573] id 574  power_transformer  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [574] id 575  autoclave  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [575] id 576  mine_cart  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [576] id 577  cable_drum  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [577] id 578  hospital_gurney  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [578] id 579  sign_danger_6000v  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [579] id 580  sign_quarantine  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [580] id 581  sign_high_voltage  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [581] id 582  sign_lift_shaft  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [582] id 583  sign_infirmary_quarantine  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [583] id 584  sign_boiler_steam  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [584] id 585  sign_biohazard  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [585] id 586  sign_metro_shelter  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [586] id 587  wood_ball  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [587] id 588  heavy_box  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [588] id 589  cash_register  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [589] id 590  military_locker_prop  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [590] id 591  ecm_rack  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [591] id 592  office_desk  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [592] id 593  bullet_9mm  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [593] id 594  bullet_762tt  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [594] id 595  bullet_nagant  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [595] id 596  bullet_762  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [596] id 597  bullet_belt  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [597] id 598  rifle_bolt  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [598] id 599  harpoon  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [599] id 600  buckshot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [600] id 601  buckshot_fine  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [601] id 602  shot_pellet  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [602] id 603  buckshot_coarse  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [603] id 604  nail  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [604] id 605  energy_bolt  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [605] id 606  fuel_spurt  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [606] id 607  fuel_jet  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [607] id 608  napalm_spurt  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [608] id 609  napalm_drop  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [609] id 610  fuel_drop  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [610] id 611  energy_spark  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [611] id 612  vog_shell  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [612] id 613  foam_glob  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [613] id 614  foam_slug  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [614] id 615  eye_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [615] id 616  idol_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [616] id 617  jirnyak_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [617] id 618  herald_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [618] id 619  creator_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [619] id 620  robot_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [620] id 621  paragraph_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [621] id 622  lampoglaz_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [622] id 623  chernosliz_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [623] id 624  paupsina_web  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [624] id 625  kantselyarskiy_idol_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [625] id 626  chervie_avatar_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [626] id 627  trubnyy_avtomat_shot  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [627] id 628  air_compressor  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [628] id 629  airlock_console  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [629] id 630  archive_shelf  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [630] id 631  boiler_control_cabinet  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [631] id 632  diesel_generator  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [632] id 633  exhaust_fan  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [633] id 634  filing_cabinet  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [634] id 635  hand_truck  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [635] id 636  welding_unit  total 0
     CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
                  static_cast<std::uint8_t>(0) },
 }};

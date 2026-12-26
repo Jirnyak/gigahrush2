@@ -1414,7 +1414,7 @@ inline std::uint32_t material_damage_mhps(CellType t) {
 }
 
 // Скорость продуктов взрыва, м/с (`blast_mps` data/materials.csv): масса
-// наполнения модели (props.csv `fill_kg`) разлетается с ней — E = ½·m·v², p = m·v.
+// наполнения вещи (items.csv `fill_kg`) разлетается с ней — E = ½·m·v², p = m·v.
 inline constexpr float kMatBlastMps[kMatCount] = {
     0.0f   ,  //  0 air
     0.0f   ,  //  1 concrete

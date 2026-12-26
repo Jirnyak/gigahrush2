@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
-"""Generate src/game/prop_table.h + prop_table.cpp from data/props.csv.
+"""Тело вещи: src/game/prop_table.h и prop_table.cpp из data/items.csv.
 
-Sibling of gen_effect_table.py / gen_weapon_table.py. CSV is the truth; the
-generated files are committed so the build needs no Python. Unknown tokens are
-hard errors, never silent defaults.
+Таблица вещей одна — data/items.csv; этот генератор пишет ту её часть, что нужна телу вещи в
+мире: модель или примитив, вещество, масса, габарит, наполнение. Номер PropId — номер строки
+таблицы с нуля, то есть номер предмета минус один. Неизвестное имя — отказ генерации.
 
     python tools/gen_prop_table.py
 
-WHY THIS TABLE EXISTS. Spawn sites must not hardcode PropShape ordinals,
-emissive, matId or RGB in .cpp, same as items/mobs.
-One row per authored prop id; spawn sites look up by PropId / string id hash and
-never embed shape/emissive literals.
-
-shape is the PropShape ordinal from render/prop_mesh.h (0..28). game never
-includes render headers — the ordinal is a plain uint8 shared contract.
-color_*_e3 are fixed-point RGB x1000 (0..2000) so the table stays integral.
+Столбец `model` — имя файла assets/models/props/<имя>.glb либо примитив из PropShape
+(render/prop_mesh.h); у примитива габарит стоит в ячейках size_*.
 """
 
 import csv
@@ -25,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_mesh_pack  # noqa: E402  одно ядро разбора моделей вещей
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROPS_CSV = os.path.join(REPO, "data", "props.csv")
+THINGS_CSV = os.path.join(REPO, "data", "items.csv")
 OUT_H = os.path.join(REPO, "src", "game", "prop_table.h")
 OUT_CPP = os.path.join(REPO, "src", "game", "prop_table.cpp")
 
@@ -33,36 +27,13 @@ OUT_CPP = os.path.join(REPO, "src", "game", "prop_table.cpp")
 VALID_SHAPES = {
     "Box": 0, "CylinderX": 1, "CylinderY": 2, "CylinderZ": 3, "Sphere": 4,
 }
-# Форма «Model»: модель assets/models/props/<id>.glb строки с тем же id (bodies.md
-# «Формат для авторов»); порядок и габарит моделей — дверь read_prop_models каталога.
-MODEL_SHAPE = "Model"
 NO_MODEL = 0xFFFF
 
 MAT_CSV = os.path.join(REPO, "data", "materials.csv")
 
-FORBIDDEN_SEMANTIC_COLS = frozenset({
-    "interact", "verbs", "craft_station",
-    "light", "light_radius_mm", "light_intensity_e3", "light_cone_deg", "flicker",
-    "explosive_g", "charge_trigger",
-})
-
-
 def die(msg):
     sys.stderr.write("gen_prop_table: %s\n" % msg)
     sys.exit(1)
-
-
-def parse_shape(row):
-    text = (row.get("shape") or "").strip()
-    if not text:
-        die("%r: empty shape" % row.get("id"))
-    # Только имя: ординал числом съезжал бы вместе с перестановкой перечисления
-    # (владелец 2026-12-01: «смена порядка не должна влиять на систему»).
-    if text != MODEL_SHAPE and text not in VALID_SHAPES:
-        die("%r: unknown shape token %r" % (row.get("id"), text))
-    if text == MODEL_SHAPE:
-        return VALID_SHAPES["Box"]
-    return VALID_SHAPES[text]
 
 
 def camel(sid):
@@ -108,16 +79,10 @@ def main():
     models = {m[0]: (k, m[4]) for k, m in enumerate(gen_mesh_pack.read_prop_models())}
     if len(models) >= NO_MODEL:
         die("моделей вещей %d — PropDef держит номер в uint16" % len(models))
-    with open(PROPS_CSV, encoding="utf-8", newline="") as fh:
-        reader = csv.DictReader(fh)
-        header = set(reader.fieldnames or ())
-        bad_cols = sorted(FORBIDDEN_SEMANTIC_COLS & header)
-        if bad_cols:
-            die("props.csv must contain only model columns; forbidden semantic "
-                "column(s) found: %s" % ", ".join(bad_cols))
-        rows = list(reader)
+    with open(THINGS_CSV, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
     if not rows:
-        die("props.csv has no data rows")
+        die("items.csv has no data rows")
 
     seen = set()
     defs = []
@@ -130,11 +95,16 @@ def main():
         if sid in seen:
             die("duplicate id %r" % sid)
         seen.add(sid)
-        name = (r.get("name") or "").strip()
+        name = (r.get("name_ru") or "").strip()
         if not name:
             die("%r has empty display name" % sid)
 
-        shape = parse_shape(r)
+        model_name = (r.get("model") or "").strip()
+        if not model_name:
+            die("%r: пустой model — назови файл assets/models/props/<имя>.glb или примитив (%s)"
+                % (sid, ", ".join(sorted(VALID_SHAPES))))
+        is_model = model_name not in VALID_SHAPES
+        shape = VALID_SHAPES["Box"] if is_model else VALID_SHAPES[model_name]
         mat_id = material_ref(r, "mat", mat_ids, allow_empty=False)
         if mat_id == 0:
             die("%r: mat = air — у модели нет оболочки" % sid)
@@ -169,26 +139,23 @@ def main():
         massG = int(mass_raw)
         size_cols = ("size_x_m", "size_y_m", "size_z_m")
         model = NO_MODEL
-        if (r.get("shape") or "").strip() == MODEL_SHAPE:
-            if sid not in models:
-                die("%r: shape = Model, а файла assets/models/props/%s.glb нет" % (sid, sid))
+        if is_model:
+            if model_name not in models:
+                die("%r: model = %r, а файла assets/models/props/%s.glb нет и примитива такого нет"
+                    % (sid, model_name, model_name))
             if any((r.get(c) or "").strip() for c in size_cols):
                 die("%r: габарит строки с моделью — из модели, ячейки size_* пустые" % sid)
-            model, half = models[sid]
+            model, half = models[model_name]
             sizes = tuple(int(round(2.0 * h * 1000.0)) for h in half)
         else:
             sizes = tuple(int(round(float(r.get(c) or "1.0") * 1000.0)) for c in size_cols)
         for v in sizes:
             if not (0 < v <= 65535):
                 die("row %d: size out of range" % i)
-        # GRAMS in a uint32, the one mass unit in the tree (see PropDef's comment).
-        # Zero is REFUSED rather than defaulted: a massless prop silently drops out
-        # of every E = m*v^2/2 law, and "authored as 0" is indistinguishable from
-        # "nobody filled this column in" — measured, that is exactly what had
-        # happened to 45 of 69 rows in data/mobs.csv.
-        if not (0 < massG <= 4294967295):
-            die("row %d: mass_g %r out of range (1..2^32-1, and a prop may not be "
-                "massless)" % (i, mass_raw))
+        # Граммы в uint32. Ноль — законная невесомая вещь (рубль, пси): пустую ячейку отвергает
+        # проверка выше, поэтому ноль от «не заполнено» отличим.
+        if not (0 <= massG <= 4294967295):
+            die("row %d: mass_g %r out of range (0..2^32-1)" % (i, mass_raw))
         # Масса модели = оболочка + наполнение: наполнение тяжелее целого — ложь
         # строки (бочка кислоты 180 кг несла 480 кг кислоты до 2026-12-01).
         if fill_g > massG:
@@ -234,7 +201,7 @@ def main():
                      % (count, OUT_H, OUT_CPP))
 
 
-HEADER_H = """// GENERATED by tools/gen_prop_table.py from data/props.csv — do not
+HEADER_H = """// GENERATED by tools/gen_prop_table.py from data/items.csv — do not
 // hand-edit kPropCount or the PropId enum. Edit the CSV and re-run the generator.
 // Hand-maintained helpers below the GENERATED marker are allowed only if the
 // generator is updated to emit them; today the whole header is generated.
@@ -255,8 +222,7 @@ namespace giga::game {
 
 inline constexpr std::size_t kPropCount = %d;
 
-// Row order is data/props.csv row order and is load-bearing: a PropId is an
-// index into the generated table. Append only — never reorder or insert.
+// PropId — номер строки data/items.csv с нуля: номер предмета минус один.
 """
 
 BODY_H = """// POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
@@ -309,7 +275,7 @@ inline float prop_blast_mps(const PropDef& d) {
 }
 
 
-// Generated from data/props.csv by tools/gen_prop_table.py.
+// Generated from data/items.csv by tools/gen_prop_table.py.
 extern const std::array<PropDef, kPropCount> kPropTable;
 extern const std::array<const char*, kPropCount> kPropIds;
 
@@ -361,7 +327,7 @@ inline vec3 prop_color(PropId id) {
 }
 """
 
-HEADER_CPP = """// GENERATED by tools/gen_prop_table.py from data/props.csv — do not
+HEADER_CPP = """// GENERATED by tools/gen_prop_table.py from data/items.csv — do not
 // hand-edit. Edit the CSV and re-run the generator.
 #include "game/prop_table.h"
 

@@ -45,13 +45,6 @@ CATEGORY = {
     "AMMO": "Ammo", "TOOL": "Tool", "DRINK": "Drink", "KEY": "Key", "NOTE": "Note",
 }
 LIGHTS_CSV = os.path.join(REPO, "data", "lights.csv")
-PROPS_CSV = os.path.join(REPO, "data", "props.csv")
-
-
-def load_props():
-    """Модели вещей ([data/props.csv]): id -> PropId (номер строки)."""
-    with open(PROPS_CSV, encoding="utf-8", newline="") as fh:
-        return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
 
 def load_lights():
@@ -228,7 +221,7 @@ def item_fills(rows):
     """Номер строки расходника (с единицы) на каждый предмет, 0 — не пополняется."""
     limits = weapon_limits()
     index = {r["id"]: n for n, r in enumerate(rows, 1)}
-    name = {r["id"]: (r.get("fill") or "").strip() for r in rows}
+    name = {r["id"]: (r.get("refill") or "").strip() for r in rows}
     out = []
     for i, r in enumerate(rows):
         f = name[r["id"]]
@@ -236,19 +229,19 @@ def item_fills(rows):
             out.append(0)
             continue
         if f not in index:
-            die("row %d (%s): fill %r — не id строки data/items.csv" % (i, r["id"], f))
+            die("row %d (%s): refill %r — не id строки data/items.csv" % (i, r["id"], f))
         if f == r["id"]:
-            die("row %d (%s): fill называет саму вещь" % (i, r["id"]))
+            die("row %d (%s): refill называет саму вещь" % (i, r["id"]))
         if name[f]:
-            die("row %d (%s): расходник %r сам пополняется (fill %r)" % (i, r["id"], f, name[f]))
+            die("row %d (%s): расходник %r сам пополняется (refill %r)" % (i, r["id"], f, name[f]))
         if num(r, "stack_max", i, 1, 65535) != 1:
-            die("row %d (%s): fill при stack_max > 1 — пустая вещь лежала бы под целыми"
+            die("row %d (%s): refill при stack_max > 1 — пустая вещь лежала бы под целыми"
                 % (i, r["id"]))
         if (r.get("use_ms") or "").strip() in ("", "0"):
-            die("row %d (%s): fill без use_ms — окно нулевой длины контакта не даёт, вещь не "
+            die("row %d (%s): refill без use_ms — окно нулевой длины контакта не даёт, вещь не "
                 "пополнится никогда" % (i, r["id"]))
         if limits.get(r["id"], (r.get("durability") or "").strip()) in ("", "0"):
-            die("row %d (%s): fill без предела заряда (durability, у оружия — его таблица) — "
+            die("row %d (%s): refill без предела заряда (durability, у оружия — его таблица) — "
                 "пополнять нечего" % (i, r["id"]))
         out.append(index[f])
     return out
@@ -266,7 +259,6 @@ def main():
     resolved = []
     verbs = load_verbs()
     lights = load_lights()
-    props = load_props()
     equip_slots = load_equip_roles()
     verb_vecs = []
     use_mss = []
@@ -317,11 +309,6 @@ def main():
             die("row %d (%s): unknown light %r (want %s)"
                 % (i, r["id"], light_tok, ", ".join(sorted(lights))))
 
-        prop_tok = (r.get("prop") or "").strip()
-        if prop_tok not in props:
-            die("row %d (%s): prop %r — нет строки data/props.csv с таким id; у каждого "
-                "предмета форма названа явно" % (i, r["id"], prop_tok))
-
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
@@ -342,7 +329,7 @@ def main():
                ", ".join(str(x) for x in resists),
                num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0,
                num(r, "tier", i, 0, 255),
-               props[prop_tok]))
+               i))
         vec = [0] * len(verbs)
         if act is not None:
             vec[verbs[act_verb]] = use_a
@@ -350,14 +337,14 @@ def main():
         # ДЛИНА ДЕЯНИЯ ПРЕДМЕТОМ (решение владельца 2026-11-14: «завести каждому
         # предмету свою длину — колонка в items.csv»). Пусто = 0 = «длина строки
         # действия» (meal/sip/rest в actions.csv). Осмыслена у предмета с глаголом
-        # деяния и у пополняемого (`fill`): там это длина пополнения. Число у прочих
+        # деяния и у пополняемого (`refill`): там это длина пополнения. Число у прочих
         # было бы колонкой без читателя — генератор такое отвергает.
         # НАЧАЛЬНЫЕ ЧИСЛА (2026-11-14) ВЫВЕДЕНЫ, а не назначены: еда — 0.75 с
         # на очко use_a (5–30 с), питьё — 0.3 с на очко (3–10 с), таблетка — 3 с
         # (проглотить). Тюнинг — правкой строки, правило здесь — лишь провенанс.
         use_ms = num(r, "use_ms", i, 0, 65535 * 8) if (r.get("use_ms") or "").strip() else 0
         if use_ms > 0 and act is None and not fills[i]:
-            die("row %d (%s): use_ms у предмета без action и без fill" % (i, r["id"]))
+            die("row %d (%s): use_ms у предмета без action и без refill" % (i, r["id"]))
         use_mss.append(use_ms)
         fl_tok = (r.get("flight_light") or "").strip()
         if fl_tok and fl_tok not in lights:
@@ -375,12 +362,8 @@ def main():
         is_doc.append(1 if "document" in (r.get("tags_all") or "").split("|") else 0)
 
         names.append("    %s," % cpp_string(r["name_ru"].strip()))
-        # Authored flavour text — all 442 rows carry one. The inventory card
-        # is its consumer; an empty cell would be a CSV defect.
-        d = (r.get("desc_ru") or "").strip()
-        if not d:
-            die("row %d (%s) has no desc_ru" % (i, r["id"]))
-        descs.append("    %s," % cpp_string(d))
+        # Описание читает карточка сумки; пустое законно — вещь без текста.
+        descs.append("    %s," % cpp_string((r.get("desc_ru") or "").strip()))
 
     # THE MASS SUMMARY, printed every run. A number nobody can see is a number
     # nobody can argue with: this is what lets the owner spot "справка весит 2 кг"
@@ -434,16 +417,16 @@ def main():
                  "// ВЫВЕДЕНЫ из action/use_a\n"
                  "// (есть/пить/лечиться/спать) — ручной разметки нет (S11).\n")
         fh.write("// Длина деяния предметом, мс (колонка use_ms; 0 = длина строки\n"
-                 "// действия actions.csv); у вещи с fill — длина пополнения.\n")
+                 "// действия actions.csv); у вещи с refill — длина пополнения.\n")
         fh.write("const std::array<std::uint32_t, kItemCount> kItemUseMs = {{\n")
         for iid, ms in zip(ids, use_mss):
             fh.write("    %d,  // %s\n" % (ms, iid))
         fh.write("}};\n\n")
-        fh.write("// Чем пополнять вещь (колонка fill); ItemId{0} — не пополняется.\n")
+        fh.write("// Чем пополнять вещь (колонка refill); ItemId{0} — не пополняется.\n")
         fh.write("const std::array<ItemId, kItemCount> kItemFill = {{\n")
         for r, n in zip(rows, fills):
             fh.write("    ItemId{%du},  // %s%s\n"
-                     % (n, r["id"], (": " + r["fill"].strip()) if n else ""))
+                     % (n, r["id"], (": " + r["refill"].strip()) if n else ""))
         fh.write("}};\n\n")
         fh.write("// Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).\n")
         fh.write("const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{\n")

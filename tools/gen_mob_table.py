@@ -116,7 +116,7 @@ def main():
     prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
     with open(prof_csv, encoding="utf-8", newline="") as fh:
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-    props_csv = os.path.join(os.path.dirname(CSV_PATH), "props.csv")
+    props_csv = os.path.join(os.path.dirname(CSV_PATH), "items.csv")
     with open(props_csv, encoding="utf-8", newline="") as fh:
         prop_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     sil_csv = os.path.join(os.path.dirname(CSV_PATH), "silhouettes.csv")
@@ -277,7 +277,7 @@ MOB_NO_LOOT = 255
 
 
 def mob_proj(r, i, prop_index, shoots):
-    """Снаряд моба — строка props.csv по имени: масса того, что летит."""
+    """Снаряд моба — строка items.csv по имени: масса того, что летит."""
     name = (r.get("proj") or "").strip()
     if shoots != bool(name):
         die("row %d (%s): shot_range_m %r, а proj %r — стрелку нужен снаряд, бойцу — нет"
@@ -285,7 +285,7 @@ def mob_proj(r, i, prop_index, shoots):
     if not name:
         return MOB_NO_PROJ
     if name not in prop_index:
-        die("row %d (%s): proj %r is not an id in props.csv" % (i, r["id"], name))
+        die("row %d (%s): proj %r is not an id in items.csv" % (i, r["id"], name))
     if prop_index[name] >= MOB_NO_PROJ:
         die("row %d (%s): proj %r has index %d — MobDef keeps a uint16"
             % (i, r["id"], name, prop_index[name]))

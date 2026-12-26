@@ -152,7 +152,7 @@ inline constexpr LookRowDef kLookRows[kBodyAtlasLayers] = {
     {"outfit", 14, "body", "default", 73},
 };
 
-// Модель вещи (assets/models/props/<id>.glb, id — строка data/props.csv): меш,
+// Модель вещи (assets/models/props/<имя>.glb, имя — столбец model data/items.csv): меш,
 // слой атласа, габарит и точки в кадре вещи (перёд, лево, верх) от хвата, метры.
 enum class PropPoint : std::uint8_t { Muzzle = 0, Grip2 = 1, Lamp = 2, Count };
 

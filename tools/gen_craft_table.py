@@ -102,7 +102,7 @@ def read_axes(items):
         taken.add(item)
         row = by_id[item]
         # Початая штука сделала бы счёт стопок неравным банку: у материала нет заряда
-        charged = [c for c in ("durability", "fill", "action")
+        charged = [c for c in ("durability", "refill", "action")
                    if (row.get(c) or "").strip() not in ("", "0")]
         if charged:
             die("item %r is the material of axis %r and carries %s — a material has "
@@ -191,6 +191,7 @@ def main():
 
     # --- recipes: one per item, copied from items.csv ------------------------
     recipes, used_station = [], set()
+    bare = set()
     total_units = 0
     for i, r in enumerate(items):
         who = (r.get("id") or "").strip()
@@ -216,11 +217,9 @@ def main():
         if who in materials and total != 0:
             die("row %d (%s): a material of craft_axes.csv has a composition — its "
                 "craft_* columns must be 0" % (i, who))
+        # Вещь без состава не собирается и не разбирается: рецепта у неё нет
         if who not in materials and total == 0:
-            die("row %d (%s): all eight craft_* columns are 0. A zero composition "
-                "cannot be disassembled (weighted pick over a zero total) and "
-                "would be crafted for free. Author the vector."
-                % (i, who))
+            bare.add(who)
         total_units += total
 
         tok = (r.get("craft_station") or "").strip()
@@ -233,8 +232,11 @@ def main():
 
         # Everything but a material is discoverable: a material's cost is zero, so a
         # learned one would be crafted for free.
-        flags = ["0"] if who in materials else ["kCraftDiscoverable"]
+        flags = ["0"] if who in materials or who in bare else ["kCraftDiscoverable"]
         if who in default_known:
+            if who in bare:
+                die("default row names item %r, which has no composition — it would be "
+                    "crafted for free" % who)
             flags.append("kCraftKnownByDefault")
 
         recipes.append(
@@ -277,6 +279,9 @@ def main():
             if tok in materials:
                 die("source %r teaches %r, a material of craft_axes.csv — a material "
                     "is not crafted" % (sid, tok))
+            if tok in bare:
+                die("source %r teaches %r, which has no composition — it would be "
+                    "crafted for free" % (sid, tok))
             if tok in seen_here:
                 die("source %r names item %r twice" % (sid, tok))
             seen_here.add(tok)

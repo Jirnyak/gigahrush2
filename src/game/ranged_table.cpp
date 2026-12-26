@@ -6,95 +6,95 @@ namespace giga::game {
 
 const std::array<RangedDef, kRangedCount> kRangedTable = {{
     // [ 0] makarov                  ammo_9mm x1 proj bullet_9mm | ПМ 9x18 (ствол 93.5 мм): 315 м/с по НСД; точный и быстрый штатный пистолет
-    RangedDef{ 340, 3150, 140, 1, 8, 0, ProjType(0), 124, 0 },
+    RangedDef{ 340, 3150, 140, 1, 8, 0, ProjType(0), 592, 0 },
     // [ 1] tt_pistol                ammo_762tt x1 proj bullet_762tt | ТТ-33 7.62x25 (ствол 116 мм): 420 м/с по НСД; пробивной пистолет с сильной отдачей
-    RangedDef{ 440, 4200, 220, 1, 8, 0, ProjType(0), 125, 0 },
+    RangedDef{ 440, 4200, 220, 1, 8, 0, ProjType(0), 593, 0 },
     // [ 2] nagant                   ammo_nagant x1 proj bullet_nagant | Наган обр. 1895 7.62x38R: 272 м/с по НСД; снайперский револьвер с медленной поштучной перезарядкой
-    RangedDef{ 780, 2720, 60, 1, 7, 0, ProjType(0), 126, 0 },
+    RangedDef{ 780, 2720, 60, 1, 7, 0, ProjType(0), 594, 0 },
     // [ 3] homemade_pistol          ammo_9mm x1 proj bullet_9mm | Самопал 9x18 (короткий ствол и прорыв газов ~0.76x ПМ): 240 м/с; однозарядный обрезок ближнего боя
-    RangedDef{ 500, 2400, 1450, 1, 1, 0, ProjType(0), 124, 0 },
+    RangedDef{ 500, 2400, 1450, 1, 1, 0, ProjType(0), 592, 0 },
     // [ 4] karkarov_pistol          ammo_9mm x1 proj bullet_9mm | Короткий уставной 9x18 (~0.92x ПМ): 290 м/с; мгновенная перезарядка и быстрый добор
-    RangedDef{ 260, 2900, 280, 1, 8, 0, ProjType(0), 124, 0 },
+    RangedDef{ 260, 2900, 280, 1, 8, 0, ProjType(0), 592, 0 },
     // [ 5] zatychkin_pistol         ammo_9mm x1 proj bullet_9mm | Офицерская скорострелка 9x18 (~0.97x ПМ): 305 м/с; автоматический пистолет-пулемёт коридоров
-    RangedDef{ 120, 3050, 850, 1, 12, 0, ProjType(0), 124, 0 },
+    RangedDef{ 120, 3050, 850, 1, 12, 0, ProjType(0), 592, 0 },
     // [ 6] ppsh                     ammo_9mm x1 proj bullet_9mm | ППШ-41 (ствол 269 мм): 488 м/с по НСД; шквальный темп для ближнего боя
-    RangedDef{ 65, 4880, 1150, 1, 35, 0, ProjType(0), 124, 0 },
+    RangedDef{ 65, 4880, 1150, 1, 35, 0, ProjType(0), 592, 0 },
     // [ 7] slyoznev_pps41           ammo_9mm x1 proj bullet_9mm | Учебный ППС-41 (износ ствола ~0.94x ППШ): 460 м/с; бубен 71 патрон на подавление
-    RangedDef{ 58, 4600, 1550, 1, 71, 0, ProjType(0), 124, 0 },
+    RangedDef{ 58, 4600, 1550, 1, 71, 0, ProjType(0), 592, 0 },
     // [ 8] ak47                     ammo_762 x1 proj bullet_762 | АК-47 7.62x39 (ствол 415 мм): 715 м/с по НСД; точный контролируемый универсальный автомат
-    RangedDef{ 120, 7150, 440, 1, 30, 0, ProjType(0), 127, 0 },
+    RangedDef{ 120, 7150, 440, 1, 30, 0, ProjType(0), 595, 0 },
     // [ 9] eralashnikov_auto        ammo_762 x1 proj bullet_762 | Штатный автомат 7.62 (укороченный ствол ~0.95x АК): 680 м/с; штурмовой карабин CQB
-    RangedDef{ 95, 6800, 880, 1, 30, 0, ProjType(0), 127, 0 },
+    RangedDef{ 95, 6800, 880, 1, 30, 0, ProjType(0), 595, 0 },
     // [10] machinegun               ammo_belt x1 proj bullet_belt | ПКМ 7.62x54R (ствол 605 мм): 825 м/с по НСД; тяжёлая очередь на среднюю дистанцию
-    RangedDef{ 90, 8250, 1350, 1, 50, 0, ProjType(0), 128, 0 },
+    RangedDef{ 90, 8250, 1350, 1, 50, 0, ProjType(0), 596, 0 },
     // [11] rpl23_lmg                ammo_belt x1 proj bullet_belt | РПЛ-23 ручной пулемёт (короткий ствол ~0.90x ПКМ): 745 м/с; мобильная лента на 100
-    RangedDef{ 78, 7450, 1100, 1, 100, 0, ProjType(0), 128, 0 },
+    RangedDef{ 78, 7450, 1100, 1, 100, 0, ProjType(0), 596, 0 },
     // [12] p41_heavy_mg             ammo_belt x1 proj bullet_belt | 6П41 станковый 7.62x54R (тяжёлый ствол 658 мм): 855 м/с; шредер коридоров с долгой перезарядкой
-    RangedDef{ 72, 8550, 1250, 1, 100, 0, ProjType(0), 128, 0 },
+    RangedDef{ 72, 8550, 1250, 1, 100, 0, ProjType(0), 596, 0 },
     // [13] nosin_rifle              ammo_762 x1 proj bullet_762 | Винтовка Мосина 1891/30 7.62x54R (ствол 730 мм): 865 м/с по НСД; тяжёлая болтовка
-    RangedDef{ 950, 8650, 80, 1, 5, 0, ProjType(0), 127, 0 },
+    RangedDef{ 950, 8650, 80, 1, 5, 0, ProjType(0), 595, 0 },
     // [14] moskvin_rifle            ammo_762 x1 proj bullet_762 | Ликвидаторская 7.62x54R (ствол 620 мм СВД): 830 м/с по НСД; точный снайперский комплекс
-    RangedDef{ 780, 8300, 40, 1, 5, 0, ProjType(0), 127, 0 },
+    RangedDef{ 780, 8300, 40, 1, 5, 0, ProjType(0), 595, 0 },
     // [15] tanev_svt40              ammo_762 x1 proj bullet_762 | СВТ-40 7.62x54R (ствол 625 мм): 840 м/с по НСД; быстрая самозарядная марксманка на 10
-    RangedDef{ 420, 8400, 100, 1, 10, 0, ProjType(0), 127, 0 },
+    RangedDef{ 420, 8400, 100, 1, 10, 0, ProjType(0), 595, 0 },
     // [16] losyash_rifle            rifle_bolt_pack x1 proj rifle_bolt | Полимерный болт (лёгкий снаряд ~1.04x Мосина): 900 м/с; однозарядный охотник на боссов
-    RangedDef{ 850, 9000, 20, 1, 1, 0, ProjType(0), 129, 0 },
+    RangedDef{ 850, 9000, 20, 1, 1, 0, ProjType(0), 597, 0 },
     // [17] ptrs_liquidator          ammo_harpoon x1 proj harpoon | ПТРС-41 14.5x114 (ствол 1350 мм): 1012 м/с по НСД; противотанковое ружьё пробития
-    RangedDef{ 1100, 10120, 15, 1, 5, 0, ProjType(0), 130, 0 },
+    RangedDef{ 1100, 10120, 15, 1, 5, 0, ProjType(0), 598, 0 },
     // [18] shotgun                  ammo_shells x7 proj buckshot | Обрез 12 кал. (ствол ~300 мм ~0.82x ТОЗ): 330 м/с; мгновенный дуплет в упор
-    RangedDef{ 360, 3300, 2600, 7, 2, 0, ProjType(0), 131, 0 },
+    RangedDef{ 360, 3300, 2600, 7, 2, 0, ProjType(0), 599, 0 },
     // [19] toz_shotgun              ammo_shells x8 proj buckshot | ТОЗ 12 кал. (ствол 711 мм дробь): 400 м/с по ГОСТ; кучный охотничий бой на дистанции
-    RangedDef{ 540, 4000, 750, 8, 2, 0, ProjType(0), 131, 0 },
+    RangedDef{ 540, 4000, 750, 8, 2, 0, ProjType(0), 599, 0 },
     // [20] chizh3_shotgun           ammo_shells x8 proj buckshot | ЧИЖ-3 помпа 12 кал. (ствол ~510 мм ~0.94x ТОЗ): 385 м/с; сбалансированная тактическая помпа на 5 патронов
-    RangedDef{ 520, 3850, 1350, 8, 5, 0, ProjType(0), 131, 0 },
+    RangedDef{ 520, 3850, 1350, 8, 5, 0, ProjType(0), 599, 0 },
     // [21] conscripts_doublebarrel  ammo_shells x7 proj buckshot | Двустволка 12 кал. (ствол ~660 мм ~0.96x ТОЗ): 385 м/с; надёжная окопная двустволка
-    RangedDef{ 480, 3850, 1950, 7, 2, 0, ProjType(0), 131, 0 },
+    RangedDef{ 480, 3850, 1950, 7, 2, 0, ProjType(0), 599, 0 },
     // [22] rb91_auto_shotgun        ammo_shells x9 proj buckshot_fine | РБ-91 12 кал. (отвод газов ствол ~530 мм ~0.92x ТОЗ): 370 м/с; штурмовой полуавтомат на 10
-    RangedDef{ 380, 3700, 2200, 9, 10, 0, ProjType(0), 132, 0 },
+    RangedDef{ 380, 3700, 2200, 9, 10, 0, ProjType(0), 600, 0 },
     // [23] granit4u_belt_shotgun    ammo_shells x12 proj shot_pellet | Гранит-4у ленточный 12 кал. (ствол ~450 мм): 350 м/с; стена картечи против роя
-    RangedDef{ 340, 3500, 4600, 12, 20, 0, ProjType(0), 133, 0 },
+    RangedDef{ 340, 3500, 4600, 12, 20, 0, ProjType(0), 601, 0 },
     // [24] pushkin_shotgun          ammo_shells x6 proj buckshot_coarse | Ружьё Пушкин 12 кал. (усиленный заряд): 410 м/с; тяжёлая кучная картечь по элите
-    RangedDef{ 560, 4100, 620, 6, 6, 0, ProjType(0), 134, 0 },
+    RangedDef{ 560, 4100, 620, 6, 6, 0, ProjType(0), 602, 0 },
     // [25] nailgun                  ammo_nails x1 proj nail | Промышленный гвоздомёт (пневматика ~40-60 м/с): 60 м/с; дешёвый точный строительный ствол
-    RangedDef{ 210, 600, 120, 1, 16, 0, ProjType(0), 135, 0 },
+    RangedDef{ 210, 600, 120, 1, 16, 0, ProjType(0), 603, 0 },
     // [26] harpoon_gun              ammo_harpoon x1 proj harpoon | Подводно-промышленный гарпун (усиленный заряд ~52 м/с): 52 м/с; тяжёлый пробойный кол
-    RangedDef{ 750, 520, 30, 1, 1, 0, ProjType(0), 130, 0 },
+    RangedDef{ 750, 520, 30, 1, 1, 0, ProjType(0), 598, 0 },
     // [27] gauss                    ammo_energy x1 proj energy_bolt | Рельсотрон (электромагнитный разгон >3.9 М): 1350 м/с; абсолютная точность и пробой элиты
-    RangedDef{ 880, 13500, 0, 1, 5, 0, ProjType(0), 136, 0 },
+    RangedDef{ 880, 13500, 0, 1, 5, 0, ProjType(0), 604, 0 },
     // [28] plasma                   ammo_energy x1 proj energy_bolt | Магнитоплазменный сгусток (не пуля): 190 м/с; тяжёлый пробойный разряд хай-тек комплекса под энергоячейку
-    RangedDef{ 220, 1900, 320, 1, 8, 0, ProjType(0), 136, 0 },
+    RangedDef{ 220, 1900, 320, 1, 8, 0, ProjType(0), 604, 0 },
     // [29] grenade                  - x1 proj grenade fuse 3.0 s | Ручной бросок РГД-5 (дальность ~26 м при 45°: sqrt(26*9.81)=16 м/с)
-    RangedDef{ 900, 160, 300, 1, 1, 2, ProjType(2), 10, 30 },
+    RangedDef{ 900, 160, 300, 1, 1, 2, ProjType(2), 171, 30 },
     // [30] agnia_a130               ammo_fuel x2 proj fuel_spurt | Санитарный коридорный огнемёт А-130 (струя бензина под давлением ~28 м/с): 28 м/с
-    RangedDef{ 160, 280, 1250, 2, 12, 0, ProjType(0), 137, 0 },
+    RangedDef{ 160, 280, 1250, 2, 12, 0, ProjType(0), 605, 0 },
     // [31] flamethrower             ammo_fuel x1 proj fuel_jet | Промышленный огнемёт зачистки (струя ~32 м/с, дальность ~24 м): 32 м/с
-    RangedDef{ 130, 320, 1450, 1, 16, 0, ProjType(0), 138, 0 },
+    RangedDef{ 130, 320, 1450, 1, 16, 0, ProjType(0), 606, 0 },
     // [32] roks47_flamethrower      napalm_mix x2 proj napalm_spurt | Ранцевый РОКС-47 (загущённый напалм ~34 м/с по типу РОКС-3): 34 м/с
-    RangedDef{ 160, 340, 1800, 2, 10, 0, ProjType(0), 139, 0 },
+    RangedDef{ 160, 340, 1800, 2, 10, 0, ProjType(0), 607, 0 },
     // [33] o15_multijet_flamer      napalm_mix x3 proj napalm_drop | Трёхсопловой 6О15-УТТХ (узкая струя напалма ~34 м/с): 34 м/с
-    RangedDef{ 170, 340, 950, 3, 10, 0, ProjType(0), 140, 0 },
+    RangedDef{ 170, 340, 950, 3, 10, 0, ProjType(0), 608, 0 },
     // [34] shmk_disposable          ammo_fuel x8 proj fuel_drop | Огневой пакет ШМК (залп 8 капель смеси ~36 м/с): 36 м/с
-    RangedDef{ 650, 360, 2600, 8, 1, 0, ProjType(0), 141, 0 },
+    RangedDef{ 650, 360, 2600, 8, 1, 0, ProjType(0), 609, 0 },
     // [35] ato41_atomic_flamer      ammo_energy x2 proj energy_spark | Атомный огнемёт АТО-41 (две секции, термический импульс): 140 м/с
-    RangedDef{ 720, 1400, 480, 2, 4, 0, ProjType(0), 142, 0 },
+    RangedDef{ 720, 1400, 480, 2, 4, 0, ProjType(0), 610, 0 },
     // [36] bau69                    ammo_energy x1 proj energy_bolt | Опытный ствол НИИ БАУ-69 (тяжёлый энергосгусток): 160 м/с
-    RangedDef{ 1200, 1600, 300, 1, 3, 0, ProjType(0), 136, 0 },
+    RangedDef{ 1200, 1600, 300, 1, 3, 0, ProjType(0), 604, 0 },
     // [37] grn420_gravizhernov      ammo_energy x1 proj energy_bolt | Гравижернов ГРН-420 (направленный гравиимпульс): 180 м/с
-    RangedDef{ 1050, 1800, 220, 1, 3, 0, ProjType(0), 136, 0 },
+    RangedDef{ 1050, 1800, 220, 1, 3, 0, ProjType(0), 604, 0 },
     // [38] gravity_beam_emitter     ammo_energy x1 proj energy_bolt | Гравитационный излучатель (гиперскоростной импульс ~1.25x гаусса): 1500 м/с
-    RangedDef{ 1250, 15000, 0, 1, 2, 0, ProjType(0), 136, 0 },
+    RangedDef{ 1250, 15000, 0, 1, 2, 0, ProjType(0), 604, 0 },
     // [39] g41_grenade_launcher     ammo_vog_25 x1 proj vog_shell | Станковый гранатомёт 5Г41 (ВОГ-17/АГС-17, начальная скорость по НСД): 185 м/с
-    RangedDef{ 620, 1850, 320, 1, 6, 0, ProjType(0), 143, 0 },
+    RangedDef{ 620, 1850, 320, 1, 6, 0, ProjType(0), 611, 0 },
     // [40] party_might_launcher     ammo_vog_25 x1 proj vog_shell | Подствольник «Мощь партии» (ГП-25 «Костёр», 40 мм ВОГ-25 по НСД): 76 м/с
-    RangedDef{ 720, 760, 400, 1, 1, 0, ProjType(0), 143, 0 },
+    RangedDef{ 720, 760, 400, 1, 1, 0, ProjType(0), 611, 0 },
     // [41] pistol_grenade_launcher  ammo_vog_25 x1 proj vog_shell | Пистолет-гранатомёт ополчения (укороченный ствол ~0.82x ГП-25): 62 м/с
-    RangedDef{ 600, 620, 600, 1, 1, 0, ProjType(0), 143, 0 },
+    RangedDef{ 600, 620, 600, 1, 1, 0, ProjType(0), 611, 0 },
     // [42] brt2_foam_projector      ammo_foam_6p10 x3 proj foam_glob | Пенобетонный проектор БРТ-2 (пневмовыброс 6П10-В ~48 м/с): 48 м/с
-    RangedDef{ 450, 480, 1150, 3, 4, 0, ProjType(0), 144, 0 },
+    RangedDef{ 450, 480, 1150, 3, 4, 0, ProjType(0), 612, 0 },
     // [43] pbrog1_foam_launcher     ammo_foam_6p10 x1 proj foam_slug | Инженерный пенопуск ПБРОГ-1 (выстрел капсулы 6П10-В ~56 м/с): 56 м/с
-    RangedDef{ 620, 560, 650, 1, 1, 0, ProjType(0), 145, 0 },
-    // [44] noise_can                - x1 proj food_can lob | Ручной бросок шумовой банки с болтами (0.2 кг; дальность ~20 м при 45°: sqrt(20*9.81)=14 м/с; при ударе звенит can_clatter)
-    RangedDef{ 650, 140, 350, 1, 1, 2, ProjType(2), 69, 0 },
+    RangedDef{ 620, 560, 650, 1, 1, 0, ProjType(0), 613, 0 },
+    // [44] noise_can                - x1 proj noise_can lob | Ручной бросок шумовой банки с болтами (0.2 кг; дальность ~20 м при 45°: sqrt(20*9.81)=14 м/с; при ударе звенит can_clatter)
+    RangedDef{ 650, 140, 350, 1, 1, 2, ProjType(2), 251, 0 },
 }};
 
 // Index by ItemId, ONE-BASED: 0 means "not a ranged weapon" and N
@@ -121,6 +121,12 @@ const std::array<std::uint8_t, kItemCount + 1> kRangedByItem = {{
     0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0,
     0, 20, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 }};

@@ -20,279 +20,279 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     // [0] id 1  acid_bottle  (700 g)
     ItemDef{ 40, 700, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(0) },
     // [1] id 2  aerosol_paint_maiden  (400 g)
     ItemDef{ 72, 400, 200, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(82) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(1) },
     // [2] id 3  agnia_a130  (7000 g)
     ItemDef{ 5500, 7000, 80, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(2) },
     // [3] id 4  ak47  (4300 g)
     ItemDef{ 5500, 4300, 120, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(3) },
     // [4] id 5  alcohol_bottle  (700 g)
     ItemDef{ 30, 700, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(4) },
     // [5] id 6  alkali_powder  (300 g)
     ItemDef{ 28, 300, 700, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(5) },
     // [6] id 7  ammo_12g_chemical  (45 g)
     ItemDef{ 90, 45, 0, 6, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(6) },
     // [7] id 8  ammo_12g_incendiary  (45 g)
     ItemDef{ 48, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(7) },
     // [8] id 9  ammo_12g_slug  (45 g)
     ItemDef{ 28, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(8) },
     // [9] id 10  ammo_762  (16 g)
     ItemDef{ 18, 16, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(9) },
     // [10] id 11  ammo_762tt  (11 g)
     ItemDef{ 10, 11, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(10) },
     // [11] id 12  ammo_9mm  (8 g)
     ItemDef{ 3, 8, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(11) },
     // [12] id 13  ammo_belt  (30 g)
     ItemDef{ 20, 30, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(12) },
     // [13] id 14  ammo_coupon_9mm  (10 g)
     ItemDef{ 45, 10, 350, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(13) },
     // [14] id 15  ammo_coupon_shells  (10 g)
     ItemDef{ 62, 10, 250, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(14) },
     // [15] id 16  ammo_energy  (160 g)
     ItemDef{ 580, 160, 320, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 200, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 200, PropId(15) },
     // [16] id 17  ammo_fuel  (1200 g)
     ItemDef{ 70, 1200, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(16) },
     // [17] id 18  ammo_harpoon  (480 g)
     ItemDef{ 160, 480, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(17) },
     // [18] id 19  ammo_issue_order  (20 g)
     ItemDef{ 72, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(18) },
     // [19] id 20  ammo_nagant  (12 g)
     ItemDef{ 12, 12, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(19) },
     // [20] id 21  ammo_nails  (6 g)
     ItemDef{ 9, 6, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(20) },
     // [21] id 22  ammo_rifle_coupon  (10 g)
     ItemDef{ 96, 10, 180, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(21) },
     // [22] id 23  ammo_shells  (45 g)
     ItemDef{ 12, 45, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(22) },
     // [23] id 24  anti_spore_inhaler  (120 g)
     ItemDef{ 85, 120, 550, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 70, PropId(82) },
+             17, {0, 0, 0, 0, 0}, 0, 70, PropId(23) },
     // [24] id 25  antibiotic  (120 g)
     ItemDef{ 70, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 55, PropId(70) },
+             17, {0, 0, 0, 0, 0}, 0, 55, PropId(24) },
     // [25] id 26  antidep  (120 g)
     ItemDef{ 95, 120, 700, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 110, PropId(70) },
+             17, {0, 0, 0, 0, 0}, 0, 110, PropId(25) },
     // [26] id 27  antiemetic  (120 g)
     ItemDef{ 24, 120, 750, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 30, PropId(70) },
+             17, {0, 0, 0, 0, 0}, 0, 30, PropId(26) },
     // [27] id 28  antifungal_ointment  (120 g)
     ItemDef{ 55, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 50, PropId(82) },
+             17, {0, 0, 0, 0, 0}, 0, 50, PropId(27) },
     // [28] id 29  archive_access_permit  (20 g)
     ItemDef{ 85, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(28) },
     // [29] id 30  arena_gold_trophy  (800 g)
     ItemDef{ 1500, 800, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(89) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(29) },
     // [30] id 31  armor_cultist  (6000 g)
     ItemDef{ 2000, 6000, 15000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Rigid,
-             kActionCount, {10, 40, 0, 75, 0}, 0, 110, PropId(92) },
+             kActionCount, {10, 40, 0, 75, 0}, 0, 110, PropId(30) },
     // [31] id 32  armor_heavy  (22000 g)
     ItemDef{ 3600, 22000, 10000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Rigid,
-             kActionCount, {60, 30, 20, 0, 0}, 0, 125, PropId(91) },
+             kActionCount, {60, 30, 20, 0, 0}, 0, 125, PropId(31) },
     // [32] id 33  armor_light  (4000 g)
     ItemDef{ 500, 4000, 50000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Rigid,
-             kActionCount, {20, 0, 5, 0, 0}, 0, 45, PropId(90) },
+             kActionCount, {20, 0, 5, 0, 0}, 0, 45, PropId(32) },
     // [33] id 34  armor_liquidator  (18500 g)
     ItemDef{ 5200, 18500, 5000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Rigid,
-             kActionCount, {80, 20, 15, 5, 75}, 0, 145, PropId(91) },
+             kActionCount, {80, 20, 15, 5, 75}, 0, 145, PropId(33) },
     // [34] id 35  armor_medium  (9500 g)
     ItemDef{ 1350, 9500, 30000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Rigid,
-             kActionCount, {40, 15, 10, 0, 0}, 0, 85, PropId(90) },
+             kActionCount, {40, 15, 10, 0, 0}, 0, 85, PropId(34) },
     // [35] id 36  asbestos_cord  (200 g)
     ItemDef{ 24, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(35) },
     // [36] id 37  ato41_atomic_flamer  (26000 g)
     ItemDef{ 150000, 26000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 245, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 245, PropId(36) },
     // [37] id 38  axe  (1200 g)
     ItemDef{ 150, 1200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(27) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(37) },
     // [38] id 39  ballot  (15 g)
     ItemDef{ 1, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(38) },
     // [39] id 40  bandage  (120 g)
     ItemDef{ 10, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 8, PropId(75) },
+             17, {0, 0, 0, 0, 0}, 0, 8, PropId(39) },
     // [40] id 41  bank_debt_paper  (20 g)
     ItemDef{ 80, 20, 700, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(40) },
     // [41] id 42  barrel_part  (200 g)
     ItemDef{ 80, 200, 1000, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(41) },
     // [42] id 43  bayonet  (300 g)
     ItemDef{ 105, 300, 750, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(25) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(42) },
     // [43] id 44  bau69  (18000 g)
     ItemDef{ 180000, 18000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 240, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 240, PropId(43) },
     // [44] id 45  black_market_shells  (45 g)
     ItemDef{ 42, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(44) },
     // [45] id 46  blank_form  (15 g)
     ItemDef{ 10, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(45) },
     // [46] id 47  bleached_document  (15 g)
     ItemDef{ 0, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(46) },
     // [47] id 48  block_kit  (3000 g)
     ItemDef{ 400, 3000, 1000, 1, 1, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(44) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(47) },
     // [48] id 49  blue_glow_sample_open  (200 g)
     ItemDef{ 90, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(48) },
     // [49] id 50  blue_glow_sample_sealed  (200 g)
     ItemDef{ 420, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(49) },
     // [50] id 51  blueprint_t1_folder  (20 g)
     ItemDef{ 46, 20, 600, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(50) },
     // [51] id 52  blueprint_t2_folder  (20 g)
     ItemDef{ 1450, 20, 220, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(51) },
     // [52] id 53  blueprint_t3_folder  (20 g)
     ItemDef{ 3500, 20, 120, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(52) },
     // [53] id 54  body_bag_roll  (150 g)
     ItemDef{ 58, 150, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(53) },
     // [54] id 55  boiled_slime_residue  (150 g)
     ItemDef{ 82, 150, 180, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(54) },
     // [55] id 56  boiler_water  (600 g)
     ItemDef{ 3, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 6, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 6, PropId(55) },
     // [56] id 57  book  (200 g)
     ItemDef{ 3, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(56) },
     // [57] id 58  borrowed_kitchen_key  (200 g)
     ItemDef{ 28, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(57) },
     // [58] id 59  bottle_empty  (300 g)
     ItemDef{ 2, 300, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(58) },
     // [59] id 60  bottled_voice  (150 g)
     ItemDef{ 250, 150, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(59) },
     // [60] id 61  braga_bucket  (200 g)
     ItemDef{ 95, 200, 120, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(60) },
     // [61] id 62  brass_knuckles  (400 g)
     ItemDef{ 90, 400, 100, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(93) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(61) },
     // [62] id 63  breach_charge  (2000 g)
     ItemDef{ 740, 2000, 45, 2, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(33) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(62) },
     // [63] id 64  bread  (400 g)
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 8, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 8, PropId(63) },
     // [64] id 65  brown_slime_cleanup_act  (15 g)
     ItemDef{ 18, 15, 260, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(64) },
     // [65] id 66  brt2_foam_projector  (4800 g)
     ItemDef{ 3100, 4800, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(65) },
     // [66] id 67  burn_gel  (120 g)
     ItemDef{ 46, 120, 750, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 55, PropId(82) },
+             17, {0, 0, 0, 0, 0}, 0, 55, PropId(66) },
     // [67] id 68  calm_brew  (600 g)
     ItemDef{ 18, 600, 800, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 35, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 35, PropId(67) },
     // [68] id 69  camera  (500 g)
     ItemDef{ 140, 500, 200, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(68) },
     // [69] id 70  canned  (400 g)
     ItemDef{ 10, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
@@ -300,47 +300,47 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     // [70] id 71  caravan_route  (15 g)
     ItemDef{ 65, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(70) },
     // [71] id 72  card_deck  (200 g)
     ItemDef{ 22, 200, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 12, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 12, PropId(71) },
     // [72] id 73  cardboard_stack  (200 g)
     ItemDef{ 3, 200, 1000, 20, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(72) },
     // [73] id 74  ceramic_shards_pack  (200 g)
     ItemDef{ 8, 200, 800, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(73) },
     // [74] id 75  chain  (1800 g)
     ItemDef{ 60, 1800, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(30) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(74) },
     // [75] id 76  chainsaw  (6000 g)
     ItemDef{ 3200, 6000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(94) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(75) },
     // [76] id 77  chalk  (25 g)
     ItemDef{ 6, 25, 900, 1, 180, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(76) },
     // [77] id 78  checkers_board  (200 g)
     ItemDef{ 30, 200, 440, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(77) },
     // [78] id 79  chernobog_cell_map  (15 g)
     ItemDef{ 2200, 15, 140, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 170, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 170, PropId(78) },
     // [79] id 80  chernobog_confiscation_act  (15 g)
     ItemDef{ 150, 15, 150, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(79) },
     // [80] id 81  chernobog_external_cell_index  (15 g)
     ItemDef{ 130, 15, 160, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(80) },
     // [81] id 82  chernobog_liquidator_memo  (15 g)
     ItemDef{ 160, 15, 150, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
@@ -348,1643 +348,2219 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     // [82] id 83  chernobog_redacted_central_note  (15 g)
     ItemDef{ 3200, 15, 110, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 215, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 215, PropId(82) },
     // [83] id 84  chernobog_witness_correction  (15 g)
     ItemDef{ 120, 15, 170, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(83) },
     // [84] id 85  chest_failsafe_charge  (1500 g)
     ItemDef{ 1650, 1500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(34) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(84) },
     // [85] id 86  child_map  (15 g)
     ItemDef{ 30, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(85) },
     // [86] id 87  chizh3_shotgun  (3300 g)
     ItemDef{ 980, 3300, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(86) },
     // [87] id 88  cigs  (20 g)
     ItemDef{ 5, 20, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(87) },
     // [88] id 89  circuit_board  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(88) },
     // [89] id 90  clean_health_cert  (20 g)
     ItemDef{ 35, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(89) },
     // [90] id 91  cleaning_kit  (1200 g)
     ItemDef{ 80, 1200, 1000, 1, 240, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(74) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(90) },
     // [91] id 92  cleanup_order_stub  (20 g)
     ItemDef{ 86, 20, 450, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(91) },
     // [92] id 93  cleanup_tongs  (900 g)
     ItemDef{ 160, 900, 350, 1, 32, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(29) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(92) },
     // [93] id 94  cloth_roll  (200 g)
     ItemDef{ 6, 200, 1000, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(93) },
     // [94] id 95  concentrate_bonus_coupon  (10 g)
     ItemDef{ 42, 10, 240, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(94) },
     // [95] id 96  concentrate_coupon  (10 g)
     ItemDef{ 3, 10, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(95) },
     // [96] id 97  concrete_breaker_grenade  (700 g)
     ItemDef{ 620, 700, 25, 4, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(35) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(96) },
     // [97] id 98  confiscation_tag  (20 g)
     ItemDef{ 50, 20, 350, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(97) },
     // [98] id 99  confiscation_warrant  (20 g)
     ItemDef{ 135, 20, 350, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(98) },
     // [99] id 100  conscripts_doublebarrel  (3100 g)
     ItemDef{ 900, 3100, 200, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(99) },
     // [100] id 101  container_key_label  (15 g)
     ItemDef{ 9, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(100) },
     // [101] id 102  contaminated_gloves  (150 g)
     ItemDef{ 8, 150, 0, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(83) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(101) },
     // [102] id 103  contaminated_sample_act  (20 g)
     ItemDef{ 58, 20, 240, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(102) },
     // [103] id 104  contaminated_swab  (150 g)
     ItemDef{ 5, 150, 450, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(103) },
     // [104] id 105  contraband_receipt_blank  (20 g)
     ItemDef{ 44, 20, 280, 5, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(104) },
     // [105] id 106  contraband_shocker_parts  (500 g)
     ItemDef{ 150, 500, 250, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(105) },
     // [106] id 107  corpse_number_tag  (20 g)
     ItemDef{ 38, 20, 350, 24, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(106) },
     // [107] id 108  cotton_wool  (200 g)
     ItemDef{ 6, 200, 900, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(107) },
     // [108] id 109  cracked_sample_jar  (200 g)
     ItemDef{ 3, 200, 500, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(108) },
     // [109] id 110  crowbar  (2500 g)
     ItemDef{ 100, 2500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(109) },
     // [110] id 111  cult_supply_list  (15 g)
     ItemDef{ 38, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(110) },
     // [111] id 112  deactivated_residue  (250 g)
     ItemDef{ 55, 250, 0, 255, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(111) },
     // [112] id 113  debt_settlement_receipt  (20 g)
     ItemDef{ 110, 20, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(112) },
     // [113] id 114  decon_completion_stamp  (20 g)
     ItemDef{ 55, 20, 320, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(113) },
     // [114] id 115  decon_fluid  (300 g)
     ItemDef{ 75, 300, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(114) },
     // [115] id 116  denunciation  (15 g)
     ItemDef{ 12, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(115) },
     // [116] id 117  dice_bone  (200 g)
     ItemDef{ 16, 200, 650, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(87) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(116) },
     // [117] id 118  diver_route_tag  (15 g)
     ItemDef{ 55, 15, 220, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(117) },
     // [118] id 119  domino_box  (200 g)
     ItemDef{ 24, 200, 480, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(118) },
     // [119] id 120  door_kit  (2500 g)
     ItemDef{ 400, 2500, 1000, 1, 1, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(44) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(119) },
     // [120] id 121  duct_tape  (200 g)
     ItemDef{ 8, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(120) },
     // [121] id 122  easter_egg  (400 g)
     ItemDef{ 20, 400, 0, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 50, PropId(71) },
+             17, {0, 0, 0, 0, 0}, 0, 50, PropId(121) },
     // [122] id 123  electrode_pack  (200 g)
     ItemDef{ 36, 200, 700, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(122) },
     // [123] id 124  elevator_access_order  (20 g)
     ItemDef{ 62, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(123) },
     // [124] id 125  elevator_override_form  (15 g)
     ItemDef{ 42, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(124) },
     // [125] id 126  emergency_roster  (15 g)
     ItemDef{ 18, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(125) },
     // [126] id 127  empty_roks_tank  (200 g)
     ItemDef{ 130, 200, 250, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(126) },
     // [127] id 128  empty_sample_jar  (200 g)
     ItemDef{ 12, 200, 650, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(127) },
     // [128] id 129  entrenching_spade  (1500 g)
     ItemDef{ 75, 1500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(27) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(128) },
     // [129] id 130  eralashnikov_auto  (4300 g)
     ItemDef{ 5200, 4300, 100, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(129) },
     // [130] id 131  experimental_concentrate  (400 g)
     ItemDef{ 34, 400, 220, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 95, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 95, PropId(130) },
     // [131] id 132  fake_pass  (20 g)
     ItemDef{ 45, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(131) },
     // [132] id 133  felt_door_pad  (200 g)
     ItemDef{ 18, 200, 800, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(132) },
     // [133] id 134  fibrous_capsule_cut  (150 g)
     ItemDef{ 145, 150, 200, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 135, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 135, PropId(133) },
     // [134] id 135  field_radio_battery  (500 g)
     ItemDef{ 38, 500, 750, 6, 120, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(134) },
     // [135] id 136  filter_canister  (200 g)
     ItemDef{ 55, 200, 600, 4, 50, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(73) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(135) },
     // [136] id 137  filter_layer  (200 g)
     ItemDef{ 16, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(136) },
     // [137] id 138  filter_receipt  (15 g)
     ItemDef{ 11, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(137) },
     // [138] id 139  filtered_water  (600 g)
     ItemDef{ 8, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 15, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 15, PropId(138) },
     // [139] id 140  fire_hook  (3000 g)
     ItemDef{ 120, 3000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 28, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 28, PropId(139) },
     // [140] id 141  flamethrower  (23000 g)
     ItemDef{ 6500, 23000, 40, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(140) },
     // [141] id 142  flashlight  (350 g)
     ItemDef{ 150, 350, 1000, 1, 300, 5,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(24) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(141) },
     // [142] id 143  foam_grenade_6p10  (650 g)
     ItemDef{ 480, 650, 45, 6, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(36) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(142) },
     // [143] id 144  foam_grenade_act  (20 g)
     ItemDef{ 72, 20, 180, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(143) },
     // [144] id 145  fog_detector  (600 g)
     ItemDef{ 220, 600, 1000, 1, 80, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(144) },
     // [145] id 146  forged_bank_debt_paper  (20 g)
     ItemDef{ 68, 20, 500, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(145) },
     // [146] id 147  forged_permit_slip  (20 g)
     ItemDef{ 32, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(146) },
     // [147] id 148  forged_quarantine_clearance  (20 g)
     ItemDef{ 36, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(147) },
     // [148] id 149  forged_raionsovet_pass  (20 g)
     ItemDef{ 75, 20, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(148) },
     // [149] id 150  forged_ration_card  (15 g)
     ItemDef{ 18, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(149) },
     // [150] id 151  forged_shelter_tally  (20 g)
     ItemDef{ 95, 20, 220, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(150) },
     // [151] id 152  forged_stamp_sheet  (20 g)
     ItemDef{ 70, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(151) },
     // [152] id 153  frozen_item_shard  (150 g)
     ItemDef{ 96, 150, 80, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(152) },
     // [153] id 154  frozen_slime_core  (150 g)
     ItemDef{ 180, 150, 80, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(153) },
     // [154] id 155  fuel_issue_stamp  (20 g)
     ItemDef{ 76, 20, 180, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(154) },
     // [155] id 156  fuse  (200 g)
     ItemDef{ 20, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(155) },
     // [156] id 157  g41_grenade_launcher  (14500 g)
     ItemDef{ 14500, 14500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(156) },
     // [157] id 158  gas_sample_ampoule  (150 g)
     ItemDef{ 165, 150, 160, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(157) },
     // [158] id 159  gasmask_filter  (280 g)
     ItemDef{ 185, 280, 260, 6, 90, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(73) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(158) },
     // [159] id 160  gauss  (15800 g)
     ItemDef{ 26000, 15800, 220, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(159) },
     // [160] id 161  gear  (200 g)
     ItemDef{ 9, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(160) },
     // [161] id 162  glass_ampoule_empty  (200 g)
     ItemDef{ 14, 200, 750, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(161) },
     // [162] id 163  glass_shard  (200 g)
     ItemDef{ 2, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 2, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 2, PropId(162) },
     // [163] id 164  govnyak_bad_batch  (200 g)
     ItemDef{ 13, 200, 1000, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(163) },
     // [164] id 165  govnyak_brick  (200 g)
     ItemDef{ 24, 200, 1000, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(164) },
     // [165] id 166  govnyak_courier_package  (200 g)
     ItemDef{ 1, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(95) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(165) },
     // [166] id 167  govnyak_roll  (200 g)
     ItemDef{ 7, 200, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(166) },
     // [167] id 168  govnyak_sample  (200 g)
     ItemDef{ 85, 200, 1000, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(167) },
     // [168] id 169  granit4u_belt_shotgun  (9400 g)
     ItemDef{ 220000, 9400, 12, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 215, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 215, PropId(168) },
     // [169] id 170  gravity_beam_emitter  (12500 g)
     ItemDef{ 500000, 12500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 255, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 255, PropId(169) },
     // [170] id 171  green_briquette  (400 g)
     ItemDef{ 6, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 30, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 30, PropId(170) },
     // [171] id 172  grenade  (600 g)
     ItemDef{ 160, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(10) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(171) },
     // [172] id 173  grey_briquette  (400 g)
     ItemDef{ 4, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 3, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 3, PropId(172) },
     // [173] id 174  grn420_gravizhernov  (16000 g)
     ItemDef{ 140000, 16000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 235, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 235, PropId(173) },
     // [174] id 175  gunstock  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(174) },
     // [175] id 176  gusl_index_fragment  (20 g)
     ItemDef{ 28, 20, 400, 5, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(175) },
     // [176] id 177  gusl_index_page  (20 g)
     ItemDef{ 1850, 20, 220, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(176) },
     // [177] id 178  hammer  (900 g)
     ItemDef{ 30, 900, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(28) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(177) },
     // [178] id 179  harpoon_gun  (4200 g)
     ItemDef{ 1250, 4200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(178) },
     // [179] id 180  hazard_shift_extension  (20 g)
     ItemDef{ 58, 20, 280, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(179) },
     // [180] id 181  heating_element  (500 g)
     ItemDef{ 38, 500, 550, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(180) },
     // [181] id 182  hermetic_tape  (200 g)
     ItemDef{ 26, 200, 750, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(181) },
     // [182] id 183  hermo_gasket  (200 g)
     ItemDef{ 60, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(182) },
     // [183] id 184  hermodoor_journal  (20 g)
     ItemDef{ 64, 20, 1000, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(183) },
     // [184] id 185  holy_water  (120 g)
     ItemDef{ 70, 120, 0, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 100, PropId(72) },
+             17, {0, 0, 0, 0, 0}, 0, 100, PropId(184) },
     // [185] id 186  homemade_9mm  (8 g)
     ItemDef{ 11, 8, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(185) },
     // [186] id 187  homemade_ammo_instruction  (20 g)
     ItemDef{ 90, 20, 300, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(186) },
     // [187] id 188  homemade_pistol  (700 g)
     ItemDef{ 350, 700, 550, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(187) },
     // [188] id 189  idol_chernobog  (200 g)
     ItemDef{ 200, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(96) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(188) },
     // [189] id 190  import_toiletpaper  (200 g)
     ItemDef{ 18, 200, 180, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(189) },
     // [190] id 191  infected_mushroom  (400 g)
     ItemDef{ 2, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 12, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 12, PropId(190) },
     // [191] id 192  ink_bottle  (200 g)
     ItemDef{ 8, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(191) },
     // [192] id 193  inspection_mirror  (200 g)
     ItemDef{ 22, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(192) },
     // [193] id 194  instant_coffee  (600 g)
     ItemDef{ 10, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 45, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 45, PropId(193) },
     // [194] id 195  iodine  (120 g)
     ItemDef{ 25, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 12, PropId(76) },
+             17, {0, 0, 0, 0, 0}, 0, 12, PropId(194) },
     // [195] id 196  ip4_gasmask  (900 g)
     ItemDef{ 520, 900, 80, 1, 90, 65535,
              u8(ItemCategory::Tool), FormRole::Sense,
-             kActionCount, {0, 0, 0, 0, 85}, 0, 110, PropId(83) },
+             kActionCount, {0, 0, 0, 0, 85}, 0, 110, PropId(195) },
     // [196] id 197  istotit_candle  (120 g)
     ItemDef{ 45, 120, 160, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 90, PropId(82) },
+             17, {0, 0, 0, 0, 0}, 0, 90, PropId(196) },
     // [197] id 198  jackhammer  (22000 g)
     ItemDef{ 1500, 22000, 1000, 1, 10, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(97) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(197) },
     // [198] id 199  junior_tech_case  (500 g)
     ItemDef{ 24, 500, 700, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(198) },
     // [199] id 200  karkarov_pistol  (900 g)
     ItemDef{ 320, 900, 280, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(199) },
     // [200] id 201  kasha  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 8, PropId(69) },
+             7, {0, 0, 0, 0, 0}, 0, 8, PropId(200) },
     // [201] id 202  key  (30 g)
     ItemDef{ 50, 30, 0, 1, 0, 65535,
              u8(ItemCategory::Key), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(201) },
     // [202] id 203  key_tutorial_apartment  (30 g)
     ItemDef{ 0, 30, 0, 1, 0, 65535,
              u8(ItemCategory::Key), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(202) },
     // [203] id 204  keyboard_unit  (500 g)
     ItemDef{ 32, 500, 600, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(203) },
     // [204] id 205  knife  (250 g)
     ItemDef{ 15, 250, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 12, PropId(25) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 12, PropId(204) },
     // [205] id 206  kompot  (600 g)
     ItemDef{ 5, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 8, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 8, PropId(205) },
     // [206] id 207  krona_battery  (500 g)
     ItemDef{ 18, 500, 800, 8, 300, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(206) },
     // [207] id 208  kulich  (400 g)
     ItemDef{ 40, 400, 0, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 60, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 60, PropId(207) },
     // [208] id 209  labor_shift_card  (20 g)
     ItemDef{ 24, 20, 550, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(208) },
     // [209] id 210  lamp_bulb  (200 g)
     ItemDef{ 12, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(2) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(209) },
     // [210] id 211  lice_shampoo  (200 g)
     ItemDef{ 26, 200, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(210) },
     // [211] id 212  lift_scheme  (15 g)
     ItemDef{ 1450, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(211) },
     // [212] id 213  lighter  (25 g)
     ItemDef{ 40, 25, 1500, 1, 100, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(87) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(212) },
     // [213] id 214  lime_bucket  (150 g)
     ItemDef{ 64, 150, 320, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(213) },
     // [214] id 215  liquidator_axe  (2000 g)
     ItemDef{ 420, 2000, 250, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(27) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(214) },
     // [215] id 216  liquidator_field_roster  (20 g)
     ItemDef{ 70, 20, 350, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(215) },
     // [216] id 217  liquidator_flashlamp  (900 g)
     ItemDef{ 620, 900, 280, 1, 240, 11,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(24) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(216) },
     // [217] id 218  liquidator_issue_card  (20 g)
     ItemDef{ 115, 20, 250, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(217) },
     // [218] id 219  liquidator_rake  (2400 g)
     ItemDef{ 135, 2400, 350, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(30) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(218) },
     // [219] id 220  liquidator_ration  (400 g)
     ItemDef{ 15, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 80, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 80, PropId(219) },
     // [220] id 221  liquidator_token  (200 g)
     ItemDef{ 80, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(87) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(220) },
     // [221] id 222  losyash_rifle  (4500 g)
     ItemDef{ 45000, 4500, 25, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 190, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 190, PropId(221) },
     // [222] id 223  machinegun  (13500 g)
     ItemDef{ 9500, 13500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 135, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 135, PropId(222) },
     // [223] id 224  magazine_part  (200 g)
     ItemDef{ 64, 200, 550, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(223) },
     // [224] id 225  mail_intercept_slip  (20 g)
     ItemDef{ 46, 20, 300, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(224) },
     // [225] id 226  makarov  (730 g)
     ItemDef{ 420, 730, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(225) },
     // [226] id 227  manometer  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(226) },
     // [227] id 228  market_weight_scale  (200 g)
     ItemDef{ 88, 200, 280, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(227) },
     // [228] id 229  maronary_shaving  (150 g)
     ItemDef{ 260, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 155, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 155, PropId(228) },
     // [229] id 230  meat_rune  (200 g)
     ItemDef{ 220, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(98) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(229) },
     // [230] id 231  metal_chair  (4500 g)
     ItemDef{ 22, 4500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(99) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(230) },
     // [231] id 232  metal_sheet  (200 g)
     ItemDef{ 22, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(231) },
     // [232] id 233  metal_water  (600 g)
     ItemDef{ 2, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 4, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 4, PropId(232) },
     // [233] id 234  metro_ticket  (15 g)
     ItemDef{ 25, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(233) },
     // [234] id 235  ministry_audit_forgery  (20 g)
     ItemDef{ 88, 20, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(234) },
     // [235] id 236  ministry_clean_stamp  (20 g)
     ItemDef{ 150, 20, 400, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(235) },
     // [236] id 237  missing_record_file  (65 g)
     ItemDef{ 95, 65, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(236) },
     // [237] id 238  moonshine_still_part  (200 g)
     ItemDef{ 125, 200, 180, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(237) },
     // [238] id 239  morphine_ampoule  (120 g)
     ItemDef{ 140, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 115, PropId(76) },
+             17, {0, 0, 0, 0, 0}, 0, 115, PropId(238) },
     // [239] id 240  moskvin_rifle  (4200 g)
     ItemDef{ 7500, 4200, 60, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(239) },
     // [240] id 241  mushroom_mass  (400 g)
     ItemDef{ 6, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 15, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 15, PropId(240) },
     // [241] id 242  mutant_tissue_sample  (150 g)
     ItemDef{ 115, 150, 0, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(241) },
     // [242] id 243  nagant  (800 g)
     ItemDef{ 720, 800, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(242) },
     // [243] id 244  nailgun  (3500 g)
     ItemDef{ 360, 3500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(243) },
     // [244] id 245  napalm_mix  (1500 g)
     ItemDef{ 120, 1500, 0, 3, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(244) },
     // [245] id 246  neighbor_complaint  (15 g)
     ItemDef{ 5, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(245) },
     // [246] id 247  nii_contraband_manifest  (20 g)
     ItemDef{ 140, 20, 160, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(246) },
     // [247] id 248  nii_forged_audit  (20 g)
     ItemDef{ 110, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(247) },
     // [248] id 249  nii_market_receipt  (15 g)
     ItemDef{ 95, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(248) },
     // [249] id 250  nii_sample_container  (20 g)
     ItemDef{ 65, 20, 240, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(73) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(249) },
     // [250] id 251  nii_sample_label  (20 g)
     ItemDef{ 35, 20, 450, 10, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(250) },
     // [251] id 252  noise_can  (200 g)
     ItemDef{ 12, 200, 700, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(69) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(251) },
     // [252] id 253  nosin_rifle  (4000 g)
     ItemDef{ 5000, 4000, 160, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(252) },
     // [253] id 254  note  (10 g)
     ItemDef{ 1, 10, 1000, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(253) },
     // [254] id 255  o15_multijet_flamer  (24000 g)
     ItemDef{ 15000, 24000, 12, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(254) },
     // [255] id 256  official_permit_slip  (20 g)
     ItemDef{ 48, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(255) },
     // [256] id 257  official_quarantine_clearance  (20 g)
     ItemDef{ 54, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(256) },
     // [257] id 258  ovb_search_warrant  (20 g)
     ItemDef{ 210, 20, 60, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(257) },
     // [258] id 259  overexposed_photo  (15 g)
     ItemDef{ 140, 15, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(258) },
     // [259] id 260  ozk_patch  (200 g)
     ItemDef{ 46, 200, 650, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(83) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(259) },
     // [260] id 261  p14_gasmask_receipt  (20 g)
     ItemDef{ 24, 20, 650, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(260) },
     // [261] id 262  p41_heavy_mg  (16500 g)
     ItemDef{ 16500, 16500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(261) },
     // [262] id 263  painkiller_pack  (120 g)
     ItemDef{ 36, 120, 900, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 40, PropId(70) },
+             17, {0, 0, 0, 0, 0}, 0, 40, PropId(262) },
     // [263] id 264  part_ticket  (20 g)
     ItemDef{ 160, 20, 80, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(263) },
     // [264] id 265  party_might_launcher  (10500 g)
     ItemDef{ 8000, 10500, 18, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(264) },
     // [265] id 266  party_portrait_pin  (200 g)
     ItemDef{ 22, 200, 550, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(87) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(265) },
     // [266] id 267  passport_stub  (20 g)
     ItemDef{ 45, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(266) },
     // [267] id 268  pbrog1_foam_launcher  (5500 g)
     ItemDef{ 820, 5500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(267) },
     // [268] id 269  pearl_barley  (400 g)
     ItemDef{ 7, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 14, PropId(69) },
+             7, {0, 0, 0, 0, 0}, 0, 14, PropId(268) },
     // [269] id 270  permanent_pass  (20 g)
     ItemDef{ 90, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(269) },
     // [270] id 271  permanganate_vial  (300 g)
     ItemDef{ 28, 300, 650, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 25, PropId(76) },
+             17, {0, 0, 0, 0, 0}, 0, 25, PropId(270) },
     // [271] id 272  personal_file_copy  (55 g)
     ItemDef{ 110, 55, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(271) },
     // [272] id 273  pills  (120 g)
     ItemDef{ 40, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 30, PropId(70) },
+             17, {0, 0, 0, 0, 0}, 0, 30, PropId(272) },
     // [273] id 274  pistol_grenade_launcher  (1800 g)
     ItemDef{ 5200, 1800, 35, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(273) },
     // [274] id 275  plasma  (14200 g)
     ItemDef{ 18500, 14200, 320, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 175, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 175, PropId(274) },
     // [275] id 276  plastic_sheet  (500 g)
     ItemDef{ 7, 500, 900, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(275) },
     // [276] id 277  pneumomail_capsule  (20 g)
     ItemDef{ 65, 20, 220, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(73) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(276) },
     // [277] id 278  portable_siren_key  (500 g)
     ItemDef{ 85, 500, 350, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(277) },
     // [278] id 279  post_samosbor_probe_kit  (150 g)
     ItemDef{ 280, 150, 120, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(74) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(278) },
     // [279] id 280  ppsh  (3630 g)
     ItemDef{ 1200, 3630, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(279) },
     // [280] id 281  pressed_sugar  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 20, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 20, PropId(280) },
     // [281] id 282  pressure_logbook  (80 g)
     ItemDef{ 34, 80, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(281) },
     // [282] id 283  protective_apron  (150 g)
     ItemDef{ 95, 150, 280, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(83) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(282) },
     // [283] id 284  protein_mold_cake  (400 g)
     ItemDef{ 12, 400, 550, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 18, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 18, PropId(283) },
     // [284] id 285  psi_beam  (0 g)
     ItemDef{ 45000, 0, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 205, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 205, PropId(284) },
     // [285] id 286  psi_brainburn  (0 g)
     ItemDef{ 52000, 0, 250, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 225, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 225, PropId(285) },
     // [286] id 287  psi_concrete_splinter  (0 g)
     ItemDef{ 14000, 0, 750, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(286) },
     // [287] id 288  psi_control  (0 g)
     ItemDef{ 64000, 0, 250, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 230, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 230, PropId(287) },
     // [288] id 289  psi_dust  (0 g)
     ItemDef{ 120, 0, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(288) },
     // [289] id 290  psi_madness  (0 g)
     ItemDef{ 18000, 0, 650, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 175, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 175, PropId(289) },
     // [290] id 291  psi_mark  (0 g)
     ItemDef{ 10000, 0, 800, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(290) },
     // [291] id 292  psi_meat_hook  (0 g)
     ItemDef{ 26000, 0, 450, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 190, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 190, PropId(291) },
     // [292] id 293  psi_order_seal  (0 g)
     ItemDef{ 24000, 0, 400, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(292) },
     // [293] id 294  psi_phase  (0 g)
     ItemDef{ 70000, 0, 200, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 240, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 240, PropId(293) },
     // [294] id 295  psi_possession  (0 g)
     ItemDef{ 76000, 0, 120, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 250, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 250, PropId(294) },
     // [295] id 296  psi_recall  (0 g)
     ItemDef{ 18000, 0, 650, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 170, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 170, PropId(295) },
     // [296] id 297  psi_rupture  (0 g)
     ItemDef{ 16000, 0, 700, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(296) },
     // [297] id 298  psi_shadow_lance  (0 g)
     ItemDef{ 24000, 0, 450, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(297) },
     // [298] id 299  psi_shield  (0 g)
     ItemDef{ 30000, 0, 300, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(298) },
     // [299] id 300  psi_siren_pulse  (0 g)
     ItemDef{ 32000, 0, 350, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 195, PropId(299) },
     // [300] id 301  psi_stabilizer  (140 g)
     ItemDef{ 620, 140, 120, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 170, PropId(32) },
+             17, {0, 0, 0, 0, 0}, 0, 170, PropId(300) },
     // [301] id 302  psi_storm  (0 g)
     ItemDef{ 36000, 0, 350, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 205, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 205, PropId(301) },
     // [302] id 303  psi_strike  (0 g)
     ItemDef{ 10000, 0, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(302) },
     // [303] id 304  psi_void_needle  (0 g)
     ItemDef{ 70000, 0, 150, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 235, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 235, PropId(303) },
     // [304] id 305  psychiatrist_referral  (15 g)
     ItemDef{ 18, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(304) },
     // [305] id 306  ptrs_liquidator  (23500 g)
     ItemDef{ 70000, 23500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 210, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 210, PropId(305) },
     // [306] id 307  pump_impeller  (200 g)
     ItemDef{ 76, 200, 350, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(306) },
     // [307] id 308  pump_passport  (15 g)
     ItemDef{ 40, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(307) },
     // [308] id 309  pushkin_shotgun  (3400 g)
     ItemDef{ 3200, 3400, 18, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 120, PropId(308) },
     // [309] id 310  quarantine_breach_notice  (20 g)
     ItemDef{ 66, 20, 280, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(309) },
     // [310] id 311  quarantine_medcard  (20 g)
     ItemDef{ 45, 20, 240, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(310) },
     // [311] id 312  radio  (800 g)
     ItemDef{ 180, 800, 1000, 1, 120, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(311) },
     // [312] id 313  radio_headset_liquidator  (400 g)
     ItemDef{ 260, 400, 180, 1, 90, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(312) },
     // [313] id 314  radio_jammer  (200 g)
     ItemDef{ 95, 200, 350, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(313) },
     // [314] id 315  rail_depot_pass  (20 g)
     ItemDef{ 95, 20, 140, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(314) },
     // [315] id 316  rail_signal_lamp  (500 g)
     ItemDef{ 95, 500, 250, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(12) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(315) },
     // [316] id 317  rail_spike_pack  (200 g)
     ItemDef{ 34, 200, 550, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(316) },
     // [317] id 318  rail_switch_handle  (200 g)
     ItemDef{ 120, 200, 200, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(317) },
     // [318] id 319  rail_switch_order  (20 g)
     ItemDef{ 110, 20, 120, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(318) },
     // [319] id 320  raionsovet_floor_pass  (20 g)
     ItemDef{ 95, 20, 800, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(319) },
     // [320] id 321  rake_bayonet  (900 g)
     ItemDef{ 240, 900, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(25) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(320) },
     // [321] id 322  ration_registry_extract  (20 g)
     ItemDef{ 26, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(321) },
     // [322] id 323  ration_stamp_pad  (20 g)
     ItemDef{ 24, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(322) },
     // [323] id 324  rawmeat  (400 g)
     ItemDef{ 1, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 5, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 5, PropId(323) },
     // [324] id 325  rb91_auto_shotgun  (3600 g)
     ItemDef{ 2400, 3600, 40, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(324) },
     // [325] id 326  rebar  (2000 g)
     ItemDef{ 80, 2000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 22, PropId(30) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 22, PropId(325) },
     // [326] id 327  record_exposure_notice  (15 g)
     ItemDef{ 80, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(326) },
     // [327] id 328  red_concentrate  (400 g)
     ItemDef{ 22, 400, 450, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 50, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 50, PropId(327) },
     // [328] id 329  red_mold_sample  (150 g)
     ItemDef{ 180, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(328) },
     // [329] id 330  relay_diagram  (15 g)
     ItemDef{ 1150, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(329) },
     // [330] id 331  resident_identity_stub  (20 g)
     ItemDef{ 32, 20, 800, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(330) },
     // [331] id 332  resident_trinket_box  (200 g)
     ItemDef{ 34, 200, 450, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(74) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(331) },
     // [332] id 333  rifle_bolt_pack  (420 g)
     ItemDef{ 240, 420, 0, 24, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(68) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(332) },
     // [333] id 334  rock_salt  (300 g)
     ItemDef{ 4, 300, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(333) },
     // [334] id 335  roks47_flamethrower  (23000 g)
     ItemDef{ 9000, 23000, 45, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(334) },
     // [335] id 336  roller_brush  (400 g)
     ItemDef{ 12, 400, 700, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(335) },
     // [336] id 337  rpl23_lmg  (11200 g)
     ItemDef{ 9200, 11200, 25, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(336) },
     // [337] id 338  rubber_club  (700 g)
     ItemDef{ 90, 700, 550, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(337) },
     // [338] id 339  rubber_door_wedge  (200 g)
     ItemDef{ 32, 200, 650, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(338) },
     // [339] id 340  rubber_strip  (200 g)
     ItemDef{ 10, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(339) },
     // [340] id 341  rubber_tube  (200 g)
     ItemDef{ 18, 200, 650, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(340) },
     // [341] id 342  ruble  (0 g)
     ItemDef{ 1, 0, 0, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 100, 0, PropId(87) },
+             kActionCount, {0, 0, 0, 0, 0}, 100, 0, PropId(341) },
     // [342] id 343  rusty_rake  (2200 g)
     ItemDef{ 18, 2200, 450, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(30) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(342) },
     // [343] id 344  samosbor_alarm_schedule  (20 g)
     ItemDef{ 52, 20, 300, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(343) },
     // [344] id 345  samosbor_tally  (50 g)
     ItemDef{ 28, 50, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(344) },
     // [345] id 346  sample_chain_form  (20 g)
     ItemDef{ 60, 20, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 85, PropId(345) },
     // [346] id 347  sample_cork_seal  (150 g)
     ItemDef{ 9, 150, 700, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(346) },
     // [347] id 348  sand_spoiled_ration  (400 g)
     ItemDef{ 0, 400, 0, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 5, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 5, PropId(347) },
     // [348] id 349  sanitary_kit  (120 g)
     ItemDef{ 90, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 65, PropId(74) },
+             17, {0, 0, 0, 0, 0}, 0, 65, PropId(348) },
     // [349] id 350  screen_unit  (500 g)
     ItemDef{ 44, 500, 450, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(349) },
     // [350] id 351  scrubbed_weapon_tag  (20 g)
     ItemDef{ 50, 20, 250, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(350) },
     // [351] id 352  seal_wax  (200 g)
     ItemDef{ 14, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(87) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(351) },
     // [352] id 353  sealant_tube  (200 g)
     ItemDef{ 20, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(82) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(352) },
     // [353] id 354  sealed_complaint  (15 g)
     ItemDef{ 16, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(353) },
     // [354] id 355  sealed_veretar_sand  (150 g)
     ItemDef{ 260, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(354) },
     // [355] id 356  shark_scale  (200 g)
     ItemDef{ 1000, 200, 30, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(100) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 110, PropId(355) },
     // [356] id 357  shelter_seat_card  (20 g)
     ItemDef{ 68, 20, 320, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(356) },
     // [357] id 358  shelter_seat_forgery  (20 g)
     ItemDef{ 46, 20, 200, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(357) },
     // [358] id 359  shelter_tally  (20 g)
     ItemDef{ 75, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(358) },
     // [359] id 360  shmk_disposable  (3000 g)
     ItemDef{ 520, 3000, 80, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(359) },
     // [360] id 361  shock_baton  (1400 g)
     ItemDef{ 360, 1400, 160, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(360) },
     // [361] id 362  shotgun  (3200 g)
     ItemDef{ 950, 3200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(361) },
     // [362] id 363  siren_energy  (600 g)
     ItemDef{ 14, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 40, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 40, PropId(362) },
     // [363] id 364  siren_instruction  (15 g)
     ItemDef{ 4, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(363) },
     // [364] id 365  siren_shard  (150 g)
     ItemDef{ 90, 150, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 135, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 135, PropId(364) },
     // [365] id 366  sledgehammer  (5000 g)
     ItemDef{ 260, 5000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(28) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(365) },
     // [366] id 367  sleeping_pills  (120 g)
     ItemDef{ 62, 120, 350, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             6, {0, 0, 0, 0, 0}, 0, 60, PropId(70) },
+             6, {0, 0, 0, 0, 0}, 0, 60, PropId(366) },
     // [367] id 368  slime_age_label_brown  (20 g)
     ItemDef{ 22, 20, 320, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(367) },
     // [368] id 369  slime_age_label_orange  (20 g)
     ItemDef{ 52, 20, 200, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(368) },
     // [369] id 370  slime_age_label_violet  (20 g)
     ItemDef{ 130, 20, 80, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 105, PropId(369) },
     // [370] id 371  slime_calcified_chip  (250 g)
     ItemDef{ 78, 250, 180, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 95, PropId(370) },
     // [371] id 372  slime_motor_node  (150 g)
     ItemDef{ 190, 150, 80, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(371) },
     // [372] id 373  slime_sample_black  (250 g)
     ItemDef{ 220, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 185, PropId(372) },
     // [373] id 374  slime_sample_blue  (250 g)
     ItemDef{ 170, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 145, PropId(373) },
     // [374] id 375  slime_sample_brown  (250 g)
     ItemDef{ 35, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 55, PropId(374) },
     // [375] id 376  slime_sample_contaminated  (200 g)
     ItemDef{ 75, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(375) },
     // [376] id 377  slime_sample_fake  (200 g)
     ItemDef{ 25, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(376) },
     // [377] id 378  slime_sample_green  (250 g)
     ItemDef{ 120, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(377) },
     // [378] id 379  slime_sample_red  (250 g)
     ItemDef{ 130, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(378) },
     // [379] id 380  slime_sample_seroburmaline  (250 g)
     ItemDef{ 360, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 230, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 230, PropId(379) },
     // [380] id 381  slime_sample_silver  (250 g)
     ItemDef{ 220, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 165, PropId(380) },
     // [381] id 382  slime_sample_silver_open  (250 g)
     ItemDef{ 45, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(381) },
     // [382] id 383  slime_sample_white  (250 g)
     ItemDef{ 180, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 175, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 175, PropId(382) },
     // [383] id 384  slime_scraper  (600 g)
     ItemDef{ 38, 600, 850, 1, 64, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(383) },
     // [384] id 385  slime_sense_node  (150 g)
     ItemDef{ 210, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 160, PropId(384) },
     // [385] id 386  slyoznev_pps41  (3000 g)
     ItemDef{ 1100, 3000, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(22) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(385) },
     // [386] id 387  smoke_candle_check  (200 g)
     ItemDef{ 34, 200, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(82) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(386) },
     // [387] id 388  soap_72  (200 g)
     ItemDef{ 7, 200, 900, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(387) },
     // [388] id 389  sound_emitter  (500 g)
     ItemDef{ 58, 500, 350, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(77) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(388) },
     // [389] id 390  soup_cube  (400 g)
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 5, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 5, PropId(389) },
     // [390] id 391  spore_print  (15 g)
     ItemDef{ 12, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(390) },
     // [391] id 392  spring  (200 g)
     ItemDef{ 7, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 8, PropId(391) },
     // [392] id 393  sterile_bandage  (120 g)
     ItemDef{ 32, 120, 700, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 35, PropId(75) },
+             17, {0, 0, 0, 0, 0}, 0, 35, PropId(392) },
     // [393] id 394  sterile_swab  (150 g)
     ItemDef{ 18, 150, 800, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(393) },
     // [394] id 395  stolen_archive_card  (20 g)
     ItemDef{ 60, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(394) },
     // [395] id 396  stolen_filter_pack  (200 g)
     ItemDef{ 120, 200, 350, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(73) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 80, PropId(395) },
     // [396] id 397  stolen_terminal_stamp  (20 g)
     ItemDef{ 155, 20, 160, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 90, PropId(396) },
     // [397] id 398  strange_clot  (200 g)
     ItemDef{ 500, 200, 130, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(397) },
     // [398] id 399  substrate_sack  (200 g)
     ItemDef{ 10, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(398) },
     // [399] id 400  sugar_pack  (400 g)
     ItemDef{ 8, 400, 800, 8, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 18, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 18, PropId(399) },
     // [400] id 401  syringe_empty  (200 g)
     ItemDef{ 18, 200, 700, 12, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(400) },
     // [401] id 402  tanev_svt40  (3850 g)
     ItemDef{ 60000, 3850, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 200, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 200, PropId(401) },
     // [402] id 403  tea  (600 g)
     ItemDef{ 3, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 5, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 5, PropId(402) },
     // [403] id 404  technical_spirit  (300 g)
     ItemDef{ 44, 300, 420, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(403) },
     // [404] id 405  temp_pass  (20 g)
     ItemDef{ 20, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(404) },
     // [405] id 406  terminal_order_receipt  (20 g)
     ItemDef{ 36, 20, 350, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(405) },
     // [406] id 407  toiletpaper  (200 g)
     ItemDef{ 4, 200, 1000, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 5, PropId(406) },
     // [407] id 408  tourniquet  (120 g)
     ItemDef{ 20, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 15, PropId(75) },
+             17, {0, 0, 0, 0, 0}, 0, 15, PropId(407) },
     // [408] id 409  toz_shotgun  (2800 g)
     ItemDef{ 1200, 2800, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(84) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(408) },
     // [409] id 410  track_diagram_scrap  (20 g)
     ItemDef{ 1650, 20, 180, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(409) },
     // [410] id 411  tracked_zhernov  (14000 g)
     ItemDef{ 5400, 14000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(101) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(410) },
     // [411] id 412  tt_pistol  (850 g)
     ItemDef{ 650, 850, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(411) },
     // [412] id 413  tut_cafe_key  (30 g)
     ItemDef{ 0, 30, 0, 1, 0, 65535,
              u8(ItemCategory::Key), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(412) },
     // [413] id 414  unpeople_detector  (700 g)
     ItemDef{ 300, 700, 1000, 1, 60, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(413) },
     // [414] id 415  unsigned_order  (15 g)
     ItemDef{ 22, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(414) },
     // [415] id 416  used_gasmask_filter  (150 g)
     ItemDef{ 6, 150, 0, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(73) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(415) },
     // [416] id 417  uv_spotlight  (1200 g)
     ItemDef{ 950, 1200, 120, 1, 36, 14,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(24) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(416) },
     // [417] id 418  vacuum  (6000 g)
     ItemDef{ 500, 6000, 1000, 1, 50, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(102) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(417) },
     // [418] id 419  valve_tag  (20 g)
     ItemDef{ 820, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 70, PropId(418) },
     // [419] id 420  veretar_sand  (150 g)
     ItemDef{ 160, 150, 140, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 150, PropId(419) },
     // [420] id 421  void_archive_warrant  (20 g)
     ItemDef{ 2800, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 220, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 220, PropId(420) },
     // [421] id 422  void_spike  (150 g)
     ItemDef{ 1500, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 235, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 235, PropId(421) },
     // [422] id 423  voluntary_receipt  (15 g)
     ItemDef{ 14, 15, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(422) },
     // [423] id 424  water  (600 g)
     ItemDef{ 2, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 3, PropId(72) },
+             8, {0, 0, 0, 0, 0}, 0, 3, PropId(423) },
     // [424] id 425  water_coupon  (10 g)
     ItemDef{ 2, 10, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 2, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 2, PropId(424) },
     // [425] id 426  water_filter_regulator  (200 g)
     ItemDef{ 82, 200, 300, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(49) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(425) },
     // [426] id 427  water_reservoir_quota  (10 g)
     ItemDef{ 34, 10, 280, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(426) },
     // [427] id 428  water_reservoir_sample  (150 g)
     ItemDef{ 38, 150, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(72) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(427) },
     // [428] id 429  weapon_blueprint_t2  (20 g)
     ItemDef{ 1950, 20, 180, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 125, PropId(428) },
     // [429] id 430  weapon_checkout_tag  (20 g)
     ItemDef{ 44, 20, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(429) },
     // [430] id 431  weapon_permit_forged  (20 g)
     ItemDef{ 58, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 60, PropId(430) },
     // [431] id 432  weapon_permit_signed  (20 g)
     ItemDef{ 95, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(431) },
     // [432] id 433  wet_rag_bundle  (90 g)
     ItemDef{ 4, 90, 1000, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(103) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(432) },
     // [433] id 434  wrench  (1100 g)
     ItemDef{ 35, 1100, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 18, PropId(29) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 18, PropId(433) },
     // [434] id 435  yeast_bread  (400 g)
     ItemDef{ 8, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 10, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 10, PropId(434) },
     // [435] id 436  zatychkin_pistol  (750 g)
     ItemDef{ 900, 750, 120, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(23) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(435) },
     // [436] id 437  zhek_seal  (200 g)
     ItemDef{ 120, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(436) },
     // [437] id 438  zhelemish_boiled  (120 g)
     ItemDef{ 16, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 18, PropId(71) },
+             17, {0, 0, 0, 0, 0}, 0, 18, PropId(437) },
     // [438] id 439  zhelemish_dried  (400 g)
     ItemDef{ 11, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 22, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 22, PropId(438) },
     // [439] id 440  zhelemish_raw  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 14, PropId(71) },
+             7, {0, 0, 0, 0, 0}, 0, 14, PropId(439) },
     // [440] id 441  zhelemish_sample_contaminated  (250 g)
     ItemDef{ 18, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(440) },
     // [441] id 442  zhelemish_sample_sealed  (250 g)
     ItemDef{ 240, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(441) },
     // [442] id 443  zinc_slime_bucket  (150 g)
     ItemDef{ 210, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(85) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 100, PropId(442) },
     // [443] id 444  ammo_vog_25  (250 g)
     ItemDef{ 140, 250, 0, 24, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(10) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 130, PropId(443) },
     // [444] id 445  ammo_foam_6p10  (620 g)
     ItemDef{ 340, 620, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(36) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 115, PropId(444) },
     // [445] id 446  pipe_wrench  (2800 g)
     ItemDef{ 130, 2800, 550, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 22, PropId(29) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 22, PropId(445) },
     // [446] id 447  sharpened_file  (320 g)
     ItemDef{ 40, 320, 650, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 18, PropId(25) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 18, PropId(446) },
     // [447] id 448  heavy_bolt_cutter  (3900 g)
     ItemDef{ 280, 3900, 320, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(26) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 65, PropId(447) },
     // [448] id 449  welding_slag_hammer  (1150 g)
     ItemDef{ 95, 1150, 500, 1, 0, 65535,
              u8(ItemCategory::Weapon), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(28) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(448) },
     // [449] id 450  voltage_tester  (90 g)
     ItemDef{ 65, 90, 700, 1, 120, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(449) },
     // [450] id 451  soldering_iron  (420 g)
     ItemDef{ 145, 420, 420, 1, 90, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(86) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 40, PropId(450) },
     // [451] id 452  pipe_cutter_manual  (1350 g)
     ItemDef{ 190, 1350, 380, 1, 85, 65535,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(29) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(451) },
     // [452] id 453  bunker_hand_lantern  (950 g)
     ItemDef{ 290, 950, 280, 1, 180, 9,
              u8(ItemCategory::Tool), FormRole::Grasp,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(24) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 75, PropId(452) },
     // [453] id 454  insulated_gloves  (320 g)
     ItemDef{ 78, 320, 520, 2, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(83) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(453) },
     // [454] id 455  copper_wire_coil  (380 g)
     ItemDef{ 26, 380, 850, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(454) },
     // [455] id 456  ceramic_fuse_pack  (260 g)
     ItemDef{ 42, 260, 680, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(70) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 25, PropId(455) },
     // [456] id 457  magnetic_starter_coil  (650 g)
     ItemDef{ 88, 650, 360, 3, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(78) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 50, PropId(456) },
     // [457] id 458  plumbing_tow_hank  (150 g)
     ItemDef{ 14, 150, 900, 8, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 12, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 12, PropId(457) },
     // [458] id 459  graphited_grease_tin  (350 g)
     ItemDef{ 32, 350, 720, 6, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(69) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 30, PropId(458) },
     // [459] id 460  epoxy_resin_kit  (320 g)
     ItemDef{ 56, 320, 500, 4, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(74) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(459) },
     // [460] id 461  condensed_milk_can  (420 g)
     ItemDef{ 24, 420, 480, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 30, PropId(69) },
+             7, {0, 0, 0, 0, 0}, 0, 30, PropId(460) },
     // [461] id 462  army_rusk_pack  (300 g)
     ItemDef{ 9, 300, 850, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 28, PropId(70) },
+             7, {0, 0, 0, 0, 0}, 0, 28, PropId(461) },
     // [462] id 463  pickled_sprats_can  (340 g)
     ItemDef{ 14, 340, 780, 255, 0, 65535,
              u8(ItemCategory::Food), FormRole::Count,
-             7, {0, 0, 0, 0, 0}, 0, 20, PropId(69) },
+             7, {0, 0, 0, 0, 0}, 0, 20, PropId(462) },
     // [463] id 464  chicory_thermos  (750 g)
     ItemDef{ 19, 750, 620, 255, 0, 65535,
              u8(ItemCategory::Drink), FormRole::Count,
-             8, {0, 0, 0, 0, 0}, 0, 22, PropId(73) },
+             8, {0, 0, 0, 0, 0}, 0, 22, PropId(463) },
     // [464] id 465  ai2_medkit  (180 g)
     ItemDef{ 125, 180, 340, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 85, PropId(74) },
+             17, {0, 0, 0, 0, 0}, 0, 85, PropId(464) },
     // [465] id 466  ammonia_ampoules  (90 g)
     ItemDef{ 32, 90, 650, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 35, PropId(76) },
+             17, {0, 0, 0, 0, 0}, 0, 35, PropId(465) },
     // [466] id 467  zelenka_vial  (80 g)
     ItemDef{ 18, 80, 820, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 10, PropId(76) },
+             17, {0, 0, 0, 0, 0}, 0, 10, PropId(466) },
     // [467] id 468  activated_charcoal_pack  (70 g)
     ItemDef{ 22, 70, 760, 255, 0, 65535,
              u8(ItemCategory::Medicine), FormRole::Count,
-             17, {0, 0, 0, 0, 0}, 0, 20, PropId(70) },
+             17, {0, 0, 0, 0, 0}, 0, 20, PropId(467) },
     // [468] id 469  electrician_manual  (25 g)
     ItemDef{ 48, 25, 320, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(468) },
     // [469] id 470  plumber_manual  (25 g)
     ItemDef{ 46, 25, 340, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 35, PropId(469) },
     // [470] id 471  feldsher_handbook  (25 g)
     ItemDef{ 62, 25, 280, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(80) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 45, PropId(470) },
     // [471] id 472  note_khrushi_stair_stash  (15 g)
     ItemDef{ 380, 15, 460, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(471) },
     // [472] id 473  note_boiler_valve_sabotage  (15 g)
     ItemDef{ 850, 15, 420, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(472) },
     // [473] id 474  note_archive_missing_shift  (15 g)
     ItemDef{ 1950, 15, 400, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(473) },
     // [474] id 475  note_collector_acid_bypass  (15 g)
     ItemDef{ 1050, 15, 410, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(474) },
     // [475] id 476  note_hydro_quarantine_order  (15 g)
     ItemDef{ 1150, 15, 400, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(475) },
     // [476] id 477  note_infirmary_box2  (15 g)
     ItemDef{ 1250, 15, 410, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(476) },
     // [477] id 478  note_substation_arc_log  (15 g)
     ItemDef{ 1650, 15, 390, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(477) },
     // [478] id 479  note_depot_dead_drop  (15 g)
     ItemDef{ 900, 15, 410, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(478) },
     // [479] id 480  note_padic_cult_chalk  (15 g)
     ItemDef{ 420, 15, 440, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(479) },
     // [480] id 481  note_blame_relay_cipher  (20 g)
     ItemDef{ 2650, 20, 380, 1, 0, 65535,
              u8(ItemCategory::Note), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(81) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(480) },
     // [481] id 482  seam_heart_clamp  (1400 g)
     ItemDef{ 1800, 1400, 45, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Core,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 220, PropId(98) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 220, PropId(481) },
     // [482] id 483  veretar_lens  (450 g)
     ItemDef{ 2200, 450, 40, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Sense,
-             kActionCount, {0, 0, 0, -30, 0}, 0, 230, PropId(78) },
+             kActionCount, {0, 0, 0, -30, 0}, 0, 230, PropId(482) },
     // [483] id 484  copper_anchor_belt  (6500 g)
     ItemDef{ 2400, 6500, 40, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Core,
-             kActionCount, {0, 85, 0, 0, 40}, 0, 225, PropId(91) },
+             kActionCount, {0, 85, 0, 0, 40}, 0, 225, PropId(483) },
     // [484] id 485  bit_mechanics  (1 g)
     ItemDef{ 8, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 10, PropId(484) },
     // [485] id 486  bit_electronics  (1 g)
     ItemDef{ 20, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(485) },
     // [486] id 487  bit_consumables  (1 g)
     ItemDef{ 2, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(75) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 3, PropId(486) },
     // [487] id 488  bit_bio  (1 g)
     ItemDef{ 5, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(88) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(487) },
     // [488] id 489  bit_chemical  (1 g)
     ItemDef{ 7, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(76) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 20, PropId(488) },
     // [489] id 490  bit_metal  (1 g)
     ItemDef{ 10, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(79) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 15, PropId(489) },
     // [490] id 491  bit_psimatter  (1 g)
     ItemDef{ 11, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 140, PropId(490) },
     // [491] id 492  bit_metamatter  (1 g)
     ItemDef{ 18, 1, 1000, 65535, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
-             kActionCount, {0, 0, 0, 0, 0}, 0, 215, PropId(32) },
+             kActionCount, {0, 0, 0, 0, 0}, 0, 215, PropId(491) },
+    // [492] id 493  terminal  (45000 g)
+    ItemDef{ 0, 45000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(492) },
+    // [493] id 494  electrical_shield  (25000 g)
+    ItemDef{ 0, 25000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(493) },
+    // [494] id 495  bare_bulb  (300 g)
+    ItemDef{ 0, 300, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(494) },
+    // [495] id 496  flood_lamp  (6000 g)
+    ItemDef{ 0, 6000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(495) },
+    // [496] id 497  padic_stair_bulb  (300 g)
+    ItemDef{ 0, 300, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(496) },
+    // [497] id 498  kitchen_stove  (80000 g)
+    ItemDef{ 0, 80000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(497) },
+    // [498] id 499  kitchen_table  (25000 g)
+    ItemDef{ 0, 25000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(498) },
+    // [499] id 500  toilet_pan  (35000 g)
+    ItemDef{ 0, 35000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(499) },
+    // [500] id 501  bed_cot  (40000 g)
+    ItemDef{ 0, 40000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(500) },
+    // [501] id 502  supply_crate  (30000 g)
+    ItemDef{ 0, 30000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(501) },
+    // [502] id 503  fuel_barrel  (170000 g)
+    ItemDef{ 0, 170000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(502) },
+    // [503] id 504  street_lamp  (2000 g)
+    ItemDef{ 0, 2000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(503) },
+    // [504] id 505  lift_button  (800 g)
+    ItemDef{ 0, 800, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(504) },
+    // [505] id 506  lift_panel  (2500 g)
+    ItemDef{ 0, 2500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(505) },
+    // [506] id 507  workbench  (120000 g)
+    ItemDef{ 0, 120000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(506) },
+    // [507] id 508  lathe  (300000 g)
+    ItemDef{ 0, 300000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(507) },
+    // [508] id 509  lab_bench  (90000 g)
+    ItemDef{ 0, 90000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(508) },
+    // [509] id 510  sofa  (60000 g)
+    ItemDef{ 0, 60000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(509) },
+    // [510] id 511  sink  (20000 g)
+    ItemDef{ 0, 20000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(510) },
+    // [511] id 512  acid_barrel  (276000 g)
+    ItemDef{ 0, 276000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(511) },
+    // [512] id 513  blood_blob  (40000 g)
+    ItemDef{ 0, 40000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(512) },
+    // [513] id 514  bundle  (1000 g)
+    ItemDef{ 0, 1000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(513) },
+    // [514] id 515  psi_clot  (100 g)
+    ItemDef{ 0, 100, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(514) },
+    // [515] id 516  gas_cylinder  (60000 g)
+    ItemDef{ 0, 60000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(515) },
+    // [516] id 517  acid_canister  (27000 g)
+    ItemDef{ 0, 27000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(516) },
+    // [517] id 518  fuel_canister  (20000 g)
+    ItemDef{ 0, 20000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(517) },
+    // [518] id 519  napalm_canister  (22000 g)
+    ItemDef{ 0, 22000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(518) },
+    // [519] id 520  toxic_canister  (12000 g)
+    ItemDef{ 0, 12000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(519) },
+    // [520] id 521  water_barrel  (210000 g)
+    ItemDef{ 0, 210000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(520) },
+    // [521] id 522  steel_ball  (96000 g)
+    ItemDef{ 0, 96000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(521) },
+    // [522] id 523  wood_box  (25000 g)
+    ItemDef{ 0, 25000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(522) },
+    // [523] id 524  radiator  (65000 g)
+    ItemDef{ 0, 65000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(523) },
+    // [524] id 525  drinking_fountain  (45000 g)
+    ItemDef{ 0, 45000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(524) },
+    // [525] id 526  bench  (32000 g)
+    ItemDef{ 0, 32000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(525) },
+    // [526] id 527  medicine_cabinet  (18000 g)
+    ItemDef{ 0, 18000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(526) },
+    // [527] id 528  water_valve  (8000 g)
+    ItemDef{ 0, 8000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(527) },
+    // [528] id 529  notice_board  (15000 g)
+    ItemDef{ 0, 15000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(528) },
+    // [529] id 530  loaf  (400 g)
+    ItemDef{ 0, 400, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(529) },
+    // [530] id 531  tin_can  (400 g)
+    ItemDef{ 0, 400, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(530) },
+    // [531] id 532  briquette  (400 g)
+    ItemDef{ 0, 400, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(531) },
+    // [532] id 533  bottle  (600 g)
+    ItemDef{ 0, 600, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(532) },
+    // [533] id 534  vial  (60 g)
+    ItemDef{ 0, 60, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(533) },
+    // [534] id 535  pill_pack  (120 g)
+    ItemDef{ 0, 120, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(534) },
+    // [535] id 536  bandage_roll  (120 g)
+    ItemDef{ 0, 120, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(535) },
+    // [536] id 537  medkit  (180 g)
+    ItemDef{ 0, 180, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(536) },
+    // [537] id 538  ammo_pack  (45 g)
+    ItemDef{ 0, 45, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(537) },
+    // [538] id 539  paper_sheet  (20 g)
+    ItemDef{ 0, 20, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(538) },
+    // [539] id 540  book_block  (200 g)
+    ItemDef{ 0, 200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(539) },
+    // [540] id 541  key_small  (30 g)
+    ItemDef{ 0, 30, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(540) },
+    // [541] id 542  armor_vest  (8000 g)
+    ItemDef{ 0, 8000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(541) },
+    // [542] id 543  meat_lump  (400 g)
+    ItemDef{ 0, 400, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(542) },
+    // [543] id 544  device_box  (600 g)
+    ItemDef{ 0, 600, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(543) },
+    // [544] id 545  jar  (200 g)
+    ItemDef{ 0, 200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(544) },
+    // [545] id 546  bucket  (1500 g)
+    ItemDef{ 0, 1500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(545) },
+    // [546] id 547  ammo_box  (1500 g)
+    ItemDef{ 0, 1500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(546) },
+    // [547] id 548  food_can  (400 g)
+    ItemDef{ 0, 400, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(547) },
+    // [548] id 549  ration_pack  (350 g)
+    ItemDef{ 0, 350, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(548) },
+    // [549] id 550  bread_loaf  (400 g)
+    ItemDef{ 0, 400, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(549) },
+    // [550] id 551  glass_bottle  (600 g)
+    ItemDef{ 0, 600, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(550) },
+    // [551] id 552  thermos  (750 g)
+    ItemDef{ 0, 750, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(551) },
+    // [552] id 553  medkit_box  (180 g)
+    ItemDef{ 0, 180, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(552) },
+    // [553] id 554  tape_roll  (150 g)
+    ItemDef{ 0, 150, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(553) },
+    // [554] id 555  lab_vial  (180 g)
+    ItemDef{ 0, 180, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(554) },
+    // [555] id 556  field_radio  (800 g)
+    ItemDef{ 0, 800, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(555) },
+    // [556] id 557  dosimeter  (650 g)
+    ItemDef{ 0, 650, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(556) },
+    // [557] id 558  dossier_folder  (180 g)
+    ItemDef{ 0, 180, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(557) },
+    // [558] id 559  paper_doc  (40 g)
+    ItemDef{ 0, 40, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(558) },
+    // [559] id 560  spray_can  (350 g)
+    ItemDef{ 0, 350, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(559) },
+    // [560] id 561  gasmask  (900 g)
+    ItemDef{ 0, 900, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(560) },
+    // [561] id 562  bolt_rifle  (4100 g)
+    ItemDef{ 0, 4100, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(561) },
+    // [562] id 563  oil_tin  (1200 g)
+    ItemDef{ 0, 1200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(562) },
+    // [563] id 564  hand_tool  (200 g)
+    ItemDef{ 0, 200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(563) },
+    // [564] id 565  vintage_lighter  (60 g)
+    ItemDef{ 0, 60, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(564) },
+    // [565] id 566  reagent_sack  (300 g)
+    ItemDef{ 0, 300, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(565) },
+    // [566] id 567  trophy_cup  (800 g)
+    ItemDef{ 0, 800, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(566) },
+    // [567] id 568  armor_vest_6b2  (6000 g)
+    ItemDef{ 0, 6000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(567) },
+    // [568] id 569  sealed_package  (200 g)
+    ItemDef{ 0, 200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(568) },
+    // [569] id 570  stone_idol  (3500 g)
+    ItemDef{ 0, 3500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(569) },
+    // [570] id 571  vacuum_cleaner  (6000 g)
+    ItemDef{ 0, 6000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(570) },
+    // [571] id 572  wet_rag  (200 g)
+    ItemDef{ 0, 200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(571) },
+    // [572] id 573  boiler_unit  (480000 g)
+    ItemDef{ 0, 480000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(572) },
+    // [573] id 574  power_transformer  (520000 g)
+    ItemDef{ 0, 520000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(573) },
+    // [574] id 575  autoclave  (160000 g)
+    ItemDef{ 0, 160000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(574) },
+    // [575] id 576  mine_cart  (240000 g)
+    ItemDef{ 0, 240000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(575) },
+    // [576] id 577  cable_drum  (110000 g)
+    ItemDef{ 0, 110000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(576) },
+    // [577] id 578  hospital_gurney  (48000 g)
+    ItemDef{ 0, 48000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(577) },
+    // [578] id 579  sign_danger_6000v  (2500 g)
+    ItemDef{ 0, 2500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(578) },
+    // [579] id 580  sign_quarantine  (2500 g)
+    ItemDef{ 0, 2500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(579) },
+    // [580] id 581  sign_high_voltage  (4500 g)
+    ItemDef{ 0, 4500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(580) },
+    // [581] id 582  sign_lift_shaft  (4500 g)
+    ItemDef{ 0, 4500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(581) },
+    // [582] id 583  sign_infirmary_quarantine  (4500 g)
+    ItemDef{ 0, 4500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(582) },
+    // [583] id 584  sign_boiler_steam  (4500 g)
+    ItemDef{ 0, 4500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(583) },
+    // [584] id 585  sign_biohazard  (4500 g)
+    ItemDef{ 0, 4500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(584) },
+    // [585] id 586  sign_metro_shelter  (4500 g)
+    ItemDef{ 0, 4500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(585) },
+    // [586] id 587  wood_ball  (36000 g)
+    ItemDef{ 0, 36000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(586) },
+    // [587] id 588  heavy_box  (165000 g)
+    ItemDef{ 0, 165000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(587) },
+    // [588] id 589  cash_register  (48000 g)
+    ItemDef{ 0, 48000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(588) },
+    // [589] id 590  military_locker_prop  (85000 g)
+    ItemDef{ 0, 85000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(589) },
+    // [590] id 591  ecm_rack  (320000 g)
+    ItemDef{ 0, 320000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(590) },
+    // [591] id 592  office_desk  (42000 g)
+    ItemDef{ 0, 42000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(591) },
+    // [592] id 593  bullet_9mm  (8 g)
+    ItemDef{ 0, 8, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(592) },
+    // [593] id 594  bullet_762tt  (11 g)
+    ItemDef{ 0, 11, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(593) },
+    // [594] id 595  bullet_nagant  (12 g)
+    ItemDef{ 0, 12, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(594) },
+    // [595] id 596  bullet_762  (16 g)
+    ItemDef{ 0, 16, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(595) },
+    // [596] id 597  bullet_belt  (30 g)
+    ItemDef{ 0, 30, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(596) },
+    // [597] id 598  rifle_bolt  (420 g)
+    ItemDef{ 0, 420, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(597) },
+    // [598] id 599  harpoon  (480 g)
+    ItemDef{ 0, 480, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(598) },
+    // [599] id 600  buckshot  (6 g)
+    ItemDef{ 0, 6, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(599) },
+    // [600] id 601  buckshot_fine  (5 g)
+    ItemDef{ 0, 5, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(600) },
+    // [601] id 602  shot_pellet  (4 g)
+    ItemDef{ 0, 4, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(601) },
+    // [602] id 603  buckshot_coarse  (8 g)
+    ItemDef{ 0, 8, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(602) },
+    // [603] id 604  nail  (6 g)
+    ItemDef{ 0, 6, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(603) },
+    // [604] id 605  energy_bolt  (160 g)
+    ItemDef{ 0, 160, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(604) },
+    // [605] id 606  fuel_spurt  (600 g)
+    ItemDef{ 0, 600, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(605) },
+    // [606] id 607  fuel_jet  (1200 g)
+    ItemDef{ 0, 1200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(606) },
+    // [607] id 608  napalm_spurt  (750 g)
+    ItemDef{ 0, 750, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(607) },
+    // [608] id 609  napalm_drop  (500 g)
+    ItemDef{ 0, 500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(608) },
+    // [609] id 610  fuel_drop  (150 g)
+    ItemDef{ 0, 150, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(609) },
+    // [610] id 611  energy_spark  (80 g)
+    ItemDef{ 0, 80, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(610) },
+    // [611] id 612  vog_shell  (250 g)
+    ItemDef{ 0, 250, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(611) },
+    // [612] id 613  foam_glob  (207 g)
+    ItemDef{ 0, 207, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(612) },
+    // [613] id 614  foam_slug  (620 g)
+    ItemDef{ 0, 620, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(613) },
+    // [614] id 615  eye_shot  (1500 g)
+    ItemDef{ 0, 1500, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(614) },
+    // [615] id 616  idol_shot  (1775 g)
+    ItemDef{ 0, 1775, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(615) },
+    // [616] id 617  jirnyak_shot  (7822 g)
+    ItemDef{ 0, 7822, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(616) },
+    // [617] id 618  herald_shot  (3951 g)
+    ItemDef{ 0, 3951, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(617) },
+    // [618] id 619  creator_shot  (3967 g)
+    ItemDef{ 0, 3967, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(618) },
+    // [619] id 620  robot_shot  (1124 g)
+    ItemDef{ 0, 1124, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(619) },
+    // [620] id 621  paragraph_shot  (2215 g)
+    ItemDef{ 0, 2215, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(620) },
+    // [621] id 622  lampoglaz_shot  (769 g)
+    ItemDef{ 0, 769, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(621) },
+    // [622] id 623  chernosliz_shot  (1200 g)
+    ItemDef{ 0, 1200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(622) },
+    // [623] id 624  paupsina_web  (10 g)
+    ItemDef{ 0, 10, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(623) },
+    // [624] id 625  kantselyarskiy_idol_shot  (2200 g)
+    ItemDef{ 0, 2200, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(624) },
+    // [625] id 626  chervie_avatar_shot  (3125 g)
+    ItemDef{ 0, 3125, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(625) },
+    // [626] id 627  trubnyy_avtomat_shot  (1067 g)
+    ItemDef{ 0, 1067, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(626) },
+    // [627] id 628  air_compressor  (135000 g)
+    ItemDef{ 0, 135000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(627) },
+    // [628] id 629  airlock_console  (180000 g)
+    ItemDef{ 0, 180000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(628) },
+    // [629] id 630  archive_shelf  (95000 g)
+    ItemDef{ 0, 95000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(629) },
+    // [630] id 631  boiler_control_cabinet  (160000 g)
+    ItemDef{ 0, 160000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(630) },
+    // [631] id 632  diesel_generator  (640000 g)
+    ItemDef{ 0, 640000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(631) },
+    // [632] id 633  exhaust_fan  (42000 g)
+    ItemDef{ 0, 42000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(632) },
+    // [633] id 634  filing_cabinet  (75000 g)
+    ItemDef{ 0, 75000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(633) },
+    // [634] id 635  hand_truck  (24000 g)
+    ItemDef{ 0, 24000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(634) },
+    // [635] id 636  welding_unit  (145000 g)
+    ItemDef{ 0, 145000, 0, 1, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0}, 0, 0, PropId(635) },
 }};
 
 const std::array<const char*, kItemCount> kItemNames = {{
@@ -2480,6 +3056,150 @@ const std::array<const char*, kItemCount> kItemNames = {{
     "Металлолом",
     "Пси-осадок",
     "Метаматерия",
+    "Терминал",
+    "Электрощиток",
+    "Лампочка Ильича",
+    "Прожектор",
+    "Лампочка падика",
+    "Плита",
+    "Стол",
+    "Унитаз",
+    "Койка",
+    "Ящик",
+    "Бочка с горючим",
+    "Уличный фонарь",
+    "Кнопка лифта",
+    "Панель лифта",
+    "Верстак",
+    "Станок",
+    "Лабстол",
+    "Диван",
+    "Раковина",
+    "Бочка с кислотой",
+    "Кровавый сгусток",
+    "Свёрток",
+    "Сгусток",
+    "Газовый баллон",
+    "Канистра с кислотой",
+    "Канистра с горючим",
+    "Канистра с напалмом",
+    "Баллон с хлором",
+    "Бочка с водой",
+    "Стальной шар",
+    "Деревянный короб",
+    "Батарея отопления",
+    "Питьевой фонтанчик",
+    "Скамья",
+    "Аптечный шкафчик",
+    "Вентиль водопровода",
+    "Доска объявлений",
+    "Буханка",
+    "Консервная банка",
+    "Брикет",
+    "Бутылка",
+    "Флакон",
+    "Пачка",
+    "Рулон",
+    "Аптечка",
+    "Пачка патронов",
+    "Лист бумаги",
+    "Книга",
+    "Ключ",
+    "Бронежилет",
+    "Кусок мяса",
+    "Прибор",
+    "Банка",
+    "Ведро",
+    "Коробка патронов",
+    "Консервная банка",
+    "Паёк-брикет",
+    "Буханка хлеба",
+    "Стеклянная бутылка",
+    "Термос",
+    "Аптечка АИ-2",
+    "Моток бинта",
+    "Лабораторный флакон",
+    "Полевая рация",
+    "Стрелочный прибор",
+    "Папка документов",
+    "Служебный бланк",
+    "Аэрозольный баллончик",
+    "Противогаз",
+    "Винтовка 7.62",
+    "Малая канистра",
+    "Ручной инструмент",
+    "Зажигалка",
+    "Мешок реагента",
+    "Кубок арены",
+    "Бронежилет 6Б2",
+    "Опечатанный пакет",
+    "Каменный идол",
+    "Пылесос",
+    "Мокрые тряпки",
+    "Котёл-горелка КВ-ГМ",
+    "Силовой трансформатор",
+    "Автоклав",
+    "Вагонетка",
+    "Кабельный барабан",
+    "Больничная каталка",
+    "Знак ОПАСНО 6000В",
+    "Знак КАРАНТИН",
+    "Табличка ОПАСНО 6000В",
+    "Табличка ГЕРМОШЛЮЗ ЛИФТ",
+    "Табличка КАРАНТИН САНЧАСТЬ",
+    "Табличка КОТЕЛЬНАЯ ПАР",
+    "Табличка УБОЙНЫЙ ЦЕХ",
+    "Табличка СТАНЦИЯ МЕТРО",
+    "Деревянный шар",
+    "Тяжёлый короб",
+    "Кассовый аппарат Ока",
+    "Оружейный шкаф ОВБ",
+    "Стойка ЕС-1045",
+    "Письменный стол",
+    "Пуля 9 мм",
+    "Пуля 7,62 ТТ",
+    "Пуля нагана",
+    "Пуля 7,62",
+    "Пуля ленты",
+    "Болт",
+    "Гарпун",
+    "Картечь",
+    "Картечь мелкая",
+    "Дробь",
+    "Картечь крупная",
+    "Гвоздь",
+    "Сгусток",
+    "Плевок горючего",
+    "Струя горючего",
+    "Плевок напалма",
+    "Капля напалма",
+    "Капля горючего",
+    "Искра сгустка",
+    "Выстрел ВОГ",
+    "Сгусток пены",
+    "Ком пены",
+    "Снаряд: Глаз",
+    "Снаряд: Идол",
+    "Снаряд: Жирняк",
+    "Снаряд: Вестник",
+    "Снаряд: Творец",
+    "Снаряд: Робот",
+    "Снаряд: Параграф",
+    "Снаряд: Лампоглаз",
+    "Снаряд: Чернослиз",
+    "Снаряд: Паупсина",
+    "Снаряд: Канцелярский идол",
+    "Снаряд: Червие",
+    "Снаряд: Трубный автомат",
+    "Компрессор СО-7Б",
+    "Пульт гермошлюза",
+    "Архивный стеллаж",
+    "Щит управления котлом",
+    "Дизель-генератор",
+    "Вытяжной вентилятор ВО-06",
+    "Картотека ОВБ",
+    "Грузовая тележка",
+    "Сварочный пост",
 }};
 
 const std::array<const char*, kItemCount> kItemDescs = {{
@@ -2975,6 +3695,150 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Рубленая сталь, латунь и жесть мелкими кусками. Завод принимает его на вес, верстак — по счёту.",
     "Тёмная крупа со дна тигля, в котором разбирали вещи с голосом. НИИ требует сдавать её по описи и не держать у изголовья.",
     "Вещество, у которого каждое взвешивание даёт своё число; в журнал пишут последнее. Остаётся от изделий, не значащихся ни в одном выпуске.",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
 }};
 
 // CSV id strings, parallel to kItemTable — the console's `give`
@@ -3472,13 +4336,157 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
     "bit_metal",
     "bit_psimatter",
     "bit_metamatter",
+    "terminal",
+    "electrical_shield",
+    "bare_bulb",
+    "flood_lamp",
+    "padic_stair_bulb",
+    "kitchen_stove",
+    "kitchen_table",
+    "toilet_pan",
+    "bed_cot",
+    "supply_crate",
+    "fuel_barrel",
+    "street_lamp",
+    "lift_button",
+    "lift_panel",
+    "workbench",
+    "lathe",
+    "lab_bench",
+    "sofa",
+    "sink",
+    "acid_barrel",
+    "blood_blob",
+    "bundle",
+    "psi_clot",
+    "gas_cylinder",
+    "acid_canister",
+    "fuel_canister",
+    "napalm_canister",
+    "toxic_canister",
+    "water_barrel",
+    "steel_ball",
+    "wood_box",
+    "radiator",
+    "drinking_fountain",
+    "bench",
+    "medicine_cabinet",
+    "water_valve",
+    "notice_board",
+    "loaf",
+    "tin_can",
+    "briquette",
+    "bottle",
+    "vial",
+    "pill_pack",
+    "bandage_roll",
+    "medkit",
+    "ammo_pack",
+    "paper_sheet",
+    "book_block",
+    "key_small",
+    "armor_vest",
+    "meat_lump",
+    "device_box",
+    "jar",
+    "bucket",
+    "ammo_box",
+    "food_can",
+    "ration_pack",
+    "bread_loaf",
+    "glass_bottle",
+    "thermos",
+    "medkit_box",
+    "tape_roll",
+    "lab_vial",
+    "field_radio",
+    "dosimeter",
+    "dossier_folder",
+    "paper_doc",
+    "spray_can",
+    "gasmask",
+    "bolt_rifle",
+    "oil_tin",
+    "hand_tool",
+    "vintage_lighter",
+    "reagent_sack",
+    "trophy_cup",
+    "armor_vest_6b2",
+    "sealed_package",
+    "stone_idol",
+    "vacuum_cleaner",
+    "wet_rag",
+    "boiler_unit",
+    "power_transformer",
+    "autoclave",
+    "mine_cart",
+    "cable_drum",
+    "hospital_gurney",
+    "sign_danger_6000v",
+    "sign_quarantine",
+    "sign_high_voltage",
+    "sign_lift_shaft",
+    "sign_infirmary_quarantine",
+    "sign_boiler_steam",
+    "sign_biohazard",
+    "sign_metro_shelter",
+    "wood_ball",
+    "heavy_box",
+    "cash_register",
+    "military_locker_prop",
+    "ecm_rack",
+    "office_desk",
+    "bullet_9mm",
+    "bullet_762tt",
+    "bullet_nagant",
+    "bullet_762",
+    "bullet_belt",
+    "rifle_bolt",
+    "harpoon",
+    "buckshot",
+    "buckshot_fine",
+    "shot_pellet",
+    "buckshot_coarse",
+    "nail",
+    "energy_bolt",
+    "fuel_spurt",
+    "fuel_jet",
+    "napalm_spurt",
+    "napalm_drop",
+    "fuel_drop",
+    "energy_spark",
+    "vog_shell",
+    "foam_glob",
+    "foam_slug",
+    "eye_shot",
+    "idol_shot",
+    "jirnyak_shot",
+    "herald_shot",
+    "creator_shot",
+    "robot_shot",
+    "paragraph_shot",
+    "lampoglaz_shot",
+    "chernosliz_shot",
+    "paupsina_web",
+    "kantselyarskiy_idol_shot",
+    "chervie_avatar_shot",
+    "trubnyy_avtomat_shot",
+    "air_compressor",
+    "airlock_console",
+    "archive_shelf",
+    "boiler_control_cabinet",
+    "diesel_generator",
+    "exhaust_fan",
+    "filing_cabinet",
+    "hand_truck",
+    "welding_unit",
 }};
 
 // Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).
 // ВЫВЕДЕНЫ из action/use_a
 // (есть/пить/лечиться/спать) — ручной разметки нет (S11).
 // Длина деяния предметом, мс (колонка use_ms; 0 = длина строки
-// действия actions.csv); у вещи с fill — длина пополнения.
+// действия actions.csv); у вещи с refill — длина пополнения.
 const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // acid_bottle
     0,  // aerosol_paint_maiden
@@ -3972,9 +4980,153 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // bit_metal
     0,  // bit_psimatter
     0,  // bit_metamatter
+    0,  // terminal
+    0,  // electrical_shield
+    0,  // bare_bulb
+    0,  // flood_lamp
+    0,  // padic_stair_bulb
+    0,  // kitchen_stove
+    0,  // kitchen_table
+    0,  // toilet_pan
+    0,  // bed_cot
+    0,  // supply_crate
+    0,  // fuel_barrel
+    0,  // street_lamp
+    0,  // lift_button
+    0,  // lift_panel
+    0,  // workbench
+    0,  // lathe
+    0,  // lab_bench
+    0,  // sofa
+    0,  // sink
+    0,  // acid_barrel
+    0,  // blood_blob
+    0,  // bundle
+    0,  // psi_clot
+    0,  // gas_cylinder
+    0,  // acid_canister
+    0,  // fuel_canister
+    0,  // napalm_canister
+    0,  // toxic_canister
+    0,  // water_barrel
+    0,  // steel_ball
+    0,  // wood_box
+    0,  // radiator
+    0,  // drinking_fountain
+    0,  // bench
+    0,  // medicine_cabinet
+    0,  // water_valve
+    0,  // notice_board
+    0,  // loaf
+    0,  // tin_can
+    0,  // briquette
+    0,  // bottle
+    0,  // vial
+    0,  // pill_pack
+    0,  // bandage_roll
+    0,  // medkit
+    0,  // ammo_pack
+    0,  // paper_sheet
+    0,  // book_block
+    0,  // key_small
+    0,  // armor_vest
+    0,  // meat_lump
+    0,  // device_box
+    0,  // jar
+    0,  // bucket
+    0,  // ammo_box
+    0,  // food_can
+    0,  // ration_pack
+    0,  // bread_loaf
+    0,  // glass_bottle
+    0,  // thermos
+    0,  // medkit_box
+    0,  // tape_roll
+    0,  // lab_vial
+    0,  // field_radio
+    0,  // dosimeter
+    0,  // dossier_folder
+    0,  // paper_doc
+    0,  // spray_can
+    0,  // gasmask
+    0,  // bolt_rifle
+    0,  // oil_tin
+    0,  // hand_tool
+    0,  // vintage_lighter
+    0,  // reagent_sack
+    0,  // trophy_cup
+    0,  // armor_vest_6b2
+    0,  // sealed_package
+    0,  // stone_idol
+    0,  // vacuum_cleaner
+    0,  // wet_rag
+    0,  // boiler_unit
+    0,  // power_transformer
+    0,  // autoclave
+    0,  // mine_cart
+    0,  // cable_drum
+    0,  // hospital_gurney
+    0,  // sign_danger_6000v
+    0,  // sign_quarantine
+    0,  // sign_high_voltage
+    0,  // sign_lift_shaft
+    0,  // sign_infirmary_quarantine
+    0,  // sign_boiler_steam
+    0,  // sign_biohazard
+    0,  // sign_metro_shelter
+    0,  // wood_ball
+    0,  // heavy_box
+    0,  // cash_register
+    0,  // military_locker_prop
+    0,  // ecm_rack
+    0,  // office_desk
+    0,  // bullet_9mm
+    0,  // bullet_762tt
+    0,  // bullet_nagant
+    0,  // bullet_762
+    0,  // bullet_belt
+    0,  // rifle_bolt
+    0,  // harpoon
+    0,  // buckshot
+    0,  // buckshot_fine
+    0,  // shot_pellet
+    0,  // buckshot_coarse
+    0,  // nail
+    0,  // energy_bolt
+    0,  // fuel_spurt
+    0,  // fuel_jet
+    0,  // napalm_spurt
+    0,  // napalm_drop
+    0,  // fuel_drop
+    0,  // energy_spark
+    0,  // vog_shell
+    0,  // foam_glob
+    0,  // foam_slug
+    0,  // eye_shot
+    0,  // idol_shot
+    0,  // jirnyak_shot
+    0,  // herald_shot
+    0,  // creator_shot
+    0,  // robot_shot
+    0,  // paragraph_shot
+    0,  // lampoglaz_shot
+    0,  // chernosliz_shot
+    0,  // paupsina_web
+    0,  // kantselyarskiy_idol_shot
+    0,  // chervie_avatar_shot
+    0,  // trubnyy_avtomat_shot
+    0,  // air_compressor
+    0,  // airlock_console
+    0,  // archive_shelf
+    0,  // boiler_control_cabinet
+    0,  // diesel_generator
+    0,  // exhaust_fan
+    0,  // filing_cabinet
+    0,  // hand_truck
+    0,  // welding_unit
 }};
 
-// Чем пополнять вещь (колонка fill); ItemId{0} — не пополняется.
+// Чем пополнять вещь (колонка refill); ItemId{0} — не пополняется.
 const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // acid_bottle
     ItemId{0u},  // aerosol_paint_maiden
@@ -4468,6 +5620,150 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // bit_metal
     ItemId{0u},  // bit_psimatter
     ItemId{0u},  // bit_metamatter
+    ItemId{0u},  // terminal
+    ItemId{0u},  // electrical_shield
+    ItemId{0u},  // bare_bulb
+    ItemId{0u},  // flood_lamp
+    ItemId{0u},  // padic_stair_bulb
+    ItemId{0u},  // kitchen_stove
+    ItemId{0u},  // kitchen_table
+    ItemId{0u},  // toilet_pan
+    ItemId{0u},  // bed_cot
+    ItemId{0u},  // supply_crate
+    ItemId{0u},  // fuel_barrel
+    ItemId{0u},  // street_lamp
+    ItemId{0u},  // lift_button
+    ItemId{0u},  // lift_panel
+    ItemId{0u},  // workbench
+    ItemId{0u},  // lathe
+    ItemId{0u},  // lab_bench
+    ItemId{0u},  // sofa
+    ItemId{0u},  // sink
+    ItemId{0u},  // acid_barrel
+    ItemId{0u},  // blood_blob
+    ItemId{0u},  // bundle
+    ItemId{0u},  // psi_clot
+    ItemId{0u},  // gas_cylinder
+    ItemId{0u},  // acid_canister
+    ItemId{0u},  // fuel_canister
+    ItemId{0u},  // napalm_canister
+    ItemId{0u},  // toxic_canister
+    ItemId{0u},  // water_barrel
+    ItemId{0u},  // steel_ball
+    ItemId{0u},  // wood_box
+    ItemId{0u},  // radiator
+    ItemId{0u},  // drinking_fountain
+    ItemId{0u},  // bench
+    ItemId{0u},  // medicine_cabinet
+    ItemId{0u},  // water_valve
+    ItemId{0u},  // notice_board
+    ItemId{0u},  // loaf
+    ItemId{0u},  // tin_can
+    ItemId{0u},  // briquette
+    ItemId{0u},  // bottle
+    ItemId{0u},  // vial
+    ItemId{0u},  // pill_pack
+    ItemId{0u},  // bandage_roll
+    ItemId{0u},  // medkit
+    ItemId{0u},  // ammo_pack
+    ItemId{0u},  // paper_sheet
+    ItemId{0u},  // book_block
+    ItemId{0u},  // key_small
+    ItemId{0u},  // armor_vest
+    ItemId{0u},  // meat_lump
+    ItemId{0u},  // device_box
+    ItemId{0u},  // jar
+    ItemId{0u},  // bucket
+    ItemId{0u},  // ammo_box
+    ItemId{0u},  // food_can
+    ItemId{0u},  // ration_pack
+    ItemId{0u},  // bread_loaf
+    ItemId{0u},  // glass_bottle
+    ItemId{0u},  // thermos
+    ItemId{0u},  // medkit_box
+    ItemId{0u},  // tape_roll
+    ItemId{0u},  // lab_vial
+    ItemId{0u},  // field_radio
+    ItemId{0u},  // dosimeter
+    ItemId{0u},  // dossier_folder
+    ItemId{0u},  // paper_doc
+    ItemId{0u},  // spray_can
+    ItemId{0u},  // gasmask
+    ItemId{0u},  // bolt_rifle
+    ItemId{0u},  // oil_tin
+    ItemId{0u},  // hand_tool
+    ItemId{0u},  // vintage_lighter
+    ItemId{0u},  // reagent_sack
+    ItemId{0u},  // trophy_cup
+    ItemId{0u},  // armor_vest_6b2
+    ItemId{0u},  // sealed_package
+    ItemId{0u},  // stone_idol
+    ItemId{0u},  // vacuum_cleaner
+    ItemId{0u},  // wet_rag
+    ItemId{0u},  // boiler_unit
+    ItemId{0u},  // power_transformer
+    ItemId{0u},  // autoclave
+    ItemId{0u},  // mine_cart
+    ItemId{0u},  // cable_drum
+    ItemId{0u},  // hospital_gurney
+    ItemId{0u},  // sign_danger_6000v
+    ItemId{0u},  // sign_quarantine
+    ItemId{0u},  // sign_high_voltage
+    ItemId{0u},  // sign_lift_shaft
+    ItemId{0u},  // sign_infirmary_quarantine
+    ItemId{0u},  // sign_boiler_steam
+    ItemId{0u},  // sign_biohazard
+    ItemId{0u},  // sign_metro_shelter
+    ItemId{0u},  // wood_ball
+    ItemId{0u},  // heavy_box
+    ItemId{0u},  // cash_register
+    ItemId{0u},  // military_locker_prop
+    ItemId{0u},  // ecm_rack
+    ItemId{0u},  // office_desk
+    ItemId{0u},  // bullet_9mm
+    ItemId{0u},  // bullet_762tt
+    ItemId{0u},  // bullet_nagant
+    ItemId{0u},  // bullet_762
+    ItemId{0u},  // bullet_belt
+    ItemId{0u},  // rifle_bolt
+    ItemId{0u},  // harpoon
+    ItemId{0u},  // buckshot
+    ItemId{0u},  // buckshot_fine
+    ItemId{0u},  // shot_pellet
+    ItemId{0u},  // buckshot_coarse
+    ItemId{0u},  // nail
+    ItemId{0u},  // energy_bolt
+    ItemId{0u},  // fuel_spurt
+    ItemId{0u},  // fuel_jet
+    ItemId{0u},  // napalm_spurt
+    ItemId{0u},  // napalm_drop
+    ItemId{0u},  // fuel_drop
+    ItemId{0u},  // energy_spark
+    ItemId{0u},  // vog_shell
+    ItemId{0u},  // foam_glob
+    ItemId{0u},  // foam_slug
+    ItemId{0u},  // eye_shot
+    ItemId{0u},  // idol_shot
+    ItemId{0u},  // jirnyak_shot
+    ItemId{0u},  // herald_shot
+    ItemId{0u},  // creator_shot
+    ItemId{0u},  // robot_shot
+    ItemId{0u},  // paragraph_shot
+    ItemId{0u},  // lampoglaz_shot
+    ItemId{0u},  // chernosliz_shot
+    ItemId{0u},  // paupsina_web
+    ItemId{0u},  // kantselyarskiy_idol_shot
+    ItemId{0u},  // chervie_avatar_shot
+    ItemId{0u},  // trubnyy_avtomat_shot
+    ItemId{0u},  // air_compressor
+    ItemId{0u},  // airlock_console
+    ItemId{0u},  // archive_shelf
+    ItemId{0u},  // boiler_control_cabinet
+    ItemId{0u},  // diesel_generator
+    ItemId{0u},  // exhaust_fan
+    ItemId{0u},  // filing_cabinet
+    ItemId{0u},  // hand_truck
+    ItemId{0u},  // welding_unit
 }};
 
 // Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).
@@ -4964,6 +6260,150 @@ const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{
     65535,  // bit_metal
     65535,  // bit_psimatter
     65535,  // bit_metamatter
+    65535,  // terminal
+    65535,  // electrical_shield
+    65535,  // bare_bulb
+    65535,  // flood_lamp
+    65535,  // padic_stair_bulb
+    65535,  // kitchen_stove
+    65535,  // kitchen_table
+    65535,  // toilet_pan
+    65535,  // bed_cot
+    65535,  // supply_crate
+    65535,  // fuel_barrel
+    65535,  // street_lamp
+    65535,  // lift_button
+    65535,  // lift_panel
+    65535,  // workbench
+    65535,  // lathe
+    65535,  // lab_bench
+    65535,  // sofa
+    65535,  // sink
+    65535,  // acid_barrel
+    65535,  // blood_blob
+    65535,  // bundle
+    65535,  // psi_clot
+    65535,  // gas_cylinder
+    65535,  // acid_canister
+    65535,  // fuel_canister
+    65535,  // napalm_canister
+    65535,  // toxic_canister
+    65535,  // water_barrel
+    65535,  // steel_ball
+    65535,  // wood_box
+    65535,  // radiator
+    65535,  // drinking_fountain
+    65535,  // bench
+    65535,  // medicine_cabinet
+    65535,  // water_valve
+    65535,  // notice_board
+    65535,  // loaf
+    65535,  // tin_can
+    65535,  // briquette
+    65535,  // bottle
+    65535,  // vial
+    65535,  // pill_pack
+    65535,  // bandage_roll
+    65535,  // medkit
+    65535,  // ammo_pack
+    65535,  // paper_sheet
+    65535,  // book_block
+    65535,  // key_small
+    65535,  // armor_vest
+    65535,  // meat_lump
+    65535,  // device_box
+    65535,  // jar
+    65535,  // bucket
+    65535,  // ammo_box
+    65535,  // food_can
+    65535,  // ration_pack
+    65535,  // bread_loaf
+    65535,  // glass_bottle
+    65535,  // thermos
+    65535,  // medkit_box
+    65535,  // tape_roll
+    65535,  // lab_vial
+    65535,  // field_radio
+    65535,  // dosimeter
+    65535,  // dossier_folder
+    65535,  // paper_doc
+    65535,  // spray_can
+    65535,  // gasmask
+    65535,  // bolt_rifle
+    65535,  // oil_tin
+    65535,  // hand_tool
+    65535,  // vintage_lighter
+    65535,  // reagent_sack
+    65535,  // trophy_cup
+    65535,  // armor_vest_6b2
+    65535,  // sealed_package
+    65535,  // stone_idol
+    65535,  // vacuum_cleaner
+    65535,  // wet_rag
+    65535,  // boiler_unit
+    65535,  // power_transformer
+    65535,  // autoclave
+    65535,  // mine_cart
+    65535,  // cable_drum
+    65535,  // hospital_gurney
+    65535,  // sign_danger_6000v
+    65535,  // sign_quarantine
+    65535,  // sign_high_voltage
+    65535,  // sign_lift_shaft
+    65535,  // sign_infirmary_quarantine
+    65535,  // sign_boiler_steam
+    65535,  // sign_biohazard
+    65535,  // sign_metro_shelter
+    65535,  // wood_ball
+    65535,  // heavy_box
+    65535,  // cash_register
+    65535,  // military_locker_prop
+    65535,  // ecm_rack
+    65535,  // office_desk
+    65535,  // bullet_9mm
+    65535,  // bullet_762tt
+    65535,  // bullet_nagant
+    65535,  // bullet_762
+    65535,  // bullet_belt
+    65535,  // rifle_bolt
+    65535,  // harpoon
+    65535,  // buckshot
+    65535,  // buckshot_fine
+    65535,  // shot_pellet
+    65535,  // buckshot_coarse
+    65535,  // nail
+    65535,  // energy_bolt
+    65535,  // fuel_spurt
+    65535,  // fuel_jet
+    65535,  // napalm_spurt
+    65535,  // napalm_drop
+    65535,  // fuel_drop
+    65535,  // energy_spark
+    65535,  // vog_shell
+    65535,  // foam_glob
+    65535,  // foam_slug
+    65535,  // eye_shot
+    65535,  // idol_shot
+    65535,  // jirnyak_shot
+    65535,  // herald_shot
+    65535,  // creator_shot
+    65535,  // robot_shot
+    65535,  // paragraph_shot
+    65535,  // lampoglaz_shot
+    65535,  // chernosliz_shot
+    65535,  // paupsina_web
+    65535,  // kantselyarskiy_idol_shot
+    65535,  // chervie_avatar_shot
+    65535,  // trubnyy_avtomat_shot
+    65535,  // air_compressor
+    65535,  // airlock_console
+    65535,  // archive_shelf
+    65535,  // boiler_control_cabinet
+    65535,  // diesel_generator
+    65535,  // exhaust_fan
+    65535,  // filing_cabinet
+    65535,  // hand_truck
+    65535,  // welding_unit
 }};
 
 // Поза ношения вещи в гнезде (колонка carry; Count — рука висит).
@@ -5460,6 +6900,150 @@ const std::array<PoseId, kItemCount> kItemCarry = {{
     PoseId::Count,  // bit_metal
     PoseId::Count,  // bit_psimatter
     PoseId::Count,  // bit_metamatter
+    PoseId::Count,  // terminal
+    PoseId::Count,  // electrical_shield
+    PoseId::Count,  // bare_bulb
+    PoseId::Count,  // flood_lamp
+    PoseId::Count,  // padic_stair_bulb
+    PoseId::Count,  // kitchen_stove
+    PoseId::Count,  // kitchen_table
+    PoseId::Count,  // toilet_pan
+    PoseId::Count,  // bed_cot
+    PoseId::Count,  // supply_crate
+    PoseId::Count,  // fuel_barrel
+    PoseId::Count,  // street_lamp
+    PoseId::Count,  // lift_button
+    PoseId::Count,  // lift_panel
+    PoseId::Count,  // workbench
+    PoseId::Count,  // lathe
+    PoseId::Count,  // lab_bench
+    PoseId::Count,  // sofa
+    PoseId::Count,  // sink
+    PoseId::Count,  // acid_barrel
+    PoseId::Count,  // blood_blob
+    PoseId::Count,  // bundle
+    PoseId::Count,  // psi_clot
+    PoseId::Count,  // gas_cylinder
+    PoseId::Count,  // acid_canister
+    PoseId::Count,  // fuel_canister
+    PoseId::Count,  // napalm_canister
+    PoseId::Count,  // toxic_canister
+    PoseId::Count,  // water_barrel
+    PoseId::Count,  // steel_ball
+    PoseId::Count,  // wood_box
+    PoseId::Count,  // radiator
+    PoseId::Count,  // drinking_fountain
+    PoseId::Count,  // bench
+    PoseId::Count,  // medicine_cabinet
+    PoseId::Count,  // water_valve
+    PoseId::Count,  // notice_board
+    PoseId::Count,  // loaf
+    PoseId::Count,  // tin_can
+    PoseId::Count,  // briquette
+    PoseId::Count,  // bottle
+    PoseId::Count,  // vial
+    PoseId::Count,  // pill_pack
+    PoseId::Count,  // bandage_roll
+    PoseId::Count,  // medkit
+    PoseId::Count,  // ammo_pack
+    PoseId::Count,  // paper_sheet
+    PoseId::Count,  // book_block
+    PoseId::Count,  // key_small
+    PoseId::Count,  // armor_vest
+    PoseId::Count,  // meat_lump
+    PoseId::Count,  // device_box
+    PoseId::Count,  // jar
+    PoseId::Count,  // bucket
+    PoseId::Count,  // ammo_box
+    PoseId::Count,  // food_can
+    PoseId::Count,  // ration_pack
+    PoseId::Count,  // bread_loaf
+    PoseId::Count,  // glass_bottle
+    PoseId::Count,  // thermos
+    PoseId::Count,  // medkit_box
+    PoseId::Count,  // tape_roll
+    PoseId::Count,  // lab_vial
+    PoseId::Count,  // field_radio
+    PoseId::Count,  // dosimeter
+    PoseId::Count,  // dossier_folder
+    PoseId::Count,  // paper_doc
+    PoseId::Count,  // spray_can
+    PoseId::Count,  // gasmask
+    PoseId::Count,  // bolt_rifle
+    PoseId::Count,  // oil_tin
+    PoseId::Count,  // hand_tool
+    PoseId::Count,  // vintage_lighter
+    PoseId::Count,  // reagent_sack
+    PoseId::Count,  // trophy_cup
+    PoseId::Count,  // armor_vest_6b2
+    PoseId::Count,  // sealed_package
+    PoseId::Count,  // stone_idol
+    PoseId::Count,  // vacuum_cleaner
+    PoseId::Count,  // wet_rag
+    PoseId::Count,  // boiler_unit
+    PoseId::Count,  // power_transformer
+    PoseId::Count,  // autoclave
+    PoseId::Count,  // mine_cart
+    PoseId::Count,  // cable_drum
+    PoseId::Count,  // hospital_gurney
+    PoseId::Count,  // sign_danger_6000v
+    PoseId::Count,  // sign_quarantine
+    PoseId::Count,  // sign_high_voltage
+    PoseId::Count,  // sign_lift_shaft
+    PoseId::Count,  // sign_infirmary_quarantine
+    PoseId::Count,  // sign_boiler_steam
+    PoseId::Count,  // sign_biohazard
+    PoseId::Count,  // sign_metro_shelter
+    PoseId::Count,  // wood_ball
+    PoseId::Count,  // heavy_box
+    PoseId::Count,  // cash_register
+    PoseId::Count,  // military_locker_prop
+    PoseId::Count,  // ecm_rack
+    PoseId::Count,  // office_desk
+    PoseId::Count,  // bullet_9mm
+    PoseId::Count,  // bullet_762tt
+    PoseId::Count,  // bullet_nagant
+    PoseId::Count,  // bullet_762
+    PoseId::Count,  // bullet_belt
+    PoseId::Count,  // rifle_bolt
+    PoseId::Count,  // harpoon
+    PoseId::Count,  // buckshot
+    PoseId::Count,  // buckshot_fine
+    PoseId::Count,  // shot_pellet
+    PoseId::Count,  // buckshot_coarse
+    PoseId::Count,  // nail
+    PoseId::Count,  // energy_bolt
+    PoseId::Count,  // fuel_spurt
+    PoseId::Count,  // fuel_jet
+    PoseId::Count,  // napalm_spurt
+    PoseId::Count,  // napalm_drop
+    PoseId::Count,  // fuel_drop
+    PoseId::Count,  // energy_spark
+    PoseId::Count,  // vog_shell
+    PoseId::Count,  // foam_glob
+    PoseId::Count,  // foam_slug
+    PoseId::Count,  // eye_shot
+    PoseId::Count,  // idol_shot
+    PoseId::Count,  // jirnyak_shot
+    PoseId::Count,  // herald_shot
+    PoseId::Count,  // creator_shot
+    PoseId::Count,  // robot_shot
+    PoseId::Count,  // paragraph_shot
+    PoseId::Count,  // lampoglaz_shot
+    PoseId::Count,  // chernosliz_shot
+    PoseId::Count,  // paupsina_web
+    PoseId::Count,  // kantselyarskiy_idol_shot
+    PoseId::Count,  // chervie_avatar_shot
+    PoseId::Count,  // trubnyy_avtomat_shot
+    PoseId::Count,  // air_compressor
+    PoseId::Count,  // airlock_console
+    PoseId::Count,  // archive_shelf
+    PoseId::Count,  // boiler_control_cabinet
+    PoseId::Count,  // diesel_generator
+    PoseId::Count,  // exhaust_fan
+    PoseId::Count,  // filing_cabinet
+    PoseId::Count,  // hand_truck
+    PoseId::Count,  // welding_unit
 }};
 
 // Документ (тег `document` в tags_all) — архивная рамка карточки.
@@ -5956,6 +7540,150 @@ const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{
     0,  // bit_metal
     0,  // bit_psimatter
     0,  // bit_metamatter
+    0,  // terminal
+    0,  // electrical_shield
+    0,  // bare_bulb
+    0,  // flood_lamp
+    0,  // padic_stair_bulb
+    0,  // kitchen_stove
+    0,  // kitchen_table
+    0,  // toilet_pan
+    0,  // bed_cot
+    0,  // supply_crate
+    0,  // fuel_barrel
+    0,  // street_lamp
+    0,  // lift_button
+    0,  // lift_panel
+    0,  // workbench
+    0,  // lathe
+    0,  // lab_bench
+    0,  // sofa
+    0,  // sink
+    0,  // acid_barrel
+    0,  // blood_blob
+    0,  // bundle
+    0,  // psi_clot
+    0,  // gas_cylinder
+    0,  // acid_canister
+    0,  // fuel_canister
+    0,  // napalm_canister
+    0,  // toxic_canister
+    0,  // water_barrel
+    0,  // steel_ball
+    0,  // wood_box
+    0,  // radiator
+    0,  // drinking_fountain
+    0,  // bench
+    0,  // medicine_cabinet
+    0,  // water_valve
+    0,  // notice_board
+    0,  // loaf
+    0,  // tin_can
+    0,  // briquette
+    0,  // bottle
+    0,  // vial
+    0,  // pill_pack
+    0,  // bandage_roll
+    0,  // medkit
+    0,  // ammo_pack
+    0,  // paper_sheet
+    0,  // book_block
+    0,  // key_small
+    0,  // armor_vest
+    0,  // meat_lump
+    0,  // device_box
+    0,  // jar
+    0,  // bucket
+    0,  // ammo_box
+    0,  // food_can
+    0,  // ration_pack
+    0,  // bread_loaf
+    0,  // glass_bottle
+    0,  // thermos
+    0,  // medkit_box
+    0,  // tape_roll
+    0,  // lab_vial
+    0,  // field_radio
+    0,  // dosimeter
+    0,  // dossier_folder
+    0,  // paper_doc
+    0,  // spray_can
+    0,  // gasmask
+    0,  // bolt_rifle
+    0,  // oil_tin
+    0,  // hand_tool
+    0,  // vintage_lighter
+    0,  // reagent_sack
+    0,  // trophy_cup
+    0,  // armor_vest_6b2
+    0,  // sealed_package
+    0,  // stone_idol
+    0,  // vacuum_cleaner
+    0,  // wet_rag
+    0,  // boiler_unit
+    0,  // power_transformer
+    0,  // autoclave
+    0,  // mine_cart
+    0,  // cable_drum
+    0,  // hospital_gurney
+    0,  // sign_danger_6000v
+    0,  // sign_quarantine
+    0,  // sign_high_voltage
+    0,  // sign_lift_shaft
+    0,  // sign_infirmary_quarantine
+    0,  // sign_boiler_steam
+    0,  // sign_biohazard
+    0,  // sign_metro_shelter
+    0,  // wood_ball
+    0,  // heavy_box
+    0,  // cash_register
+    0,  // military_locker_prop
+    0,  // ecm_rack
+    0,  // office_desk
+    0,  // bullet_9mm
+    0,  // bullet_762tt
+    0,  // bullet_nagant
+    0,  // bullet_762
+    0,  // bullet_belt
+    0,  // rifle_bolt
+    0,  // harpoon
+    0,  // buckshot
+    0,  // buckshot_fine
+    0,  // shot_pellet
+    0,  // buckshot_coarse
+    0,  // nail
+    0,  // energy_bolt
+    0,  // fuel_spurt
+    0,  // fuel_jet
+    0,  // napalm_spurt
+    0,  // napalm_drop
+    0,  // fuel_drop
+    0,  // energy_spark
+    0,  // vog_shell
+    0,  // foam_glob
+    0,  // foam_slug
+    0,  // eye_shot
+    0,  // idol_shot
+    0,  // jirnyak_shot
+    0,  // herald_shot
+    0,  // creator_shot
+    0,  // robot_shot
+    0,  // paragraph_shot
+    0,  // lampoglaz_shot
+    0,  // chernosliz_shot
+    0,  // paupsina_web
+    0,  // kantselyarskiy_idol_shot
+    0,  // chervie_avatar_shot
+    0,  // trubnyy_avtomat_shot
+    0,  // air_compressor
+    0,  // airlock_console
+    0,  // archive_shelf
+    0,  // boiler_control_cabinet
+    0,  // diesel_generator
+    0,  // exhaust_fan
+    0,  // filing_cabinet
+    0,  // hand_truck
+    0,  // welding_unit
 }};
 
 static_assert(kItemEffectsMax == 3, "gen_item_table.py EFFECTS_MAX");
@@ -6452,6 +8180,150 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // bit_metal
     {{kNoEffect, kNoEffect, kNoEffect}},  // bit_psimatter
     {{kNoEffect, kNoEffect, kNoEffect}},  // bit_metamatter
+    {{kNoEffect, kNoEffect, kNoEffect}},  // terminal
+    {{kNoEffect, kNoEffect, kNoEffect}},  // electrical_shield
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bare_bulb
+    {{kNoEffect, kNoEffect, kNoEffect}},  // flood_lamp
+    {{kNoEffect, kNoEffect, kNoEffect}},  // padic_stair_bulb
+    {{kNoEffect, kNoEffect, kNoEffect}},  // kitchen_stove
+    {{kNoEffect, kNoEffect, kNoEffect}},  // kitchen_table
+    {{kNoEffect, kNoEffect, kNoEffect}},  // toilet_pan
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bed_cot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // supply_crate
+    {{kNoEffect, kNoEffect, kNoEffect}},  // fuel_barrel
+    {{kNoEffect, kNoEffect, kNoEffect}},  // street_lamp
+    {{kNoEffect, kNoEffect, kNoEffect}},  // lift_button
+    {{kNoEffect, kNoEffect, kNoEffect}},  // lift_panel
+    {{kNoEffect, kNoEffect, kNoEffect}},  // workbench
+    {{kNoEffect, kNoEffect, kNoEffect}},  // lathe
+    {{kNoEffect, kNoEffect, kNoEffect}},  // lab_bench
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sofa
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sink
+    {{kNoEffect, kNoEffect, kNoEffect}},  // acid_barrel
+    {{kNoEffect, kNoEffect, kNoEffect}},  // blood_blob
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bundle
+    {{kNoEffect, kNoEffect, kNoEffect}},  // psi_clot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // gas_cylinder
+    {{kNoEffect, kNoEffect, kNoEffect}},  // acid_canister
+    {{kNoEffect, kNoEffect, kNoEffect}},  // fuel_canister
+    {{kNoEffect, kNoEffect, kNoEffect}},  // napalm_canister
+    {{kNoEffect, kNoEffect, kNoEffect}},  // toxic_canister
+    {{kNoEffect, kNoEffect, kNoEffect}},  // water_barrel
+    {{kNoEffect, kNoEffect, kNoEffect}},  // steel_ball
+    {{kNoEffect, kNoEffect, kNoEffect}},  // wood_box
+    {{kNoEffect, kNoEffect, kNoEffect}},  // radiator
+    {{kNoEffect, kNoEffect, kNoEffect}},  // drinking_fountain
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bench
+    {{kNoEffect, kNoEffect, kNoEffect}},  // medicine_cabinet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // water_valve
+    {{kNoEffect, kNoEffect, kNoEffect}},  // notice_board
+    {{kNoEffect, kNoEffect, kNoEffect}},  // loaf
+    {{kNoEffect, kNoEffect, kNoEffect}},  // tin_can
+    {{kNoEffect, kNoEffect, kNoEffect}},  // briquette
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bottle
+    {{kNoEffect, kNoEffect, kNoEffect}},  // vial
+    {{kNoEffect, kNoEffect, kNoEffect}},  // pill_pack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bandage_roll
+    {{kNoEffect, kNoEffect, kNoEffect}},  // medkit
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_pack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // paper_sheet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // book_block
+    {{kNoEffect, kNoEffect, kNoEffect}},  // key_small
+    {{kNoEffect, kNoEffect, kNoEffect}},  // armor_vest
+    {{kNoEffect, kNoEffect, kNoEffect}},  // meat_lump
+    {{kNoEffect, kNoEffect, kNoEffect}},  // device_box
+    {{kNoEffect, kNoEffect, kNoEffect}},  // jar
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bucket
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_box
+    {{kNoEffect, kNoEffect, kNoEffect}},  // food_can
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ration_pack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bread_loaf
+    {{kNoEffect, kNoEffect, kNoEffect}},  // glass_bottle
+    {{kNoEffect, kNoEffect, kNoEffect}},  // thermos
+    {{kNoEffect, kNoEffect, kNoEffect}},  // medkit_box
+    {{kNoEffect, kNoEffect, kNoEffect}},  // tape_roll
+    {{kNoEffect, kNoEffect, kNoEffect}},  // lab_vial
+    {{kNoEffect, kNoEffect, kNoEffect}},  // field_radio
+    {{kNoEffect, kNoEffect, kNoEffect}},  // dosimeter
+    {{kNoEffect, kNoEffect, kNoEffect}},  // dossier_folder
+    {{kNoEffect, kNoEffect, kNoEffect}},  // paper_doc
+    {{kNoEffect, kNoEffect, kNoEffect}},  // spray_can
+    {{kNoEffect, kNoEffect, kNoEffect}},  // gasmask
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bolt_rifle
+    {{kNoEffect, kNoEffect, kNoEffect}},  // oil_tin
+    {{kNoEffect, kNoEffect, kNoEffect}},  // hand_tool
+    {{kNoEffect, kNoEffect, kNoEffect}},  // vintage_lighter
+    {{kNoEffect, kNoEffect, kNoEffect}},  // reagent_sack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // trophy_cup
+    {{kNoEffect, kNoEffect, kNoEffect}},  // armor_vest_6b2
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sealed_package
+    {{kNoEffect, kNoEffect, kNoEffect}},  // stone_idol
+    {{kNoEffect, kNoEffect, kNoEffect}},  // vacuum_cleaner
+    {{kNoEffect, kNoEffect, kNoEffect}},  // wet_rag
+    {{kNoEffect, kNoEffect, kNoEffect}},  // boiler_unit
+    {{kNoEffect, kNoEffect, kNoEffect}},  // power_transformer
+    {{kNoEffect, kNoEffect, kNoEffect}},  // autoclave
+    {{kNoEffect, kNoEffect, kNoEffect}},  // mine_cart
+    {{kNoEffect, kNoEffect, kNoEffect}},  // cable_drum
+    {{kNoEffect, kNoEffect, kNoEffect}},  // hospital_gurney
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_danger_6000v
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_quarantine
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_high_voltage
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_lift_shaft
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_infirmary_quarantine
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_boiler_steam
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_biohazard
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sign_metro_shelter
+    {{kNoEffect, kNoEffect, kNoEffect}},  // wood_ball
+    {{kNoEffect, kNoEffect, kNoEffect}},  // heavy_box
+    {{kNoEffect, kNoEffect, kNoEffect}},  // cash_register
+    {{kNoEffect, kNoEffect, kNoEffect}},  // military_locker_prop
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ecm_rack
+    {{kNoEffect, kNoEffect, kNoEffect}},  // office_desk
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bullet_9mm
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bullet_762tt
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bullet_nagant
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bullet_762
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bullet_belt
+    {{kNoEffect, kNoEffect, kNoEffect}},  // rifle_bolt
+    {{kNoEffect, kNoEffect, kNoEffect}},  // harpoon
+    {{kNoEffect, kNoEffect, kNoEffect}},  // buckshot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // buckshot_fine
+    {{kNoEffect, kNoEffect, kNoEffect}},  // shot_pellet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // buckshot_coarse
+    {{kNoEffect, kNoEffect, kNoEffect}},  // nail
+    {{kNoEffect, kNoEffect, kNoEffect}},  // energy_bolt
+    {{kNoEffect, kNoEffect, kNoEffect}},  // fuel_spurt
+    {{kNoEffect, kNoEffect, kNoEffect}},  // fuel_jet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // napalm_spurt
+    {{kNoEffect, kNoEffect, kNoEffect}},  // napalm_drop
+    {{kNoEffect, kNoEffect, kNoEffect}},  // fuel_drop
+    {{kNoEffect, kNoEffect, kNoEffect}},  // energy_spark
+    {{kNoEffect, kNoEffect, kNoEffect}},  // vog_shell
+    {{kNoEffect, kNoEffect, kNoEffect}},  // foam_glob
+    {{kNoEffect, kNoEffect, kNoEffect}},  // foam_slug
+    {{kNoEffect, kNoEffect, kNoEffect}},  // eye_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // idol_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // jirnyak_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // herald_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // creator_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // robot_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // paragraph_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // lampoglaz_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // chernosliz_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // paupsina_web
+    {{kNoEffect, kNoEffect, kNoEffect}},  // kantselyarskiy_idol_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // chervie_avatar_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // trubnyy_avtomat_shot
+    {{kNoEffect, kNoEffect, kNoEffect}},  // air_compressor
+    {{kNoEffect, kNoEffect, kNoEffect}},  // airlock_console
+    {{kNoEffect, kNoEffect, kNoEffect}},  // archive_shelf
+    {{kNoEffect, kNoEffect, kNoEffect}},  // boiler_control_cabinet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // diesel_generator
+    {{kNoEffect, kNoEffect, kNoEffect}},  // exhaust_fan
+    {{kNoEffect, kNoEffect, kNoEffect}},  // filing_cabinet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // hand_truck
+    {{kNoEffect, kNoEffect, kNoEffect}},  // welding_unit
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = {{
@@ -6947,6 +8819,150 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_metal
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_psimatter
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_metamatter
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // terminal
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // electrical_shield
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bare_bulb
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // flood_lamp
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // padic_stair_bulb
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kitchen_stove
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kitchen_table
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // toilet_pan
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bed_cot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // supply_crate
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // fuel_barrel
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // street_lamp
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lift_button
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lift_panel
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // workbench
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lathe
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lab_bench
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sofa
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sink
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // acid_barrel
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // blood_blob
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bundle
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // psi_clot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // gas_cylinder
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // acid_canister
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // fuel_canister
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // napalm_canister
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // toxic_canister
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // water_barrel
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // steel_ball
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // wood_box
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // radiator
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // drinking_fountain
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bench
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medicine_cabinet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // water_valve
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // notice_board
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // loaf
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // tin_can
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // briquette
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bottle
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // vial
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // pill_pack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bandage_roll
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medkit
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // ammo_pack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // paper_sheet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // book_block
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // key_small
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // armor_vest
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // meat_lump
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // device_box
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // jar
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bucket
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // ammo_box
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // food_can
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // ration_pack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bread_loaf
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // glass_bottle
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // thermos
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medkit_box
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // tape_roll
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lab_vial
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // field_radio
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // dosimeter
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // dossier_folder
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // paper_doc
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // spray_can
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // gasmask
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bolt_rifle
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // oil_tin
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // hand_tool
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // vintage_lighter
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // reagent_sack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // trophy_cup
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // armor_vest_6b2
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sealed_package
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // stone_idol
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // vacuum_cleaner
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // wet_rag
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // boiler_unit
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // power_transformer
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // autoclave
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // mine_cart
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // cable_drum
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // hospital_gurney
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_danger_6000v
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_quarantine
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_high_voltage
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_lift_shaft
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_infirmary_quarantine
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_boiler_steam
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_biohazard
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sign_metro_shelter
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // wood_ball
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // heavy_box
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // cash_register
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // military_locker_prop
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // ecm_rack
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // office_desk
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bullet_9mm
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bullet_762tt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bullet_nagant
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bullet_762
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bullet_belt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // rifle_bolt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // harpoon
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // buckshot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // buckshot_fine
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // shot_pellet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // buckshot_coarse
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // nail
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // energy_bolt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // fuel_spurt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // fuel_jet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // napalm_spurt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // napalm_drop
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // fuel_drop
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // energy_spark
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // vog_shell
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // foam_glob
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // foam_slug
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // eye_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // idol_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // jirnyak_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // herald_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // creator_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // robot_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // paragraph_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // lampoglaz_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // chernosliz_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // paupsina_web
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // kantselyarskiy_idol_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // chervie_avatar_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // trubnyy_avtomat_shot
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // air_compressor
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // airlock_console
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // archive_shelf
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // boiler_control_cabinet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // diesel_generator
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // exhaust_fan
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // filing_cabinet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // hand_truck
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // welding_unit
 }};
 
 } // namespace giga::game

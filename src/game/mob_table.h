@@ -68,7 +68,7 @@ struct MobDef {
     std::uint16_t visE3;
     std::uint16_t widthMm;
     std::uint16_t heightMm;
-    // 46  строка props.csv снаряда, 0xFFFF — не стреляет
+    // 46  строка items.csv снаряда, 0xFFFF — не стреляет
     std::uint16_t projProp;
     std::uint8_t darkPct;
     // 49  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает

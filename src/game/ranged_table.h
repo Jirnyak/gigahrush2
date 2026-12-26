@@ -25,7 +25,7 @@ struct RangedDef {
     //  8  строка actions.csv по имени (выстрел, бросок)
     ActionId action;
     ProjType projType;
-    // 10  строка props.csv того, что летит
+    // 10  строка items.csv того, что летит
     std::uint16_t projProp;
     // 12  0, or 1..255 (0.1..25.5 s)
     std::uint8_t fuseDs;

@@ -230,7 +230,7 @@ def read_prop_models():
         pid = f[:-4]
         if not pid or not all(ch.isdigit() or ("a" <= ch <= "z") or ch == "_"
                               for ch in pid):
-            die("%s: имя модели — строка props.csv, только [a-z0-9_]"
+            die("%s: имя модели — столбец model items.csv, только [a-z0-9_]"
                 % rel(os.path.join(PROPS_DIR, f)))
         mesh, points = prop_model(os.path.join(PROPS_DIR, f), pid)
         v, i, c, h = prop_to_unit(mesh)
@@ -764,7 +764,7 @@ struct SegVariantDef {
                      % (r["kind"].strip(), sils.index(r["silhouette"].strip()),
                         r["layout"].strip(), r["name"].strip(), k + 1))
         fh.write("};\n\n")
-        fh.write('''// Модель вещи (assets/models/props/<id>.glb, id — строка data/props.csv): меш,
+        fh.write('''// Модель вещи (assets/models/props/<имя>.glb, имя — столбец model data/items.csv): меш,
 // слой атласа, габарит и точки в кадре вещи (перёд, лево, верх) от хвата, метры.
 enum class PropPoint : std::uint8_t { Muzzle = 0, Grip2 = 1, Lamp = 2, Count };
 

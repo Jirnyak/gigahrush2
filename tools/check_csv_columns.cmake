@@ -129,11 +129,9 @@ set(GIGA_CSV_COVERED
     # `lights.csv` (CANON S32 П4а, 2026-12-01) разобран тем же коммитом, что родился:
     # строки точечных/конусных источников света (цвет/радиус/интенсивность/конус/мерцание).
     "lights.csv"
-    # `interactables.csv` и `props.csv` (CANON S32 П4б-г, 2026-12-01): смысл
-    # (подсказка, глаголы, крафт-станция, поза) вынесен в interactables.csv,
-    # в props.csv остались только колонки модели (и ВВ до «всё — материя»).
+    # `interactables.csv` (CANON S32 П4б-г, 2026-12-01): смысл вещи в мире —
+    # подсказка, глаголы, крафт-станция, поза.
     "interactables.csv"
-    "props.csv"
     # `silhouettes.csv` (И5б-2, 2026-12-01) разобран тем же коммитом, что родился:
     # силуэт модели — план тела и «кто носит» (пол записи). Читатели — проход
     # позы `body_parts_step` (план) и `silhouette_for_sex` (пол).
@@ -521,7 +519,7 @@ set(GIGA_CSV_COLUMNS
     # окна деяния предметом; читатель — дверь утоления (`serve_start`).
     "items.csv:use_ms:LIVE:kItemUseMs"
     "items.csv:par_pct:LIVE:.parPct"
-    "items.csv:fill:LIVE:item_charge_fill"
+    "items.csv:refill:LIVE:item_charge_fill"
     "items.csv:craft_mechanics:LIVE:.comp"
     "items.csv:craft_electronics:LIVE:.comp"
     "items.csv:craft_consumables:LIVE:.comp"
@@ -538,7 +536,13 @@ set(GIGA_CSV_COLUMNS
     "items.csv:mass_g:LIVE:.massG"
     "items.csv:light:LIVE:.light"
     "items.csv:flight_light:LIVE:item_flight_light"
-    "items.csv:prop:LIVE:.prop"
+    "items.csv:model:LIVE:prop_mesh"
+    "items.csv:mat:LIVE:.matId"
+    "items.csv:size_x_m:LIVE:.sizeXMm"
+    "items.csv:size_y_m:LIVE:.sizeYMm"
+    "items.csv:size_z_m:LIVE:.sizeZMm"
+    "items.csv:fill_mat:LIVE:.fillMatId"
+    "items.csv:fill_kg:LIVE:prop_fill_atoms"
     "items.csv:carry:LIVE:item_carry"
     "items.csv:tier:LIVE:.tier"
     # --- data/lights.csv: 9 столбцов (CANON S32 П4а 2026-12-01) -----------
@@ -562,17 +566,6 @@ set(GIGA_CSV_COLUMNS
     "interactables.csv:requires:LIVE:container_lock"
     "interactables.csv:need_item:LIVE:.needItem"
     "interactables.csv:note:GEN:комментарий у строки таблицы interactables.csv"
-    # --- data/props.csv: 10 столбцов модели (CANON S32 П4г 2026-12-01) ----
-    "props.csv:id:GEN:slug строки props.csv — ключ PropId + kPropIds"
-    "props.csv:name:GEN:показное имя пропа — генератор отказывает пустому, читателя в игре нет"
-    "props.csv:shape:LIVE:prop_mesh"
-    "props.csv:mat:LIVE:.matId"
-    "props.csv:mass_g:LIVE:.massG"
-    "props.csv:size_x_m:LIVE:.sizeXMm"
-    "props.csv:size_y_m:LIVE:.sizeYMm"
-    "props.csv:size_z_m:LIVE:.sizeZMm"
-    "props.csv:fill_mat:LIVE:.fillMatId"
-    "props.csv:fill_kg:LIVE:prop_fill_atoms"
     "names.csv:id:GEN:ascii-имя строки — по нему строку называют таблицы и авторские записи"
     "names.csv:part:GEN:раскладывает номера строк по массивам kFirstNamesMale, kFirstNamesFemale и kSurnames"
     "names.csv:ru_m:LIVE:.ruM"

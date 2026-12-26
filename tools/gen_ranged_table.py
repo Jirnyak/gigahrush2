@@ -84,32 +84,29 @@ def main():
     item_cat = {r["id"]: (r.get("category") or "").strip().upper() for r in items}
     item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in items}
     item_dur = {r["id"]: (r.get("durability") or "").strip() for r in items}
-    item_fill = {r["id"]: (r.get("fill") or "").strip() for r in items}
+    item_fill = {r["id"]: (r.get("refill") or "").strip() for r in items}
     item_use = {r["id"]: (r.get("use_ms") or "").strip() for r in items}
-    item_prop = {r["id"]: (r.get("prop") or "").strip() for r in items}
 
-    # Снаряд — строка props.csv по имени (столбец `proj`): масса, вещество и габарит
-    # того, что летит; взрывчат проп, у наполнения которого есть скорость продуктов.
+    # Снаряд — строка items.csv по имени (столбец `proj`): масса, вещество и габарит
+    # того, что летит; взрывчата вещь, у наполнения которой есть скорость продуктов.
     with open(os.path.join(REPO, "data", "materials.csv"),
               encoding="utf-8", newline="") as fh:
         mats = list(csv.DictReader(fh))
     mat_blast = {r["name"].strip(): float((r.get("blast_mps") or "0").strip() or "0")
                  for r in mats}
-    with open(os.path.join(REPO, "data", "props.csv"),
-              encoding="utf-8", newline="") as fh:
-        props = list(csv.DictReader(fh))
+    props = items
     prop_index = {r["id"].strip(): i for i, r in enumerate(props)}
     prop_explosive = {}
     for r in props:
         fill = (r.get("fill_mat") or "").strip()
         if fill and fill not in mat_blast:
-            die("props.csv %r: fill_mat %r — no such material (by name)"
+            die("items.csv %r: fill_mat %r — no such material (by name)"
                 % (r["id"].strip(), fill))
         prop_explosive[r["id"].strip()] = (
             float((r.get("fill_kg") or "0").strip() or "0") > 0.0
             and fill != "" and mat_blast[fill] > 0.0)
     if len(props) > 65535:
-        die("props.csv has %d rows — projProp is a uint16" % len(props))
+        die("items.csv has %d rows — projProp is a uint16" % len(props))
 
     action_index = action_rows.load()
     by_item = [0] * (len(items) + 1)
@@ -161,18 +158,16 @@ def main():
                     % (name, item_dur[name]))
         prop_name = (r.get("proj") or "").strip()
         if prop_name not in prop_index:
-            die("%r: proj %r is not an id in props.csv — нечему лететь" % (name, prop_name))
-        if thrown_prop:
-            own = name if name in prop_index else item_prop.get(name, "")
-            if prop_name != own:
-                die("%r: proj %r — метательное летит своим пропом %r" % (name, prop_name, own))
+            die("%r: proj %r is not an id in items.csv — нечему лететь" % (name, prop_name))
+        if thrown_prop and prop_name != name:
+            die("%r: proj %r — метательное летит само, proj называет ту же строку" % (name, prop_name))
         if explosive:
             if fuseDs == 0:
                 die("%r: proj_type=grenade needs fuse_s — заряд без фитиля "
                     "не взводится" % name)
             if not prop_explosive[prop_name]:
-                die("%r: props.csv row %r has no blast filling — бросаемый "
-                    "проп без взрывного наполнения никогда не взорвётся" % (name, prop_name))
+                die("%r: items.csv row %r has no blast filling — бросаемая "
+                    "вещь без взрывного наполнения никогда не взорвётся" % (name, prop_name))
         elif lob:
             if fuseDs != 0:
                 die("%r: proj_type=lob must carry no fuse_s (got %d)" % (name, fuseDs))
