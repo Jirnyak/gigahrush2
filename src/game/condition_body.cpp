@@ -64,9 +64,10 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
     if (!cond_subject(v, subject, rec)) return false;
     const Entity who = subject.body;
     if (who == entt::null && !cond_atom_of_record(a.kind)) return false;
-    const Inventory* bag = rec != kInvalidNpc ? &v.pool->inventory(rec) : nullptr;
-    const RpgStats* sheet =
-        who != entt::null ? body_sheet(*v.reg, *v.pool, who).rpg : &v.pool->rpg(rec);
+    const BodySheetView at =
+        who != entt::null ? body_sheet(*v.reg, *v.pool, who) : v.pool->sheet(rec);
+    const Inventory* bag = at.bag;
+    const RpgStats* sheet = at.rpg;
     switch (a.kind) {
         case CondAtomKind::Bag: {
             ItemId item = kInvalidItem;
@@ -118,9 +119,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             return true;
         }
         case CondAtomKind::Faction: {
-            const std::uint16_t row = who != entt::null ? body_sheet(*v.reg, *v.pool, who).side.row
-                                                        : v.pool->faction(rec);
-            out = row == a.arg ? 1 : 0;
+            out = at.side.row == a.arg ? 1 : 0;
             return true;
         }
         case CondAtomKind::Persona: {
@@ -208,18 +207,16 @@ const BodyView* body_view_of(const Registry& reg) {
 
 void body_held(const Registry& reg, const BodyView* view, Entity e, std::uint64_t tick,
                EffectMask& held) {
-    if (view != nullptr && view->pool != nullptr)
-        if (const RpgStats* rs = body_sheet(reg, *view->pool, e).rpg) perk_effects(*rs, held);
+    const BodySheetView sheet = view != nullptr && view->pool != nullptr
+                                    ? body_sheet(reg, *view->pool, e)
+                                    : BodySheetView{};
+    if (sheet.rpg != nullptr) perk_effects(*sheet.rpg, held);
     if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
         for (std::size_t i = 0; i < kTimedEffectCount; ++i)
             if (tick < s->until[i]) effect_mask_add(held, kTimedEffects[i]);
-    if (view == nullptr || view->pool == nullptr) return;
-    const NpcRef* ref = reg.try_get<const NpcRef>(e);
     const Equipped* eq = reg.try_get<const Equipped>(e);
-    if (ref == nullptr || eq == nullptr || !npc_ref_current(*view->pool, *ref) ||
-        !view->pool->alive(ref->id))
-        return;
-    const Inventory& inv = view->pool->inventory(ref->id);
+    if (eq == nullptr || sheet.bag == nullptr) return;
+    const Inventory& inv = *sheet.bag;
     for (std::size_t r = 0; r < kPersonSlots; ++r) {
         const int idx = equipped_intact_index(inv, *eq, slot_of_row(r));
         if (idx < 0) continue;

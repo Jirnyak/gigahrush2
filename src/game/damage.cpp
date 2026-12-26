@@ -52,10 +52,10 @@ float armour_keep(const Registry& reg, Entity target, DamageChannel ch, const Np
     int resist = a != nullptr ? static_cast<int>(a->resist[i]) : 0;
     if (extraRole != FormRole::Count && i < kItemResistChannels) {
         const EquipSlot extraSlot = role_slot(extraRole);
-        const NpcRef* n = reg.try_get<const NpcRef>(target);
         const Equipped* eq = reg.try_get<const Equipped>(target);
-        if (n != nullptr && eq != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {
-            const Inventory& inv = pool.inventory(n->id);
+        const Inventory* bag = body_sheet(reg, pool, target).bag;
+        if (eq != nullptr && bag != nullptr) {
+            const Inventory& inv = *bag;
             const int idx = equipped_intact_index(inv, *eq, extraSlot);
             if (idx >= 0) {
                 const ItemSlot& s = inv.slots[idx];
@@ -77,12 +77,9 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
 
-    std::int16_t* const hp = body_sheet(reg, pool, target).hp;
+    const BodySheet sheet = body_sheet(reg, pool, target);
+    std::int16_t* const hp = sheet.hp;
     if (hp == nullptr) return out;
-    NpcId aliveNpc = kInvalidNpc;
-    if (const NpcRef* n = reg.try_get<const NpcRef>(target);
-        n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id))
-        aliveNpc = n->id;
 
     // Mitigation happens exactly once, here. Nothing downstream sees `raw`.
     std::int16_t dmg = raw;
@@ -95,11 +92,11 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     out.blocked = static_cast<std::int16_t>(raw - dmg);
 
-    if (out.blocked > 0 && aliveNpc != kInvalidNpc)
+    if (out.blocked > 0 && sheet.bag != nullptr)
         if (const Equipped* teq = reg.try_get<const Equipped>(target)) {
-            Inventory& worn = pool.inventory(aliveNpc);
-            const int at = equipped_index(worn, *teq, kTorsoSlot);
-            if (at >= 0 && stack_spend(worn.slots[at], 1) != 0) sync_armour(reg, pool, target);
+            const int at = equipped_index(*sheet.bag, *teq, kTorsoSlot);
+            if (at >= 0 && stack_spend(sheet.bag->slots[at], 1) != 0)
+                sync_armour(reg, pool, target);
         }
 
     out.hit = true;
@@ -174,11 +171,11 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     if (!reg.valid(e)) return;
-    const NpcRef* n = reg.try_get<const NpcRef>(e);
-    if (!n || !npc_ref_current(pool, *n) || !pool.alive(n->id)) return;
+    const Inventory* bag = body_sheet(std::as_const(reg), pool, e).bag;
+    if (bag == nullptr) return;
 
     const Equipped* eq = reg.try_get<const Equipped>(e);
-    const Inventory& inv = pool.inventory(n->id);
+    const Inventory& inv = *bag;
     const int ai = eq != nullptr ? equipped_index(inv, *eq, kTorsoSlot) : -1;
     if (ai < 0) {
         reg.remove<Armour>(e);
