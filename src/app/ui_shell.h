@@ -54,8 +54,6 @@ struct DeathSummary {
     game::DeathCause cause = game::DeathCause::Unknown;
     std::int32_t floor = 0;
     std::int32_t deepestFloor = 0;
-    std::int32_t accountRub = 0;
-    std::uint32_t kills = 0;
     std::uint32_t playerDeaths = 0;
     std::uint64_t survivedTicks = 0;
     bool hasSavedRun = false;

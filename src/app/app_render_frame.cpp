@@ -21,7 +21,6 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"
-#include "game/body_const.h"
 #include "game/action.h"
 #include "game/action_table.h"
 #include "game/body_sheet.h"
@@ -151,33 +150,11 @@ struct ShotEmitStamp {
 };
 
 struct CombatPulseState {
-    std::uint64_t lastShootStart[2] = {UINT64_MAX, UINT64_MAX};
-    float muzzleFlashSec = 0.0f;
-    float muzzleFlashDur = 0.060f;
-    float muzzleRadiusM = 8.0f;
-    float muzzlePower = 2.8f;
-    vec3 muzzleColor{1.0f, 0.72f, 0.30f};
     ShotEmitStamp muzzleRing[16]{};
     std::uint32_t muzzleCursor = 0u;
 };
 
 CombatPulseState g_combatPulse{};
-
-float camera_recoil_impulse(game::ItemId item) noexcept {
-    const game::RangedDef* def = game::ranged_for_item(item);
-    if (def == nullptr) return 0.55f;
-    const float pellets = static_cast<float>(def->pellets > 0u ? def->pellets : 1u);
-    const float v = game::proj_speed_mps(def->projSpeedDmps);
-    const float bulletKg = static_cast<float>(
-        game::prop_def(static_cast<game::PropId>(def->projProp)).massG) * 0.001f;
-    const float energy = 0.5f * bulletKg * v * v * game::kImpactHpPerJoule * pellets;
-    const float velScale = 0.35f + 0.65f * std::fmin(v, 1000.0f) * 0.002f;
-    const float massKg =
-        std::fmax(0.5f, static_cast<float>(game::item_def(item).massG) * 0.001f);
-    const float raw =
-        std::sqrt(std::fmax(energy, 0.0f)) * velScale / std::pow(massKg, 0.45f);
-    return std::isfinite(raw) ? std::clamp(raw * 0.16f, 0.15f, 1.8f) : 0.55f;
-}
 
 bool muzzle_stamp_claim(CombatPulseState& st, Entity shooter, std::uint64_t startTick) noexcept {
     for (const ShotEmitStamp& s : st.muzzleRing)
@@ -298,36 +275,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                                              ctx.activeLayer, ctx.simTick);
         if (!ctx.shotPath && !ctx.simFrozen && ctx.player != entt::null &&
             ctx.reg.valid(ctx.player)) {
-            const float dt = std::clamp(ctx.frameDt, 0.0f, 0.05f);
             const bool safeMode = ui_runtime_config().safeNoFlicker;
-            const float safeScale = safeMode ? 0.55f : 1.0f;
-            g_combatPulse.muzzleFlashSec =
-                std::max(0.0f, g_combatPulse.muzzleFlashSec - dt);
-            if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player)) {
-                for (int h = 0; h < 2; ++h) {
-                    const game::ActSlot hs =
-                        h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR;
-                    const game::ActWindow& w = game::act_slot(*act, hs);
-                    if (game::act_busy(w, ctx.simTick) && w.action < game::kActionCount &&
-                        game::kActionDelivery[w.action] == game::ActDelivery::Projectile &&
-                        w.startTick != g_combatPulse.lastShootStart[h] &&
-                        game::act_elapsed(w, ctx.simTick) <= 6u) {
-                        g_combatPulse.lastShootStart[h] = w.startTick;
-                        const float rawImp = camera_recoil_impulse(game::act_item(w));
-                        const float flashDur = safeMode ? 0.045f : 0.060f;
-                        if (g_combatPulse.muzzleFlashSec < flashDur) {
-                            g_combatPulse.muzzleFlashSec = flashDur;
-                            g_combatPulse.muzzleFlashDur = flashDur;
-                            g_combatPulse.muzzleRadiusM = 6.5f + 2.2f * rawImp;
-                            g_combatPulse.muzzlePower =
-                                std::clamp(1.35f + 0.95f * rawImp, 1.2f, 2.8f) * safeScale;
-                            g_combatPulse.muzzleColor = vec3{1.0f, 0.72f, 0.30f};
-                        }
-                    }
-                }
-            }
-            static vec3 sLastPlayerMuzzlePos{0.0f, 0.0f, 0.0f};
-            static bool sHasPlayerMuzzlePos = false;
             if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer) {
                 gpu::GpuParticle muzzleFx[64];
                 std::uint32_t muzzleCount = 0u;
@@ -366,10 +314,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                                     kWorldExtent);
                                 break;
                             }
-                        }
-                        if (se == ctx.player) {
-                            sLastPlayerMuzzlePos = mPos;
-                            sHasPlayerMuzzlePos = true;
                         }
                         std::uint32_t rng =
                             (static_cast<std::uint32_t>(w.startTick) ^
@@ -427,21 +371,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                     }
                 }
                 if (muzzleCount > 0u) ctx.verletPass.spawn_particles(muzzleFx, muzzleCount);
-            }
-            if (g_combatPulse.muzzleFlashSec > 0.0f &&
-                g_combatPulse.muzzleFlashDur > 0.0f) {
-                const float f = std::clamp(
-                    g_combatPulse.muzzleFlashSec / g_combatPulse.muzzleFlashDur,
-                    0.0f, 1.0f);
-                const vec3 muzzlePos =
-                    sHasPlayerMuzzlePos
-                        ? sLastPlayerMuzzlePos
-                        : wrap_pos(ctx.camMat.eye + ctx.camMat.forward * 0.75f, kWorldExtent);
-                ctx.lightGrid.add_light(muzzlePos, g_combatPulse.muzzleRadiusM,
-                                        g_combatPulse.muzzleColor,
-                                        g_combatPulse.muzzlePower * f * f);
-            } else {
-                sHasPlayerMuzzlePos = false;
             }
         }
         ctx.lightGrid.update_and_dispatch(cmd);

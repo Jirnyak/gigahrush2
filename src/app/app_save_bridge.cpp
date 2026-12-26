@@ -589,8 +589,6 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
     std::snprintf(ds.killer, sizeof ds.killer, "%s", info.killer);
     ds.floor = ctx.currentFloor;
     ds.deepestFloor = ctx.ledger.deepestFloor;
-    ds.accountRub = info.account;
-    ds.kills = ctx.kills;
     ds.playerDeaths = ctx.ledger.deathCount;
     ds.survivedTicks = ctx.simTick;
     ds.prevNpcId = info.id;

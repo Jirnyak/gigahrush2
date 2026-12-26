@@ -84,10 +84,6 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                               static_cast<unsigned long long>(secs));
             }
             row("Время вахты", val, crt::kPhosphor);
-            std::snprintf(val, sizeof val, "%d ₽", d.accountRub);
-            row("Счёт", val, crt::kPhosphor);
-            std::snprintf(val, sizeof val, "%u", d.kills);
-            row("Побеждено в бою", val, crt::kPhosphor);
             if (d.playerDeaths > 1u ||
                 (d.mode == game::DeathMode::Reincarnate && d.playerDeaths > 0u)) {
                 std::snprintf(val, sizeof val, "%u", d.playerDeaths);
