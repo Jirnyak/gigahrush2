@@ -488,7 +488,8 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
         return entt::null;
     const PropDef& d = prop_def(id);
     const Entity prop = reg.create();
-    reg.emplace<Transform>(prop, seat_in_atom(anchor, pos, q, prop_half(d)), layer, q);
+    reg.emplace<Transform>(prop, wrap_pos(seat_in_atom(anchor, pos, q, prop_half(d)), kWorldExtent),
+                           layer, q);
     reg.emplace<SubVoxelAnchor>(prop, SubVoxelAnchor{wrap_macro(anchor.cx),
                                                      wrap_macro(anchor.cy),
                                                      wrap_macro(anchor.cz),
