@@ -11,10 +11,6 @@ social,общаться,850,none,0,0,0,,реф NPC_UTILITY_INTENT_PATIENCE,npc,n
 shelter,укрыться,0,none,0,0,0,,канон S13.5 — не терпит вовсе,none,none,0,0,0,none
 patrol,обходить,900,none,0,0,0,,канон S13.5,none,to_zone,36,18,-10,none
 wander,шататься,1000,none,0,60,0,,канон S13.5 — никогда не срочно и никогда не ноль,none,none,9,12,22,none
-nest,логово,700,none,0,0,0,,мобье: тяга домой уступает угрозам,none,none,0,0,0,none
-hunt,охотиться,500,none,0,0,0,,голод хищника,npc,none,0,0,0,none
-haul,нести добычу,400,none,0,0,0,,донести важнее прогулки но уступает угрозе,none,none,0,0,0,none
-profit,нажива,850,none,0,0,0,,ценность — глагол (S12.3); шкала как у торговли,none,none,0,0,0,none
 strike,ударить,1000,none,0,0,1,strike,деяние S19; patience не читается — деяние не хотят,npc,none,0,0,0,none
 kill,убить,1000,none,0,0,0,scream,деяние S19; стоимость убийства — kill_price: строка вида жертвы (mobs.csv value) и её опыт,npc,none,0,0,0,none
 rob,обобрать,1000,none,0,0,1,corpse_search,деяние S19; продюсер — сделка без согласия (S14.2 при посадке),npc,none,0,0,0,none

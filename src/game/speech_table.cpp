@@ -3,7 +3,7 @@
 //
 // 6817 lines, sorted by (situation, faction slot) with the wildcard slot last, so
 // every (situation, faction) pair is two contiguous ranges. The bucket table below
-// is the baked index: 34 rows (no verb, then the verbs of verbs.csv) x 8 slots,
+// is the baked index: 30 rows (no verb, then the verbs of verbs.csv) x 8 slots,
 // each naming the ranges of the situation that renders the verb.
 //
 // This file carries Cyrillic string literals (the lines themselves), which is what
@@ -13,7 +13,7 @@
 
 namespace giga::game {
 
-static_assert(kVerbCount == 33, "verb rows are baked against data/verbs.csv");
+static_assert(kVerbCount == 29, "verb rows are baked against data/verbs.csv");
 
 const std::array<const char*, kSpeechLineCount> kSpeechText = {{
     /* AMBIENT CITIZENS    */ "Мы с Толиком договорились: кто первый ревун услышит, тот держит дверь.",
@@ -6863,14 +6863,6 @@ const std::array<SpeechBucket, kSpeechVerbRows * kSpeechFactionSlots>
     // patrol       WORK    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {6324, 80}, {6404, 80}, {6484, 78}, {6562, 81}, {6643, 80}, {6723,  6}, {6729,  6}, {6735, 82},
     // wander       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // nest         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // hunt         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // haul         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // profit       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // strike       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},

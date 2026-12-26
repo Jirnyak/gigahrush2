@@ -1261,10 +1261,10 @@ void format_cond_atom_ru(const game::CondAtom& a, char* out, std::size_t cap) {
             break;
         }
         case game::CondAtomKind::Offers:
-            if (a.arg == 19) std::snprintf(out, cap, "в мастерской");
-            else if (a.arg == 5) std::snprintf(out, cap, "в медпункте");
-            else if (a.arg == 4) std::snprintf(out, cap, "у терминала");
-            else if (a.arg == 7) std::snprintf(out, cap, "в кладовой");
+            if (a.arg == game::kVerbCraft) std::snprintf(out, cap, "в мастерской");
+            else if (a.arg == game::kVerbHeal) std::snprintf(out, cap, "в медпункте");
+            else if (a.arg == game::kVerbWork) std::snprintf(out, cap, "у терминала");
+            else if (a.arg == game::kVerbStore) std::snprintf(out, cap, "в кладовой");
             else std::snprintf(out, cap, "на станции");
             break;
         case game::CondAtomKind::Perk:

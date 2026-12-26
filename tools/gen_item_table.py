@@ -17,8 +17,8 @@ import sys
 import action_rows
 
 # Глаголы, которые предмет УТОЛЯЕТ (CANON S12.3: ресурс, тратится) — слагаемое
-# ЗАПАС предложения комнаты (S12.5). ВЫВОДЯТСЯ из колонок строки: нажива =
-# value (кап i16), а глагол употребления — глагол строки data/actions.csv,
+# ЗАПАС предложения комнаты (S12.5). ВЫВОДЯТСЯ из колонок строки: глагол
+# употребления — глагол строки data/actions.csv,
 # которую предмет называет в `action`, величиной `use_a`. Колонка `effects` —
 # строки data/effects.csv, которые ложатся телу при употреблении (дверь
 # `effect_land@src/game/needs.h`).
@@ -344,7 +344,6 @@ def main():
                num(r, "tier", i, 0, 255),
                props[prop_tok]))
         vec = [0] * len(verbs)
-        vec[verbs["profit"]] = min(num(r, "value", i, 0, 2000000000), 32767)
         if act is not None:
             vec[verbs[act_verb]] = use_a
         verb_vecs.append(vec)
@@ -432,7 +431,7 @@ def main():
             fh.write('    "%s",\n' % iid)
         fh.write("}};\n\n")
         fh.write("// Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).\n"
-                 "// ВЫВЕДЕНЫ из value (нажива) и action/use_a\n"
+                 "// ВЫВЕДЕНЫ из action/use_a\n"
                  "// (есть/пить/лечиться/спать) — ручной разметки нет (S11).\n")
         fh.write("// Длина деяния предметом, мс (колонка use_ms; 0 = длина строки\n"
                  "// действия actions.csv); у вещи с fill — длина пополнения.\n")
