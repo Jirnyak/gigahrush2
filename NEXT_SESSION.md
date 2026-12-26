@@ -2,7 +2,7 @@
 
 Читать по порядку: [AGENTS.md](AGENTS.md), [BASIS.md](BASIS.md), этот файл, затем вход своей сессии и
 решения владельца, которые он называет, в плане линий
-[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) — решения 1–447. Прежние
+[markoaudit/plans/closure-2026-12-21.md](markoaudit/plans/closure-2026-12-21.md) — решения 1–448. Прежние
 входы — [history/NEXT_SESSION-2026-12-26.md](history/NEXT_SESSION-2026-12-26.md),
 [history/NEXT_SESSION-2026-12-25.md](history/NEXT_SESSION-2026-12-25.md) и более ранние в `history/`.
 
