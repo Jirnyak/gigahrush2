@@ -762,13 +762,17 @@ def board_numbers(files, rung_of, build):
     nums["writers"], nums["columns"] = writer_board(files, quiet=True)
     holes, split = system_map(files)[3:5]
     nums["nosys"], nums["split"], nums["split_mods"] = len(holes), len(split_pairs(split)), len(split)
+    verbs, _, count, sites = word_count(files)
+    # Разбор ничего не нашёл — чисел нет, и гейт краснеет на их отсутствии.
+    if verbs and sites:
+        nums["wordless"], nums["wordmany"] = count[0], count[2]
     joints = joint_includes(files)
     if joints is not None:
         nums["joints"] = sum(joints.values())
     # inner, pairs, columns и split_mods — печать без потолка: проводка внутри систем, связность систем,
     # сторож слепоты счёта писателей, число модулей на двух системах
     keys = ["link", "up", "cycles", "doors", "inner", "test_doors", "orphan_doors", "pairs", "state", "scratch",
-            "writers", "columns", "nosys", "split", "split_mods", "joints"]
+            "writers", "columns", "nosys", "split", "split_mods", "wordless", "wordmany", "joints"]
     print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
 
 
@@ -995,11 +999,16 @@ def word_doors(files, verbs):
     return out, sites
 
 
-def word_board(files):
+def word_count(files):
+    """Глаголы verbs.csv по числу мест ядра, которые их исполняют: (глаголы, места слов, счёт 0/1/2+, мест всего)."""
     with open(os.path.join(ROOT, "data", "verbs.csv"), encoding="utf-8", newline="") as f:
         verbs = [(r["id"].strip(), r["door"].strip()) for r in csv.DictReader(f)]
     out, sites = word_doors(files, verbs)
-    count = collections.Counter(min(len(at), 2) for at in out.values())
+    return verbs, out, collections.Counter(min(len(at), 2) for at in out.values()), sites
+
+
+def word_board(files):
+    verbs, out, count, sites = word_count(files)
     print("СЛОВО -> ДВЕРЬ: глагол verbs.csv, его столбец door, места ядра, которые его исполняют")
     for v, door in verbs:
         n = len(out[v])

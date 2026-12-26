@@ -1708,6 +1708,9 @@ set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
 set(GIGA_BOARD_WRITERS_CEILING 68)
 set(GIGA_BOARD_SPLIT_CEILING 15)
+# Слово и дверь: глаголов verbs.csv без исполняющего места ядра; с двумя местами и больше — стена.
+set(GIGA_BOARD_WORDLESS_CEILING 7)
+set(GIGA_BOARD_WORDMANY_CEILING 0)
 # Изменяемые данные ядра по объектным файлам: STATE — глобалы и статика функций, SCRATCH — списки thread_local.
 set(GIGA_BOARD_STATE_CEILING 9)
 set(GIGA_BOARD_SCRATCH_CEILING 37)

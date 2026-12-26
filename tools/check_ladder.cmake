@@ -40,6 +40,9 @@
 #      nosys — модуль ядра без номера системы чертежа и слоя в манифесте: стена на нуле.
 #      split — пар систем чертежа, не разведённых по модулям («A/B» в манифесте): храповик; судится
 #      пара, а не файл — разрез модуля на той же паре числа не меняет. split_mods — таких модулей, печать.
+#      wordless и wordmany — слово языка и его дверь (BASIS, раздел 1: у слова ровно одна дверь одной
+#      системы): глаголов verbs.csv, которых не исполняет ни одно место ядра, — храповик; глаголов с
+#      двумя местами и больше — стена на нуле. Таблицу печатает python3 tools/code_map.py --words.
 #      joints — заголовки ядра, которые клиенты включают мимо стыков «вид» и «ввод»: храповик.
 #
 # «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
@@ -430,7 +433,7 @@ else()
     else()
         string(REGEX MATCH "link=([a-z-]+)" _m "${_board_line}")
         set(_board "${CMAKE_MATCH_1}")
-        foreach(_k up cycles doors inner test_doors orphan_doors pairs state scratch writers columns nosys split split_mods joints)
+        foreach(_k up cycles doors inner test_doors orphan_doors pairs state scratch writers columns nosys split split_mods wordless wordmany joints)
             set(_b_${_k} "")
             if(_board_line MATCHES " ${_k}=([0-9]+)")
                 set(_b_${_k} "${CMAKE_MATCH_1}")
@@ -444,7 +447,7 @@ else()
                 set(_cap_${_ck} "${CMAKE_MATCH_2}")
             endif()
         endforeach()
-        set(_board_keys writers split joints)
+        set(_board_keys writers split wordless wordmany joints)
         if(_b_columns STREQUAL "" OR _b_columns LESS 32)
             list(APPEND LADDER_FAILURES "доска ядра ослепла: столбцов реестра в обращениях найдено «${_b_columns}» — разбор писателей ничего не видит, число writers не судится")
         endif()
@@ -470,15 +473,15 @@ else()
                 list(APPEND LADDER_FAILURES "доска ядра: нет числа или потолка ${_k} (прибор или tools/check_source_rules.cmake)")
             elseif(_b_${_k} GREATER _cap_${_k})
                 string(TOUPPER "${_k}" _ku)
-                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца, новая пара систем в одном модуле, новая статическая переменная ядра, новое включение ядра клиентом мимо стыков — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
+                list(APPEND LADDER_FAILURES "ДОСКА ЯДРА: ${_k} ${_b_${_k}} > потолка ${_cap_${_k}} — число только вниз: новая дверь, новый писатель столбца, новая пара систем в одном модуле, новая статическая переменная ядра, новый глагол без двери или с двумя, новое включение ядра клиентом мимо стыков — вопрос владельцу и подъём GIGA_BOARD_${_ku}_CEILING отдельным шагом")
             endif()
         endforeach()
     endif()
 endif()
 if(_board STREQUAL "on")
-    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} inner=${_b_inner} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} pairs=${_b_pairs} state=${_b_state}/${_cap_state} scratch=${_b_scratch}/${_cap_scratch} writers=${_b_writers}/${_cap_writers} columns=${_b_columns} nosys=${_b_nosys} split=${_b_split}/${_cap_split} split_mods=${_b_split_mods} joints=${_b_joints}/${_cap_joints}")
+    set(_board_pass "board=on link_up=${_b_up} link_cycles=${_b_cycles} doors=${_b_doors}/${_cap_doors} inner=${_b_inner} test_doors=${_b_test_doors}/${_cap_test_doors} orphan_doors=${_b_orphan_doors}/${_cap_orphan_doors} pairs=${_b_pairs} state=${_b_state}/${_cap_state} scratch=${_b_scratch}/${_cap_scratch} writers=${_b_writers}/${_cap_writers} columns=${_b_columns} nosys=${_b_nosys} split=${_b_split}/${_cap_split} split_mods=${_b_split_mods} wordless=${_b_wordless}/${_cap_wordless} wordmany=${_b_wordmany}/${_cap_wordmany} joints=${_b_joints}/${_cap_joints}")
 else()
-    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} columns=${_b_columns} nosys=${_b_nosys} split=${_b_split}/${_cap_split} split_mods=${_b_split_mods} joints=${_b_joints}/${_cap_joints}")
+    set(_board_pass "board=${_board} writers=${_b_writers}/${_cap_writers} columns=${_b_columns} nosys=${_b_nosys} split=${_b_split}/${_cap_split} split_mods=${_b_split_mods} wordless=${_b_wordless}/${_cap_wordless} wordmany=${_b_wordmany}/${_cap_wordmany} joints=${_b_joints}/${_cap_joints}")
 endif()
 
 # ---- вердикт -----------------------------------------------------------------------
