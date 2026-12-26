@@ -12,7 +12,7 @@ namespace giga::game {
 
 // leaving: этаж уходит, и окно забудут, — берётся весь хвост
 void facts_collect(const Registry& reg, const NpcPool& pool, const EventBus& bus,
-                   std::uint16_t* witnessed, Chronicle& chron, FloorColumn& floors,
+                   Chronicle& chron, FloorColumn& floors,
                    std::int16_t floor, std::uint64_t now, bool leaving);
 
 }

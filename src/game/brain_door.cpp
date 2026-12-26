@@ -87,7 +87,6 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         n.foe = sen->foe != entt::null;
         if (n.foe) n.foeDread = static_cast<float>(kFactionDreadE3[sen->foeSide]) * 0.001f;
         n.foeTier = sen->foeTier;
-        n.foeValue = sen->foeValue;
         n.foes = sen->visible;
         n.blind = sen->blind != 0u;
         n.foeBearing = sen->foeBearing;

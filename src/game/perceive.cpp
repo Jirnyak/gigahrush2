@@ -14,7 +14,6 @@
 #include "game/effect.h"
 #include "game/event_bus.h"
 #include "game/floor_place.h"
-#include "game/item_charge.h"
 #include "game/prey.h"
 #include "game/light_vis_bake.h"
 #include "game/look.h"
@@ -32,7 +31,6 @@ bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {
 namespace {
 
 using Body = PerceiveBody;
-using WitnessDeed = PerceiveDeed;
 
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 
@@ -92,40 +90,6 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
         sideVis[body.side.row] = std::max(sideVis[body.side.row], body.vis);
         out.push_back(body);
         place_put(place, e, tr.pos, body.side);
-    }
-}
-
-bool witness_deed(const Registry& reg, const NpcPool& pool, LayerId layer, std::uint64_t tick,
-                  const Fact& f, std::uint32_t seq, Entity who, Entity over, WitnessDeed& out) {
-    const VerbId verb = f.what.verb;
-    if (verb >= kVerbCount || f.value == 0u) return false;
-    if (who == entt::null || !reg.valid(who)) return false;
-    const BodySheetView doer = body_sheet(reg, pool, who);
-    if (doer.row == nullptr) return false;
-    const Transform* tr = reg.try_get<const Transform>(who);
-    if (tr == nullptr || tr->layer != layer) return false;
-    constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
-    const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
-                  (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
-                  (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
-    const float vis = std::max(0.0f, sense_base_of(*doer.row).vis *
-                                         body_quantity(reg, who, Quantity::Visibility, tick));
-    out = WitnessDeed{seq, who, at, vis, verb == kVerbStrike ? over : Entity{entt::null}};
-    return true;
-}
-
-void collect_witness_deeds(const Registry& reg, const NpcPool& pool, const EventBus& bus, LayerId layer,
-                           std::uint64_t tick, std::vector<WitnessDeed>& out) {
-    out.clear();
-    const std::uint32_t end = bus.deeds_end();
-    for (std::uint32_t k = 1; k <= end && k <= EventBus::kDeedWindowCap; ++k) {
-        const std::uint32_t seq = end - k;
-        const Fact& f = bus.deed(seq);
-        if (f.tick + 2u * kPerceivePeriod < tick) break;
-        if (f.tick >= tick || f.tick + kPerceivePeriod < tick) continue;
-        WitnessDeed d;
-        if (witness_deed(reg, pool, layer, tick, f, seq, bus.deed_actor(seq), bus.deed_over(seq), d))
-            out.push_back(d);
     }
 }
 
@@ -196,12 +160,25 @@ float body_light(const LightVisBake* vis, const LampTable* lamps, const MacroGri
     return std::max(light_at(*vis, *lamps, grid, pos), light_at(*vis, *lamps, grid, eye));
 }
 
-bool deed_sensed(const PerceiveWorld& s, const Watcher& w, bool blind, Entity self,
-                 const WitnessDeed& d) {
-    if (d.over == self) return true;
-    return !blind && sight_law(*s.grid, s.subMat, w, d.at, d.at, d.vis, [&] {
-                         return body_light(s.lightVis, s.lamps, *s.grid, d.at, d.at);
-                     }) == SightCut::Seen;
+bool watcher_sees(const PerceiveWorld& s, const Watcher& w, Body& other) {
+    return sight_law(*s.grid, s.subMat, w, other.pos, other.eye, other.vis, [&] {
+               if (other.light < 0.0f)
+                   other.light = body_light(s.lightVis, s.lamps, *s.grid, other.pos, other.eye);
+               return other.light;
+           }) == SightCut::Seen;
+}
+
+// самый зоркий глаз этажа: дальше его дальности, умноженной на заметность деятеля, свидетеля нет
+float sight_reach(const Registry& reg, const FloorPlace& place, std::uint64_t tick) {
+    float reach = 0.0f;
+    for (const PlaceBody& b : place.bodies) {
+        const MobDef* const row = reg.valid(b.e) ? kind_row(reg, b.e) : nullptr;
+        if (row == nullptr) continue;
+        const float m = sense_base_of(*row).sightM *
+                        std::max(0.0f, body_quantity(reg, b.e, Quantity::SightRange, tick));
+        if (std::isfinite(m)) reach = std::max(reach, m);
+    }
+    return reach;
 }
 
 static_assert(kAimFreshTicks == kPerceivePeriod,
@@ -210,11 +187,9 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 }
 
-void perceive_step(Registry& reg, const MacroGrid& grid,
-                   const EventBus& bus, const PairBook& pairs,
+void perceive_step(Registry& reg, const MacroGrid& grid, const PairBook& pairs,
                    NpcPool& pool,
                    const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
-                   std::uint16_t* witnessed,
                    LayerId layer,
                    std::uint64_t tick,
                    const SubField<std::uint16_t>* subMat,
@@ -227,9 +202,6 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
     std::vector<Body>& bodies = scratch.bodies;
     float sideVis[kFactionCount];
     census_bodies(reg, pool, layer, tick, bodies, place, sideVis);
-    std::vector<WitnessDeed>& deeds = scratch.deeds;
-    collect_witness_deeds(reg, pool, bus, layer, tick, deeds);
-    const PerceiveWorld world{&grid, subMat, lightVis, lamps};
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
         const Body& self = bodies[si];
@@ -309,22 +281,40 @@ void perceive_step(Registry& reg, const MacroGrid& grid,
                            });
         }
 
-        if (self.side.id != kInvalidNpc)
-            for (const WitnessDeed& d : deeds) {
-                std::uint16_t& mark = witnessed[d.seq & (EventBus::kDeedWindowCap - 1u)];
-                if (d.actor != e && mark == 0u && deed_sensed(world, w, blind, e, d)) mark = 1u;
-            }
-
         if (sen.foe != entt::null) {
             sen.foeBearing = bestBearing;
-            std::int64_t value = 0;
             const BodySheetView sheet = body_sheet(std::as_const(reg), pool, sen.foe);
             if (sheet.rpg != nullptr) sen.foeTier = sheet.rpg->level;
             sen.foeSide = bestBody->side.row;
-            if (sheet.bag != nullptr) value = inventory_value(*sheet.bag);
-            sen.foeValue = static_cast<std::uint32_t>(
-                std::clamp<std::int64_t>(value, 0, 0xFFFFFFFFll));
         }
+    }
+}
+
+void witness_step(const Registry& reg, const NpcPool& pool, EventBus& bus, const FloorPlace& place,
+                  const PerceiveWorld& world, LayerId layer, std::uint64_t tick) {
+    float reach = -1.0f;
+    for (std::uint32_t s = bus.deeds_begin(); s != bus.deeds_end(); ++s) {
+        const Fact& f = bus.deed(s);
+        if (f.outcome != DeedRefusal::None || f.value == 0u) continue;
+        const Entity doer = bus.deed_actor(s);
+        const Transform* const at =
+            doer != entt::null && reg.valid(doer) ? reg.try_get<const Transform>(doer) : nullptr;
+        if (at == nullptr || at->layer != layer || kind_row(reg, doer) == nullptr) continue;
+        Body seen = census_body(reg, pool, tick, doer, at->pos);
+        if (reach < 0.0f) reach = sight_reach(reg, place, tick);
+        bool known = false;
+        place_near(place, at->pos, reach * seen.vis, ~std::uint64_t{0}, [&](std::uint32_t i) {
+            const Entity who = place.bodies[i].e;
+            if (known || who == doer || !reg.valid(who) || reg.all_of<Dead>(who)) return;
+            const Transform* const tr = reg.try_get<const Transform>(who);
+            const MobDef* const row = kind_row(reg, who);
+            Watcher w;
+            if (tr == nullptr || row == nullptr || tr->layer != layer ||
+                !watcher_of(reg, who, *row, tr->pos, tick, w))
+                return;
+            known = watcher_sees(world, w, seen);
+        });
+        if (known) bus.deed_known(s);
     }
 }
 
@@ -339,10 +329,8 @@ bool body_seen(const Registry& reg, const NpcPool& pool, const PerceiveWorld& wo
         return false;
     Watcher w;
     if (!watcher_of(reg, who, *row, tr->pos, tick, w)) return false;
-    const Body other = census_body(reg, pool, tick, target, at->pos);
-    return sight_law(*world.grid, world.subMat, w, other.pos, other.eye, other.vis, [&] {
-               return body_light(world.lightVis, world.lamps, *world.grid, other.pos, other.eye);
-           }) == SightCut::Seen;
+    Body other = census_body(reg, pool, tick, target, at->pos);
+    return watcher_sees(world, w, other);
 }
 
 }

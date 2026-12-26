@@ -265,7 +265,7 @@ struct Doors;
 // живые тела и окно деяний пишет только свёртка без ухода
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
-                                    const EventBus& bus, const std::uint16_t* witnessed,
+                                    const EventBus& bus,
                                     const FloorModuleKey& key, FloorDeltas& deltas,
                                     bool leaving, std::uint64_t tick,
                                     const Doors* doors = nullptr);

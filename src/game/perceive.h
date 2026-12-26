@@ -57,8 +57,6 @@ struct Senses {
     Entity foe = entt::null;
     // метры до него; <0 == «врага не видно»
     float foeDist = -1.0f;
-    // стоимость инвентаря врага, кап u32
-    std::uint32_t foeValue = 0;
     std::uint8_t foeTier = 0;
     std::uint8_t foeSide = 0;
     // сколько врагов воспринято, кап 255
@@ -83,17 +81,8 @@ struct PerceiveBody {
     float light;
 };
 
-struct PerceiveDeed {
-    std::uint32_t seq;
-    Entity actor;
-    vec3 at;
-    float vis;
-    Entity over;
-};
-
 struct PerceiveScratch {
     std::vector<PerceiveBody> bodies;
-    std::vector<PerceiveDeed> deeds;
 };
 
 struct PerceiveWorld {
@@ -107,11 +96,13 @@ struct PerceiveWorld {
 bool body_seen(const Registry& reg, const NpcPool& pool, const PerceiveWorld& world, Entity who,
                Entity target, std::uint64_t tick);
 
-void perceive_step(Registry& reg, const MacroGrid& grid,
-                   const EventBus& bus, const PairBook& pairs,
+// свидетель дорогого деяния — первый, кто видит деятеля: признак ложится в сам факт окна
+void witness_step(const Registry& reg, const NpcPool& pool, EventBus& bus, const FloorPlace& place,
+                  const PerceiveWorld& world, LayerId layer, std::uint64_t tick);
+
+void perceive_step(Registry& reg, const MacroGrid& grid, const PairBook& pairs,
                    NpcPool& pool,
                    const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
-                   std::uint16_t* witnessed,
                    LayerId layer,
                    std::uint64_t tick,
                    const SubField<std::uint16_t>* subMat,

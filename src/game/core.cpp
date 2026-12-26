@@ -255,6 +255,11 @@ void step_debts(Core& c) {
     debt_step(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.pairs, perceive_world(c), tick_of(c));
 }
 
+void step_witness(Core& c) {
+    witness_step(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.place, perceive_world(c),
+                 c.floor.layer, tick_of(c));
+}
+
 void step_supply(Core& c) {
     (void)supply_cells_follow(c.floor.reg, c.floor.layer, c.floor.bus);
     rooms_supply_step(c.floor.rooms, c.floor.bus);
@@ -395,9 +400,9 @@ void step_support_debt(Core& c) {
 void step_perceive(Core& c) {
     World& w = world_of(c);
     perceive_step(
-        c.floor.reg, w.grid(), c.floor.bus, c.floor.pairs, c.tower.pool,
+        c.floor.reg, w.grid(), c.floor.pairs, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.place, c.floor.perceiveScratch,
-        c.floor.witnessed.data(), c.floor.layer,
+        c.floor.layer,
         tick_of(c),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
         &c.floor.lights.table);
@@ -871,7 +876,7 @@ void design_plan_cast(Tower& t, const CondView& view, std::uint64_t shift) {
 }
 
 void collect_facts(Core& c, bool leaving) {
-    facts_collect(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.witnessed.data(), c.tower.chron,
+    facts_collect(c.floor.reg, c.tower.pool, c.floor.bus, c.tower.chron,
                   c.tower.floors, static_cast<std::int16_t>(c.floor.number), tick_of(c), leaving);
 }
 
@@ -916,6 +921,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"nav", step_nav},
     {"deed_xp", step_deed_xp},
     {"debts", step_debts},
+    {"witness", step_witness},
     {"supply", step_supply},
     {"triggers", step_triggers},
     {"bus_clear", step_bus_clear},
@@ -1159,7 +1165,6 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     NpcId playerId = seat;
     const LoadResult start = c.streamer.ensure_loaded(f.stack, t.registry, f.reg, t.pool,
                                                       floor, playerId, tick_of(c));
-    std::fill(f.witnessed.begin(), f.witnessed.end(), std::uint16_t{0});
     f.player = start.player;
     if (seat != kInvalidNpc && start.layer != kInvalidLayer) {
         if (f.player == entt::null) {
@@ -1183,8 +1188,10 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
 
 void core_floor_fold(Core& c, bool leaving) {
     ActiveFloor& f = c.floor;
+    // хвост окна уходит с этажом: деяния этого тика свидетель метит здесь, следующего тика у них нет
+    if (leaving) step_witness(c);
     if (leaving) collect_facts(c, true);
-    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.bus, f.witnessed.data(),
+    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.bus,
                     f.number, leaving, tick_of(c), &f.doors);
     if (leaving) f.bus.deeds_forget();
 }

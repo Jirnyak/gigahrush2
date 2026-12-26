@@ -66,6 +66,7 @@ public:
         return deedActors_[seq & (kDeedWindowCap - 1u)];
     }
     Entity deed_over(std::uint32_t seq) const { return deedOver_[seq & (kDeedWindowCap - 1u)]; }
+    void deed_known(std::uint32_t seq) { deeds_[seq & (kDeedWindowCap - 1u)].flags |= kFactKnown; }
     const Fact* deed_of(Entity who, std::uint32_t& at) const;
     void deeds_forget() {
         deedNext_ = 0;

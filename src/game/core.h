@@ -132,8 +132,6 @@ struct ActiveFloor {
     ObjectPlace objects;
     LayerId objectsLayer = kInvalidLayer;
     PerceiveScratch perceiveScratch;
-    std::vector<std::uint16_t> witnessed =
-        std::vector<std::uint16_t>(EventBus::kDeedWindowCap, std::uint16_t{0});
     RebakeScheduler nav;
     Doors doors;
     FloorLights lights;

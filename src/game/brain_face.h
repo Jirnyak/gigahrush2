@@ -64,7 +64,6 @@ struct BrainSensed {
     std::int32_t debt = 0;
     std::uint32_t age = kBrainNever;
     std::uint32_t hitAge = kBrainNever;
-    std::uint32_t foeValue = 0;
     std::uint8_t foeTier = 0;
     std::uint8_t foes = 0;
     bool foe = false;

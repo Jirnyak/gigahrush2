@@ -1651,7 +1651,7 @@ static void floor_file_write(const World& w, int floorNumber, std::vector<std::u
 
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
-                                    const EventBus& bus, const std::uint16_t* witnessed,
+                                    const EventBus& bus,
                                     const FloorModuleKey& key, FloorDeltas& deltas,
                                     bool leaving, std::uint64_t tick, const Doors* doors) {
     auto ents = std::make_shared<FloorEntityState>();
@@ -1663,11 +1663,10 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
         ents->deeds.reserve(kept);
         for (std::uint32_t s = next - kept; s != next; ++s) {
             Fact& f = ents->deeds.emplace_back(bus.deed(s));
-            // после загрузки сущности рождаются заново: деятеля и свидетеля факт обязан нести сам
+            // после загрузки сущности рождаются заново: деятеля факт обязан нести сам
             const Entity who = bus.deed_actor(s);
             if (const NpcRef* ref = reg.valid(who) ? reg.try_get<const NpcRef>(who) : nullptr)
                 f.subject = npc_handle(ref->id, ref->gen);
-            if (witnessed[s & (EventBus::kDeedWindowCap - 1u)] != 0u) f.flags |= kFactKnown;
         }
         ents->deedsUnread = next - bus.deeds_begin();
         std::vector<std::uint8_t> bytes;
