@@ -50,7 +50,6 @@ struct ItemDef {
     FormRole equipRole;
     ActionId useAction;
     std::int8_t resist[kItemResistChannels];
-    std::uint8_t parPct;
     std::uint8_t tier;
     std::uint8_t shape;
     std::uint8_t matId;

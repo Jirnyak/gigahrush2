@@ -416,7 +416,7 @@ def main():
             "    ItemDef{ %d, %d, %d, %d, %d, %d, %d,\n"
             "             %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), FormRole::%s,\n"
-            "             %s, {%s}, %d, %d, %d, %d, %d },"
+            "             %s, {%s}, %d, %d, %d, %d },"
             % (i, i + 1, r["id"], massG,
                num(r, "value", i, 0, 2000000000),
                massG,
@@ -432,7 +432,6 @@ def main():
                cat, eq,
                ("%d" % act) if act is not None else "kActionCount",
                ", ".join(str(x) for x in resists),
-               num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0,
                num(r, "tier", i, 0, 255),
                shape, mat_id, fill_mat_id))
         vec = [0] * len(verbs)
@@ -492,11 +491,6 @@ def main():
                              % (name, ", ".join(unused)))
 
     ids = [r["id"] for r in rows]
-    # Деньги — не имя, а столбец par_pct (рубль не особенный, core-closure §Б12):
-    # касса выдаёт самую мелкую вещь с номиналом 100, без неё каталог негоден.
-    if not any((r.get("par_pct") or "").strip() == "100" for r in rows):
-        die("no row with par_pct 100 — the teller has no money unit to pay out")
-
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER)
         fh.write("const std::array<ItemDef, kItemCount> kItemTable = {{\n")

@@ -1,39 +1,16 @@
 #!/usr/bin/env python3
 """Generate src/game/ranged_table.cpp from data/weapons_ranged.csv.
 
-Fourth sibling of gen_mob_table.py / gen_item_table.py / gen_weapon_table.py, same
-contract: data is the truth, the generated .cpp is committed so the build needs no
-Python, and an unknown token is a hard error rather than a silent default.
-
     python tools/gen_ranged_table.py
 
-Scope: the 29 `ProjType.NORMAL` weapons out of the reference's 48 ranged rows, plus
-`grenade` (row 30, 2026-08-13) now that detonation-on-expiry and area damage exist in
-projectile_step. The rest are still flamers, BFG and beams, which need burn statuses
-and hitscan — neither of which exists. Porting their numbers without those systems
-would be a table nothing reads, which is the mistake the mob behaviour column made
-and took a separate commit to undo.
+Что летит — пуля или сама вещь из руки — говорит доставка действия строки (`action`): бросок или
+выстрел. Генератор судит строку целиком:
 
-Three things this generator does that gen_weapon_table.py does not:
-
-  * It judges the gun's own items.csv row: `fill` (what reloads it) must be a row of
-    `category == AMMO` and `use_ms` (how long the reload takes) must be positive, so
-    pointing a weapon at a tin of stew is a build failure rather than an unloadable
-    gun. The numbers themselves are emitted by gen_item_table.py, not here.
-  * A THROWN weapon (its action is delivered by `throw`) must leave `fill` empty: a
-    grenade is not loaded from a pouch of grenade-ammo, it IS the round.
-  * It refuses HALF an explosive. `proj_type = grenade` with no blast radius is a
-    grenade that removes nothing; a blast radius with no fuse is one that never goes
-    off; a blast radius on a `normal` row is a number nothing reads. All three are
-    silent at runtime and all three are a hard error here.
-
-Fields the reference does NOT have, and which are therefore absent here rather than
-invented: `range` (zero on every ranged row — effective range is emergent from speed
-and gravity), `reloadTime` (never set on a ranged weapon; every firearm falls through
-to a flat 1.0 s, which is recorded in the CSV honestly instead of hidden as a magic
-number in code), `durability` (zero on every ranged row — firearms never wear), and
-`damageType` (set on zero physical weapons, so a shotgun does Kinetic in the
-reference, not Buckshot).
+  * ствол: `refill` его строки items.csv — вещь категории AMMO, `use_ms` больше нуля, стопка 1,
+    износа нет;
+  * метательное: `refill` пуст, `proj` называет ту же строку — снаряд оно само;
+  * взрывное метательное (у наполнения вещи есть скорость продуктов) несёт `fuse_s`; `fuse_s` у вещи
+    без взрывного наполнения и взрывное наполнение у пули — отказ.
 """
 
 import csv
@@ -52,11 +29,9 @@ OUT_PATH = os.path.join(REPO, "src", "game", "ranged_table.cpp")
 # ranged_count.h (`kRangedCount`); число предметов — длина items.csv. Пинов нет.
 OUT_COUNT_H = os.path.join(REPO, "src", "game", "ranged_count.h")
 
-# CSV token -> ProjType ordinal ([mob_table.h]). An unknown token is a hard error,
-# not a default: the whole point of the column is that a row states what it fires,
-# and a typo silently falling through to "bullet" would ship a grenade that is a
-# tracer. `web` is absent on purpose — no WEAPON spits one; it is a monster row.
-PROJ_TYPES = {"normal": 0, "grenade": 2, "lob": 2}
+# Номера ProjType (proj_speed.h): летит пуля либо сама вещь из руки. Что из двух — говорит доставка
+# действия строки: бросок — вещь, выстрел — пуля; столбца под это нет.
+PROJ_BULLET, PROJ_THROWN = 0, 2
 
 
 def die(msg):
@@ -128,16 +103,17 @@ def main():
         # raw index only because fists deliberately occupy slot 0.
         by_item[iid] = i + 1
 
-        projTok = (r.get("proj_type") or "normal").strip().lower()
-        if projTok not in PROJ_TYPES:
-            die("%r: proj_type %r is not one of %s"
-                % (name, projTok, "/".join(sorted(PROJ_TYPES))))
-        projType = PROJ_TYPES[projTok]
+        act_name = (r.get("action") or "").strip()
+        if act_name not in action_index:
+            die("%r: action %r — не id строки data/actions.csv" % (name, act_name))
+        thrown_prop = action_index[act_name][1]["delivery"].strip() == "throw"
+        prop_name = (r.get("proj") or "").strip()
+        if prop_name not in prop_index:
+            die("%r: proj %r is not an id in items.csv — нечему лететь" % (name, prop_name))
+        explosive = thrown_prop and prop_explosive[prop_name]
+        lob = thrown_prop and not explosive
 
         fuseDs = fixed(r, "fuse_s", 10, 0, 255)
-        explosive = projTok == "grenade"
-        lob = projTok == "lob"
-        thrown_prop = explosive or lob
         fill = item_fill[name]
         if thrown_prop:
             if fill:
@@ -156,35 +132,21 @@ def main():
             if item_dur[name] not in ("", "0"):
                 die("%r: ствол тратит заряд на магазин — износа (durability %s) у него нет"
                     % (name, item_dur[name]))
-        prop_name = (r.get("proj") or "").strip()
-        if prop_name not in prop_index:
-            die("%r: proj %r is not an id in items.csv — нечему лететь" % (name, prop_name))
         if thrown_prop and prop_name != name:
             die("%r: proj %r — метательное летит само, proj называет ту же строку" % (name, prop_name))
         if explosive:
             if fuseDs == 0:
-                die("%r: proj_type=grenade needs fuse_s — заряд без фитиля "
-                    "не взводится" % name)
-            if not prop_explosive[prop_name]:
-                die("%r: items.csv row %r has no blast filling — бросаемая "
-                    "вещь без взрывного наполнения никогда не взорвётся" % (name, prop_name))
-        elif lob:
-            if fuseDs != 0:
-                die("%r: proj_type=lob must carry no fuse_s (got %d)" % (name, fuseDs))
-            if prop_explosive[prop_name]:
-                die("%r: proj_type=lob resolves to explosive prop %r — use proj_type=grenade"
-                    % (name, prop_name))
+                die("%r: взрывное метательное без fuse_s — заряд без фитиля не взводится" % name)
         else:
             if fuseDs:
-                die("%r: proj_type=%s carries fuse=%d, which nothing reads"
-                    % (name, projTok, fuseDs))
-            if prop_explosive[prop_name]:
+                die("%r: fuse_s %d у вещи без взрывного наполнения не читает никто" % (name, fuseDs))
+            if not thrown_prop and prop_explosive[prop_name]:
                 die("%r: пуля %r со взрывным наполнением не взорвётся" % (name, prop_name))
         projProp = prop_index[prop_name]
 
         # ствол стреляет снарядом и платит зарядом магазина, метательное уходит из руки само
         action, err = action_rows.check(
-            action_index, (r.get("action") or "").strip(), slot="hand",
+            action_index, act_name, slot="hand",
             deliveries=("throw",) if thrown_prop else ("projectile",),
             cost="carrier" if thrown_prop else "charge")
         if err:
@@ -207,7 +169,7 @@ def main():
                 pellets,
                 fixed(r, "magazine", 1, 1, 255),
                 action,
-                projType,
+                PROJ_THROWN if thrown_prop else PROJ_BULLET,
                 projProp,
                 fuseDs))
 
