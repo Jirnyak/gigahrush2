@@ -9,9 +9,14 @@
 
 Столбец `model` — имя файла assets/models/props/<имя>.glb либо примитив из PropShape
 (render/prop_mesh.h); у примитива габарит стоит в ячейках size_*.
+
+Масса вещи — объём вещества на плотность (data/materials.csv, density_kg_m3) плюс наполнение.
+Столбец `volume_l` — литры вещества оболочки: число перекрывает мерку, пустая ячейка — мерка по
+сетке модели или по габариту примитива, ноль — вещь невесома. `fill_l` — литры наполнения.
 """
 
 import csv
+import math
 import os
 import sys
 
@@ -189,35 +194,6 @@ def pick(table, row, col, i, what):
     return table[tok]
 
 
-def item_mass_g(row, i):
-    """Grams for one item, straight out of the row's own `mass_g` column.
-
-    THE COLUMN IS THE SOURCE, exactly as it is for props and mobs — one shape for
-    all three catalogs, an item's weight sitting beside its value and its stack cap
-    where anyone reading the row will see it.
-
-    It was briefly resolved from a rule table (data/item_mass.csv) instead, which is
-    how these 442 values were AUTHORED — writing "документ весит 20 г" once is how
-    75 bureaucratic MISC rows got an honest weight rather than 442 blind guesses.
-    That table did its job and was migrated into this column; the values are now
-    plain data with no indirection to resolve.
-
-    Empty or zero is legal and means "not a physical object": a psi technique is a
-    thing you know, not a thing in your pack, and 20 rows are exactly that. It is
-    NOT a licence for an unfilled column — the CSV carries a value on every row —
-    which is why the prop and mob tables, where 0 would be indistinguishable from
-    unfilled, refuse it outright.
-    """
-    raw = (row.get("mass_g") or "").strip()
-    if not raw.isdigit():
-        die("row %d (%s): mass_g %r must be a whole number of grams — every item "
-            "has a weight" % (i, row["id"], raw))
-    g = int(raw)
-    if g > 4294967295:
-        die("row %d (%s): %d g exceeds uint32" % (i, row["id"], g))
-    return g
-
-
 def camel(sid):
     parts = [p for p in sid.replace("-", "_").split("_") if p]
     if not parts:
@@ -226,16 +202,45 @@ def camel(sid):
 
 
 def load_material_ids():
-    """Вещество — строка data/materials.csv по имени; номер — производное генератора."""
+    """Вещество — строка data/materials.csv по имени: (номер, плотность кг/м³) по имени."""
     with open(MAT_CSV, encoding="utf-8", newline="") as mf:
         rows = list(csv.DictReader(mf))
-    ids = {}
+    ids, density = {}, {}
     for r in rows:
         nm = (r.get("name") or "").strip()
         if not nm or nm in ids:
             die("materials.csv: empty or duplicate name %r" % nm)
         ids[nm] = int(r["id"])
-    return ids
+        density[nm] = float((r.get("density_kg_m3") or "0").strip() or "0")
+    return ids, density
+
+
+def litres(row, col):
+    """Ячейка объёма: None — пусто, иначе литры."""
+    text = (row.get(col) or "").strip()
+    if not text:
+        return None
+    try:
+        v = float(text)
+    except ValueError:
+        die("%r: %s = %r not a number" % (row.get("id"), col, text))
+    if not (v >= 0.0 and math.isfinite(v)):
+        die("%r: %s = %r must be a volume in litres, zero or more" % (row.get("id"), col, text))
+    return v
+
+
+def measured_litres(shape, sizes, model):
+    """Мерка объёма вещества: сетка модели либо габарит примитива, литры."""
+    if model is not None:
+        verts, idx, half = model[1], model[2], model[4]
+        pos = [tuple(v[0][k] * 2.0 * half[k] for k in range(3)) for v in verts]
+        return gen_mesh_pack.mesh_volume(pos, idx) * 1000.0
+    x, y, z = (v * 0.001 for v in sizes)
+    if shape == VALID_SHAPES["Box"]:
+        return x * y * z * 1000.0
+    if shape == VALID_SHAPES["Sphere"]:
+        return math.pi / 6.0 * x * y * z * 1000.0
+    return math.pi / 4.0 * x * y * z * 1000.0
 
 
 def material_ref(row, col, ids, allow_empty):
@@ -252,8 +257,8 @@ def material_ref(row, col, ids, allow_empty):
     return ids[text]
 
 
-def thing_body(r, i, massG, mat_ids, models):
-    """Тело вещи в мире: (fillG, shape, matId, fillMatId, sizes, model)."""
+def thing_body(r, i, mat_ids, density, models):
+    """Тело вещи в мире: (massG, fillG, shape, matId, fillMatId, sizes, model)."""
     sid = r["id"]
     model_name = (r.get("model") or "").strip()
     if not model_name:
@@ -265,18 +270,15 @@ def thing_body(r, i, massG, mat_ids, models):
     if mat_id == 0:
         die("%r: mat = air — у вещи нет оболочки" % sid)
     fill_mat_id = material_ref(r, "fill_mat", mat_ids, allow_empty=True)
-    # Наполнение — в килограммах; атом субвокселя — квант пролива, не мера количества
-    fill_text = (r.get("fill_kg") or "").strip()
-    if bool(fill_text) != (fill_mat_id != 0):
-        die("%r: fill_mat and fill_kg must be both empty or both set" % sid)
+    # Наполнение — литры при плотности своего вещества; атом субвокселя — квант пролива
+    fill_l = litres(r, "fill_l")
+    if (fill_l is not None) != (fill_mat_id != 0):
+        die("%r: fill_mat and fill_l must be both empty or both set" % sid)
     fill_g = 0
-    if fill_text:
-        try:
-            fill_g = int(round(float(fill_text) * 1000.0))
-        except ValueError:
-            die("%r: fill_kg = %r not a number" % (sid, fill_text))
+    if fill_l is not None:
+        fill_g = int(round(fill_l * density[r["fill_mat"].strip()]))
         if fill_g <= 0:
-            die("%r: fill_kg = %r must be positive" % (sid, fill_text))
+            die("%r: fill_l = %r must weigh at least a gram" % (sid, r.get("fill_l")))
     model = NO_MODEL
     if is_model:
         if model_name not in models:
@@ -284,18 +286,21 @@ def thing_body(r, i, massG, mat_ids, models):
                 % (sid, model_name, model_name))
         if any((r.get(c) or "").strip() for c in SIZE_COLS):
             die("%r: габарит строки с моделью — из модели, ячейки size_* пустые" % sid)
-        model, half = models[model_name]
+        model, half = models[model_name][0], models[model_name][1][4]
         sizes = tuple(int(round(2.0 * h * 1000.0)) for h in half)
     else:
         sizes = tuple(int(round(float(r.get(c) or "1.0") * 1000.0)) for c in SIZE_COLS)
     for v in sizes:
         if not (0 < v <= 65535):
             die("row %d (%s): size out of range" % (i, sid))
-    # Масса вещи — оболочка с наполнением: наполнение тяжелее целого — ложь строки
-    if fill_g > massG:
-        die("%r: fill_kg %.3f kg heavier than the whole thing (mass_g %d g)"
-            % (sid, fill_g / 1000.0, massG))
-    return fill_g, shape, mat_id, fill_mat_id, sizes, model
+    volume = litres(r, "volume_l")
+    if volume is None:
+        volume = measured_litres(shape, sizes, models[model_name][1] if is_model else None)
+    # литр × кг/м³ = грамм
+    massG = int(round(volume * density[r["mat"].strip()])) + fill_g
+    if massG > 4294967295:
+        die("row %d (%s): %d g exceeds uint32" % (i, sid, massG))
+    return massG, fill_g, shape, mat_id, fill_mat_id, sizes, model
 
 
 def weapon_limits():
@@ -350,8 +355,8 @@ def main():
     resolved = []
     verbs = load_verbs()
     lights = load_lights()
-    mat_ids = load_material_ids()
-    models = {m[0]: (k, m[4]) for k, m in enumerate(gen_mesh_pack.read_prop_models())}
+    mat_ids, density = load_material_ids()
+    models = {m[0]: (k, m) for k, m in enumerate(gen_mesh_pack.read_prop_models())}
     if len(models) >= NO_MODEL:
         die("моделей вещей %d — строка держит номер в uint16" % len(models))
     enum_lines = []
@@ -393,8 +398,6 @@ def main():
 
         resists = [num(r, c, i, -128, 127) for c in RESIST_COLS]
 
-        massG = item_mass_g(r, i)
-        resolved.append((r["id"], massG))
 
         light_tok = (r.get("light") or "").strip()
         if not light_tok:
@@ -405,7 +408,9 @@ def main():
             die("row %d (%s): unknown light %r (want %s)"
                 % (i, r["id"], light_tok, ", ".join(sorted(lights))))
 
-        fill_g, shape, mat_id, fill_mat_id, sizes, model = thing_body(r, i, massG, mat_ids, models)
+        massG, fill_g, shape, mat_id, fill_mat_id, sizes, model = thing_body(
+            r, i, mat_ids, density, models)
+        resolved.append((r["id"], massG))
         enum_lines.append("    %s = %d," % (camel(r["id"]), i + 1))
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"

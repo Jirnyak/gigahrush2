@@ -265,6 +265,42 @@ def prop_to_unit(mesh):
     return verts, idx, c, h
 
 
+def mesh_volume(pos, idx):
+    """Объём сетки, м³: сумма модулей объёмов связных частей. pos — метры, idx — тройками.
+
+    Знаковая сумма по всей сетке врёт на вывернутых и незамкнутых частях; каждая часть считается
+    от центра своего габарита — у незамкнутой сумма от чужого начала росла бы с расстоянием до него."""
+    at, par = {}, []
+    for p in pos:
+        k = tuple(round(c, 5) for c in p)
+        par.append(at.setdefault(k, len(par)))
+
+    def root(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+
+    tris = [idx[t:t + 3] for t in range(0, len(idx), 3)]
+    for a, b, c in tris:
+        par[root(b)] = root(a)
+        par[root(c)] = root(a)
+    parts = {}
+    for t in tris:
+        parts.setdefault(root(t[0]), []).append(t)
+    total = 0.0
+    for part in parts.values():
+        pts = [pos[i] for t in part for i in t]
+        o = [(min(p[k] for p in pts) + max(p[k] for p in pts)) / 2.0 for k in range(3)]
+        v = 0.0
+        for t in part:
+            a, b, c = ([pos[i][k] - o[k] for k in range(3)] for i in t)
+            v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2])
+                  + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0
+        total += abs(v)
+    return total
+
+
 def read_forms():
     with open(FORMS_CSV, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))

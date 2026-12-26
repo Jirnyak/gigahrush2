@@ -533,7 +533,7 @@ set(GIGA_CSV_COLUMNS
     # 2026-11-28: тег `document` — архивная рамка карточки инвентаря.
     "items.csv:tags_all:LIVE:kItemIsDocument"
     "items.csv:desc_ru:LIVE:item_desc"
-    "items.csv:mass_g:LIVE:.massG"
+    "items.csv:volume_l:LIVE:.massG"
     "items.csv:light:LIVE:.light"
     "items.csv:flight_light:LIVE:item_flight_light"
     "items.csv:model:LIVE:prop_mesh"
@@ -542,7 +542,7 @@ set(GIGA_CSV_COLUMNS
     "items.csv:size_y_m:LIVE:.sizeYMm"
     "items.csv:size_z_m:LIVE:.sizeZMm"
     "items.csv:fill_mat:LIVE:.fillMatId"
-    "items.csv:fill_kg:LIVE:prop_fill_atoms"
+    "items.csv:fill_l:LIVE:prop_fill_atoms"
     "items.csv:carry:LIVE:item_carry"
     "items.csv:tier:LIVE:.tier"
     # --- data/lights.csv: 9 столбцов (CANON S32 П4а 2026-12-01) -----------

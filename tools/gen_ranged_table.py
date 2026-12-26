@@ -103,7 +103,7 @@ def main():
             die("items.csv %r: fill_mat %r — no such material (by name)"
                 % (r["id"].strip(), fill))
         prop_explosive[r["id"].strip()] = (
-            float((r.get("fill_kg") or "0").strip() or "0") > 0.0
+            float((r.get("fill_l") or "0").strip() or "0") > 0.0
             and fill != "" and mat_blast[fill] > 0.0)
     if len(props) > 65535:
         die("items.csv has %d rows — projProp is a uint16" % len(props))
