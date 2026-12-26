@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "ecs/components.h"
+#include "game/body_sheet.h"
 #include "game/container.h"
 #include "game/damage.h"
 #include "game/equip.h"
@@ -29,11 +30,9 @@ struct Holder {
 };
 
 Holder holder_of(const DealCtx& c, Entity e) {
-    if (const NpcRef* n = c.reg.try_get<const NpcRef>(e);
-        n != nullptr && npc_ref_current(c.pool, *n) && c.pool.alive(n->id))
-        return Holder{&c.pool.inventory(n->id), n->id, true};
+    if (const BodySheet s = body_sheet(c.reg, c.pool, e); s.bag != nullptr)
+        return Holder{s.bag, s.side.id, true};
     if (Container* box = c.reg.try_get<Container>(e)) return Holder{&box->inv};
-    if (Bag* bag = c.reg.try_get<Bag>(e)) return Holder{&bag->inv, kInvalidNpc, true};
     return Holder{};
 }
 

@@ -363,14 +363,11 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
         const BodySheetView dying = body_sheet(std::as_const(reg), pool, e);
         const ObjectRef victimRef = body_ref(pool, dying);
         const std::uint32_t price = d.killer != e ? kill_price(dying) : 0u;
-        Inventory spilledInv{};
-        if (const NpcRef* n = reg.try_get<const NpcRef>(e)) {
-            if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
-                Inventory& live = pool.inventory(n->id);
-                spilledInv = live;
-                for (ItemSlot& s : live.slots) s = ItemSlot{};
-                pool.kill(n->id);
-            }
+        const Inventory spilledInv = dying.bag != nullptr ? *dying.bag : Inventory{};
+        if (const NpcRef* n = reg.try_get<const NpcRef>(e);
+            n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {
+            for (ItemSlot& s : pool.inventory(n->id).slots) s = ItemSlot{};
+            pool.kill(n->id);
         }
 
         if (const Transform* vt = reg.try_get<Transform>(e))
@@ -381,6 +378,7 @@ void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, Even
 
         if (reg.valid(e)) {
             kind_drop(reg, e);
+            reg.remove<Bag>(e);
             if (reg.all_of<Acting>(e)) reg.remove<Acting>(e);
             reg.remove<Dead>(e);
             brain_drop(reg, e);

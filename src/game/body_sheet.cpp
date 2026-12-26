@@ -13,6 +13,7 @@ template <class Sheet, class Reg, class Pool>
 Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
     constexpr bool kView = std::is_const_v<Reg>;
     using Mob = std::conditional_t<kView, const OwnSheet, OwnSheet>;
+    using Sack = std::conditional_t<kView, const Bag, Bag>;
     Sheet s;
     if (!reg.valid(e)) return s;
     if (Mob* m = reg.template try_get<Mob>(e)) {
@@ -20,7 +21,7 @@ Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
         s.hp = &m->hp;
         s.row = kind_row(reg, e);
         s.side.row = s.row->faction;
-        if (const Bag* bag = reg.template try_get<const Bag>(e)) s.bag = &bag->inv;
+        if (Sack* bag = reg.template try_get<Sack>(e)) s.bag = &bag->inv;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && pool.valid(n->id)) {
         s = pool.sheet(n->id);

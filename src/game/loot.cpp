@@ -342,17 +342,6 @@ void loot_request(Registry& reg, Entity holder, std::uint32_t seed) {
 void loot_direct(Registry& reg, NpcPool& pool, LayerId layer, const FloorRow& row) {
     static thread_local std::vector<Entity> pending;
     pending.clear();
-    for (const Entity e : reg.view<const Dead, const Bag>()) pending.push_back(e);
-    for (const Entity e : pending) {
-        Container box{};
-        box.inv = reg.get<const Bag>(e).inv;
-        reg.remove<Bag>(e);
-        reg.emplace_or_replace<Container>(e, box);
-        for (const ItemSlot& s : box.inv.slots)
-            if (item_valid(s.item) && s.count > 0)
-                publish_item_supply(reg, e, s.item, static_cast<std::int32_t>(s.count));
-    }
-    pending.clear();
     for (auto [e, p, t] : reg.view<const LootPending, const Transform>().each())
         if (t.layer == layer) pending.push_back(e);
     if (pending.empty()) return;

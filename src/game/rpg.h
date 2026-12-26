@@ -92,16 +92,16 @@ struct BodySide {
 };
 
 // лист и здоровье лежат у жителя в записи, у твари на теле; пусто — нет ни того, ни другого
-template <class Rpg, class Hp>
+template <class Rpg, class Hp, class Inv>
 struct BodySheetOf {
     Rpg* rpg = nullptr;
     Hp* hp = nullptr;
     const MobDef* row = nullptr;
     BodySide side;
-    const Inventory* bag = nullptr;
+    Inv* bag = nullptr;
 };
-using BodySheet = BodySheetOf<RpgStats, std::int16_t>;
-using BodySheetView = BodySheetOf<const RpgStats, const std::int16_t>;
+using BodySheet = BodySheetOf<RpgStats, std::int16_t, Inventory>;
+using BodySheetView = BodySheetOf<const RpgStats, const std::int16_t, const Inventory>;
 
 // порог опыта, очки, потолок и цена убийства считают набранное сверх уровня рождения
 inline int levels_grown(const RpgStats& r, const MobDef& row) {
