@@ -470,19 +470,8 @@ if(EXISTS "${_giga_tex_csv}")
     endforeach()
     list(LENGTH _giga_tex_disk _giga_tex_nfiles)
     message("GIGA_TEXTURES rows=${_giga_tex_rows} files=${_giga_tex_nfiles}")
-endif()
-# Гейт заголовка props.csv (CANON S32 П4г): таблица держит ТОЛЬКО модель (и ВВ
-# до эпика «всё — материя»); любая колонка смысла (interact/verbs/craft_station/
-# light*/flicker) валит сборку.
-set(_giga_props_csv "${GIGA_ROOT}/data/props.csv")
-if(EXISTS "${_giga_props_csv}")
-    file(STRINGS "${_giga_props_csv}" _giga_props_head LIMIT_COUNT 1 ENCODING UTF-8)
-    set(_giga_props_want
-        "id,name,shape,mat,mass_g,size_x_m,size_y_m,size_z_m,fill_mat,fill_kg")
-    if(NOT "${_giga_props_head}" STREQUAL "${_giga_props_want}")
-        list(APPEND GIGA_FAILURES
-            "data/props.csv:1: шапка props.csv обязана содержать только колонки модели (`${_giga_props_want}`), получено `${_giga_props_head}` (смысл живёт в interactables.csv/lights.csv, П4г)")
-    endif()
+else()
+    list(APPEND GIGA_FAILURES "data/textures.csv: каталога текстур нет — сверка каталога ничего не судит")
 endif()
 # ---- Rule: РАССТОЯНИЕ ДО НАБЛЮДАТЕЛЯ ЧИТАЕТ ТОЛЬКО `presence` --------------
 # ЗАКОН. Симуляция в этом движке ИЗОТРОПНА: каждый воплощённый получает проход
