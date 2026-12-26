@@ -221,11 +221,9 @@ out in full even where it repeats another folder's pattern, so modules stay
 independently editable, deletable, and copy-pasteable as templates — no shared
 "floor utils" layer to tangle them. A module touches exactly three PLACES
 outside its folder, all of it data rows: its value in `FloorKind` (one per
-folder, held by `source_rules`), its row in `data/floors.csv` and its rows in `floor_gen.cpp`'s per-kind dispatch
-tables — **ten of them as of 2026-11-29**: `kGenerators`, `kRuleDeclarers`,
-`kRuleAppliers`, `kGravityFrames`, `kRoomDeclarers`, `kDoorwayEnumerators`,
-`kContentPlacers`, `kAntourageExtras`, `kModuleGenVersions`, `kFloorRules`.
-Delete the folder + those rows and the floor is gone cleanly. CMake globs
+folder, held by `source_rules`), its row in `data/floors.csv` and its row in the generated module table
+`kFloorModules` (`src/game/floor_modules.h`, written by `tools/gen_floor_table.py` from the CSV).
+Delete the folder and the CSV row, re-run the generator, and the floor is gone cleanly. CMake globs
 `src/game/*.cpp` recursively, so a new folder needs no build edit.
 
 **The wall is the compiler's (owner, 2026-11-29: modules never cross, no theme
