@@ -65,7 +65,9 @@
 | Общий файл | Держит |
 |---|---|
 | `save.*`, `tools/check_csv_columns.cmake`, `tools/module_words.txt`, `src/app/app_*`, `src/game/floors/**` | «объекты» |
-| `core.*`, `combat.cpp`, `deal.cpp` | «отношения и фраза» |
+| `core.*`, `combat.*`, `land.*`, `blast.*`, `death.*`, `deal.cpp` | «отношения и фраза» |
+| `projectile.*` | «объекты» |
+| `medium_harm.*` | «отношения и фраза» до старта сессии «вещество», затем она |
 | `tools/**` кроме названного выше, `CMakeLists.txt`, потолки в `tools/check_source_rules.cmake` | «приборы» |
 | `tools/ladder_rungs.txt` | «приборы» первым коммитом, затем «объекты» |
 | `door.*`, `materials.csv`, `tools/gen_material_table.py` | «объекты» до старта сессии «вещество», затем она |
