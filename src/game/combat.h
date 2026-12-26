@@ -17,6 +17,7 @@
 #include "game/equip.h"
 #include "game/inventory.h"
 #include "game/item_table.h"
+#include "game/land.h"
 #include "game/noise.h"
 #include "game/particles.h"
 #include "game/ranged_table.h"
@@ -25,6 +26,10 @@
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
 #include "world/materials.h"
+#include "game/blast.h"
+#include "game/death.h"
+#include "game/medium_harm.h"
+#include "game/projectile.h"
 
 namespace giga {
 struct CarveScratch;
@@ -37,16 +42,6 @@ namespace giga::game {
 
 enum class PropId : std::uint16_t;
 struct CarveProposalQueue;
-
-struct Projectile {
-    // for the kill feed; may already be dead
-    Entity source = entt::null;
-    // hard bound, so a stray shot cannot live forever
-    std::uint16_t ttlMs = 0;
-    std::uint8_t proj = 0;
-    ActionId action = static_cast<ActionId>(kActionCount);
-    LightId light = kNoLight;
-};
 
 struct GunHand {
     ItemId weapon = kInvalidItem;
@@ -86,31 +81,6 @@ void hand_switch_step(Registry& reg, const NpcPool& pool, std::uint64_t tick);
 
 void equip_forget_step(Registry& reg, const NpcPool& pool);
 
-struct PlayerMelee {
-    std::uint32_t kills = 0;
-};
-
-inline constexpr std::uint16_t kProjTtlMs = 4000;
-
-struct LandCtx {
-    ParticleBurstQueue* particles = nullptr;
-    const GravityField* gravity = nullptr;
-    std::uint64_t tick = 0;
-    EventBus* bus = nullptr;
-    vec3 at{0.0f, 0.0f, 0.0f};
-    NoiseField* noise = nullptr;
-    std::uint8_t part = 0;
-};
-
-void finalize_deaths(Registry& reg, const LevelStack& stack, NpcPool& pool, EventBus& bus,
-                     std::uint64_t tick);
-
-enum class DeathCause : std::uint8_t {
-    Attrition = 0, World, Self, Body, Unknown
-};
-
-DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d);
-
 void mob_attack_step(Registry& reg, const MacroGrid& grid, LayerId layer, std::uint64_t tick,
                      const GravityField* gravity);
 
@@ -118,59 +88,6 @@ inline constexpr int kBagSocket = 2;
 
 void throw_step(Registry& reg, NpcPool& pool, LayerId layer, std::uint64_t tick,
                 const GravityField* gravity);
-
-inline constexpr std::size_t kMaxCarveProposals = 128;
-
-struct CarveProposal {
-    float x = 0.0f;
-    float y = 0.0f;
-    float z = 0.0f;
-    float energy = 0.0f;
-    std::uint32_t seed = 0;
-    // CellType
-    std::uint16_t pourMat = 0;
-    std::uint16_t pourAtoms = 0;
-};
-static_assert(std::is_trivially_copyable_v<CarveProposal>,
-              "CarveProposal must stay a pure POD struct");
-
-struct CarveProposalQueue {
-    CarveProposal items[kMaxCarveProposals] = {};
-    std::uint8_t count = 0;
-
-    void clear() { count = 0; }
-
-    bool push(float x, float y, float z, float energy, std::uint32_t seed) {
-        if (count >= kMaxCarveProposals) return false;
-        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
-            !std::isfinite(energy) || !(energy > 0.0f))
-            return false;
-        items[count++] = CarveProposal{x, y, z, energy, seed};
-        return true;
-    }
-};
-static_assert(std::is_trivially_copyable_v<CarveProposalQueue>,
-              "CarveProposalQueue must stay a pure POD struct");
-
-struct CarveApplied {
-    // снято субвокселей карвом
-    std::int32_t removed = 0;
-    // налито атомов продукта
-    std::int32_t poured = 0;
-};
-CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
-                                  CarveScratch& scratch, CarveResult& res,
-                                  std::vector<std::uint32_t>& matterDirty,
-                                  ParticleBurstQueue* particles);
-
-void charge_step(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
-                 std::uint64_t tick, CarveProposalQueue* carves, ParticleBurstQueue* particles,
-                 NoiseField* noise, EventBus* bus, std::vector<std::uint32_t>* dirtyCells);
-
-void projectile_step(Registry& reg, NpcPool& pool, EventBus& bus, LevelStack& stack,
-                     LayerId layer, float dt, std::uint64_t tick, CarveProposalQueue* carves,
-                     ParticleBurstQueue* particles, NoiseField* noise,
-                     std::vector<std::uint32_t>* dirtyCells);
 
 void ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                  std::uint64_t tick, NoiseField* noise);
@@ -204,16 +121,5 @@ void swing_step(Registry& reg, NpcPool& pool, EventBus* bus, LayerId layer, std:
                 const MacroGrid* grid, CarveProposalQueue* carves, ParticleBurstQueue* particles,
                 const GravityField* gravity, World* world, SwingLog* log, NoiseField* noise,
                 std::vector<std::uint32_t>* dirtyCells);
-
-struct MatterExposure {
-    // HP после брони, ещё не нанесённые
-    float debt = 0.0f;
-    float elapsed = 0.25f;
-    std::uint8_t channel = 0xFFu;
-    bool gas = false;
-};
-
-void material_damage_step(Registry& reg, NpcPool& pool, const LevelStack& stack, LayerId layer,
-                          float dt, ParticleBurstQueue* particles, NoiseField* noise);
 
 }
