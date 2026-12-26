@@ -12,7 +12,7 @@ namespace giga::game {
 enum class AnomalyMode : std::uint8_t { Called, Permanent, Count };
 inline constexpr std::size_t kAnomalyModeCount = 2;
 
-inline constexpr std::size_t kAnomalyCount = 8;
+inline constexpr std::size_t kAnomalyCount = 2;
 static_assert(kAnomalyCount <= 32, "учёт идущих аномалий этажа — u32");
 // номер режима в аргументе условия идёт сразу за номерами строк
 inline constexpr std::uint32_t kAnomalyModeBase = 32;
@@ -27,17 +27,11 @@ struct AnomalyDef {
 
 inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{
     {"classic", "Типовой (ГОСТ-С)", "фиолетовый туман жжёт лёгкие, твари лезут из всех щелей", AnomalyMode::Called, 65535u},
-    {"wet", "Тяжёлый влажный", "пол мокрый от конденсата, каждый шаг разносится далеко", AnomalyMode::Called, 65535u},
-    {"electric", "Озоновый пробой", "лампы лопаются с треском, воздух режет озоном, гермы падают раньше", AnomalyMode::Called, 65535u},
-    {"meat", "Красный биологический", "стены теплеют и потеют бурой сыростью, тварей заметно больше", AnomalyMode::Called, 65535u},
-    {"maronary", "Маронарий", "знакомые вещи в руках кажутся чужими, волна проходит короче", AnomalyMode::Called, 65535u},
-    {"istotit", "Истотит", "гермы срываются раньше, за дверью теснее, чем людей в коридоре", AnomalyMode::Called, 65535u},
-    {"veretar", "Веретар", "вещи и люди исчезают без следа, оставляя тёплый белый песок", AnomalyMode::Called, 65535u},
-    {"lock", "Замок", "ближайший ящик заперт, его ключ лежит неподалёку", AnomalyMode::Called, 21u},
+    {"lock", "Замок", "ближайший ящик заперт, его ключ лежит неподалёку", AnomalyMode::Called, 17u},
 }};
 
 inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{
-    0x000000FFu,
+    0x00000003u,
     0x00000000u,
 }};
 

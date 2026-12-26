@@ -20,7 +20,7 @@ inline constexpr AnomalyAct kAnomalyModules[kAnomalyModuleCount] = {
 };
 
 inline constexpr std::uint8_t kAnomalyRowModule[kAnomalyCount] = {
-    0, 0, 0, 0, 0, 0, 0, 1,
+    0, 1,
 };
 
 inline AnomalyAct anomaly_module(std::uint32_t row) {

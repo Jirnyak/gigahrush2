@@ -37,7 +37,6 @@ struct Doorway {
 };
 
 inline constexpr std::uint16_t kRoomTagHermetic = 1u << 0;
-inline constexpr std::uint16_t kRoomTagNest = 1u << 1;
 
 struct RoomBox {
     // origin, wrapped
@@ -67,24 +66,6 @@ struct RoomRecord {
     // слот в FloorRooms::supplies (0 = нулевой)
     std::uint16_t supplyIdx = 0;
 };
-
-// Ребро 8: (128/8)³ = 4096 бинов дёшево судятся потолками; ребро 4 дало бы ×8 бинов ради 4 клеток
-inline constexpr int kRoomBinShift = 3;
-// 8 клеток = 16 м
-inline constexpr int kRoomBinEdge = 1 << kRoomBinShift;
-// 128 >> 3 = 16
-inline constexpr int kRoomBinDim = kMacroDim >> kRoomBinShift;
-inline constexpr std::size_t kRoomBinCount =
-    static_cast<std::size_t>(kRoomBinDim) * kRoomBinDim * kRoomBinDim;
-
-inline std::size_t room_bin_index(int bx, int by, int bz) {
-    // dim — степень двойки, wrap маской
-    const int m = kRoomBinDim - 1;
-    return (static_cast<std::size_t>(bz & m) * kRoomBinDim +
-            static_cast<std::size_t>(by & m)) *
-               kRoomBinDim +
-           static_cast<std::size_t>(bx & m);
-}
 
 // (kSubDim / kBodyClearanceSub)² = (8 / 4)²: тел с клиренсом 1 м на клетку 2 м
 inline constexpr std::uint32_t kRoomBodiesPerCell = 4;
@@ -117,11 +98,6 @@ struct FloorRooms {
     std::vector<std::array<std::int32_t, kVerbCount>> supplies;
     // kMacroDim^3, u16; пуст до rooms_reset
     std::vector<RoomId> roomAt;
-    // kRoomBinCount после rooms_reset
-    std::vector<std::vector<RoomId>> bins;
-    // Потолки бинов [бин × kVerbCount], храповик как maxOffer.
-    std::vector<std::int32_t> binCeil;
-    std::int32_t maxOffer[kVerbCount] = {};
     // Клетки, объявленные дважды. Гейт: 0. Первый объявивший владеет клеткой
     // (детерминизм); второй считается вслух, а не молчит.
     std::uint32_t overlapCells = 0;
@@ -183,8 +159,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
                     const std::int16_t* declared = nullptr);
 
 std::array<std::int32_t, kVerbCount>& room_ensure_supply(FloorRooms& fr, RoomId id);
-
-void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id);
 
 RoomId room_at(const FloorRooms& fr, int x, int y, int z);
 
@@ -268,11 +242,3 @@ GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
 GIGA_ROW_BYTES(giga::game::RoomRecord, 4);
 GIGA_ROW_BYTES(giga::game::SpawnPoint, 8);
 
-GIGA_PO2(giga::game::kRoomBinDim);
-GIGA_PO2(giga::game::kRoomBinCount);
-
-static_assert(giga::game::kRoomBinDim << giga::game::kRoomBinShift
-                  == giga::kMacroDim,
-              "решётка бинов покрывает тор РОВНО: сдвиг и сторона не "
-              "разъехались, иначе у крайнего бина другой размер — "
-              "привилегированное место, которого изотропия не допускает");

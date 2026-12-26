@@ -20,38 +20,6 @@ void rooms_reset(FloorRooms& fr) {
     fr.refused = 0;
     fr.roomAt.assign(
         static_cast<std::size_t>(kMacroDim) * kMacroDim * kMacroDim, kNoRoom);
-    fr.bins.assign(kRoomBinCount, {});
-    fr.binCeil.assign(kRoomBinCount * kVerbCount, 0);
-    for (std::size_t v = 0; v < kVerbCount; ++v) fr.maxOffer[v] = 0;
-}
-
-void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id) {
-    if (fr.binCeil.empty() || id == kNoRoom || id > fr.features.size()) return;
-    const auto& feat = fr.features[id - 1];
-    const auto decl = fr.room_declared(id);
-    const auto sup = fr.room_supply(id);
-    const std::uint32_t end = feat.boxFirst + feat.boxCount;
-    if (end > fr.boxes.size()) return;
-    for (std::uint32_t b = feat.boxFirst; b < end; ++b) {
-        const RoomBox& box = fr.boxes[b];
-        const int bx0 = box.x >> kRoomBinShift;
-        const int by0 = box.y >> kRoomBinShift;
-        const int bz0 = box.z >> kRoomBinShift;
-        const int bx1 = (box.x + box.sx - 1) >> kRoomBinShift;
-        const int by1 = (box.y + box.sy - 1) >> kRoomBinShift;
-        const int bz1 = (box.z + box.sz - 1) >> kRoomBinShift;
-        for (int bz = bz0; bz <= bz1; ++bz)
-            for (int by = by0; by <= by1; ++by)
-                for (int bx = bx0; bx <= bx1; ++bx) {
-                    std::int32_t* ceil =
-                        &fr.binCeil[room_bin_index(bx, by, bz) * kVerbCount];
-                    for (std::size_t v = 0; v < kVerbCount; ++v) {
-                        const std::int32_t offer =
-                            static_cast<std::int32_t>(decl[v]) + sup[v];
-                        if (offer > ceil[v]) ceil[v] = offer;
-                    }
-                }
-    }
 }
 
 std::array<std::int32_t, kVerbCount>& room_ensure_supply(FloorRooms& fr,
@@ -132,32 +100,12 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
     }
     feat.cells = static_cast<std::uint16_t>(stamped > 0xFFFFu ? 0xFFFFu : stamped);
 
-    for (int b = 0; b < boxCount; ++b) {
-        const RoomBox& box = boxes[b];
-        const int bx0 = box.x >> kRoomBinShift;
-        const int by0 = box.y >> kRoomBinShift;
-        const int bz0 = box.z >> kRoomBinShift;
-        const int bx1 = (box.x + box.sx - 1) >> kRoomBinShift;
-        const int by1 = (box.y + box.sy - 1) >> kRoomBinShift;
-        const int bz1 = (box.z + box.sz - 1) >> kRoomBinShift;
-        for (int bz = bz0; bz <= bz1; ++bz)
-            for (int by = by0; by <= by1; ++by)
-                for (int bx = bx0; bx <= bx1; ++bx) {
-                    auto& bin = fr.bins[room_bin_index(bx, by, bz)];
-                    if (bin.empty() || bin.back() != id) bin.push_back(id);
-                }
-    }
-    for (std::size_t v = 0; v < kVerbCount; ++v)
-        if (static_cast<std::int32_t>(targetDecl[v]) > fr.maxOffer[v])
-            fr.maxOffer[v] = targetDecl[v];
-
     fr.boxes.insert(fr.boxes.end(), boxes, boxes + boxCount);
     fr.features.push_back(feat);
     RoomRecord rec{};
     rec.owner = owner;
     rec.supplyIdx = 0;
     fr.records.push_back(rec);
-    rooms_bin_ceil_raise(fr, id);
     return id;
 }
 

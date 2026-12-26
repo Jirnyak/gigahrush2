@@ -15,13 +15,8 @@ template <class VerbArray>
 void add_verb_supply(FloorRooms& fr, RoomId room, const VerbArray& vec,
                      int mult) {
     auto& sup = room_ensure_supply(fr, room);
-    const auto decl = fr.room_declared(room);
-    for (std::size_t v = 0; v < kVerbCount; ++v) {
+    for (std::size_t v = 0; v < kVerbCount; ++v)
         sup[v] += static_cast<std::int32_t>(vec[v]) * mult;
-        const std::int32_t bound = static_cast<std::int32_t>(decl[v]) + sup[v];
-        if (bound > fr.maxOffer[v]) fr.maxOffer[v] = bound;
-    }
-    if (mult > 0) rooms_bin_ceil_raise(fr, room);
 }
 
 void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,

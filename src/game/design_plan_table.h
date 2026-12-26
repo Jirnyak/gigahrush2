@@ -29,13 +29,13 @@ struct DesignPlanRow {
 inline constexpr std::size_t kDesignPlanCount = 8;
 inline constexpr std::array<DesignPlanRow, kDesignPlanCount> kDesignPlan = {{
     {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 24u, 16}, 0xCD26A996u, 120u * kSimHz, kNoCond, 240, kDesignAllFloors, DesignWhen::Shift},  // samosbor_classic
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 1u}, 28u, 16}, 0xCE7810AEu, 130u * kSimHz, kNoCond, 80, kDesignAllFloors, DesignWhen::Shift},  // samosbor_wet
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 2u}, 20u, 16}, 0x905EAB2Du, 114u * kSimHz, kNoCond, 64, kDesignAllFloors, DesignWhen::Shift},  // samosbor_electric
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 3u}, 26u, 16}, 0xCAC6EC5Du, 138u * kSimHz, kNoCond, 56, kDesignAllFloors, DesignWhen::Shift},  // samosbor_meat
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 4u}, 16u, 16}, 0x2A1F8D77u, 98u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_maronary
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 5u}, 18u, 16}, 0xE983FA68u, 110u * kSimHz, kNoCond, 12, kDesignAllFloors, DesignWhen::Shift},  // samosbor_istotit
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 6u}, 20u, 16}, 0x44FF26D9u, 115u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_veretar
-    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 7u}, 6u, 16}, 0xEF0D7842u, 60u * kSimHz, kNoCond, 200, kDesignAllFloors, DesignWhen::Shift},  // lock
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 28u, 16}, 0xCE7810AEu, 130u * kSimHz, kNoCond, 80, kDesignAllFloors, DesignWhen::Shift},  // samosbor_wet
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 20u, 16}, 0x905EAB2Du, 114u * kSimHz, kNoCond, 64, kDesignAllFloors, DesignWhen::Shift},  // samosbor_electric
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 26u, 16}, 0xCAC6EC5Du, 138u * kSimHz, kNoCond, 56, kDesignAllFloors, DesignWhen::Shift},  // samosbor_meat
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 16u, 16}, 0x2A1F8D77u, 98u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_maronary
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 18u, 16}, 0xE983FA68u, 110u * kSimHz, kNoCond, 12, kDesignAllFloors, DesignWhen::Shift},  // samosbor_istotit
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 0u}, 20u, 16}, 0x44FF26D9u, 115u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_veretar
+    {0ull, Deed{ObjectRef{ObjectKind::Row, RowTable::Anomalies, 0, 1u}, 6u, 16}, 0xEF0D7842u, 60u * kSimHz, kNoCond, 200, kDesignAllFloors, DesignWhen::Shift},  // lock
 }};
 
 } // namespace giga::game
