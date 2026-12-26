@@ -8,7 +8,6 @@ void rooms_reset(FloorRooms& fr) {
     fr.features.clear();
     fr.records.clear();
     fr.boxes.clear();
-    fr.boxAnchors.clear();
     fr.declaredArchetypes.clear();
     // слот 0: нулевой профиль декларации
     fr.declaredArchetypes.push_back({});

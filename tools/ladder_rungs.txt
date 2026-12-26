@@ -124,7 +124,6 @@ deal                L7   27     этаж    # дверь глаголов «вз
 serve               L7   16     этаж    # дверь утоления
 wear                L7   12     этаж    # дверь глагола «надеть»: вещь сумки в гнездо тела, пустой объект освобождает гнездо
 serve_step          L7   16     этаж    # проход serve_step и serve_busy (S33 п.4)
-settle              L7   11     этаж    # доселение (S26)
 sound_cue           L7   4      этаж    # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума
 xp                  L7   12     этаж
 
@@ -241,7 +240,6 @@ core/text           -    -      этаж
 core/wrap           -    1      этаж
 world/anchor        -    6      этаж
 world/atom_box      -    38     этаж
-world/clearance     -    11     этаж
 world/destruct      -    2      этаж
 world/field         -    4      этаж
 world/field_names   -    4      этаж

@@ -31,10 +31,10 @@ std::uint16_t resolved_height_mm(std::uint16_t stored) {
     return stored != 0 ? stored : kDefaultHeightMm;
 }
 
-}
-
 float body_half_height(std::uint16_t height_mm) {
     return static_cast<float>(resolved_height_mm(height_mm)) / 2000.0f;
+}
+
 }
 
 static float stature(const MobDef& row, std::uint16_t height_mm) {

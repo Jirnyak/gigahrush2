@@ -77,23 +77,11 @@ inline std::uint32_t room_capacity(const RoomFeature& f) noexcept {
     return room_capacity(f.cells);
 }
 
-struct RoomTargetAnchor {
-    // клетка стояния (0..127), внутри комнаты
-    std::uint8_t cx = 0;
-    std::uint8_t cy = 0;
-    std::uint8_t cz = 0;
-    // 1 = опора + боковой выход подтверждены
-    std::uint8_t valid = 0;
-};
-
 struct FloorRooms {
     // неизменяемые фичи этажа; RoomId = индекс + 1
     std::vector<RoomFeature> features;
     std::vector<RoomRecord> records;
     std::vector<RoomBox> boxes;
-    // Опорные цели параллельно `boxes` (`boxAnchors.size() == boxes.size()`
-    // после `rooms_bake_anchors`, пусто до запекания по геометрии).
-    std::vector<RoomTargetAnchor> boxAnchors;
     std::vector<std::array<std::int16_t, kVerbCount>> declaredArchetypes;
     std::vector<std::array<std::int32_t, kVerbCount>> supplies;
     // kMacroDim^3, u16; пуст до rooms_reset

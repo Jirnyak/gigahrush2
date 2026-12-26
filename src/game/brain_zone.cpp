@@ -11,7 +11,6 @@
 #include "game/guide.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
-#include "game/settle.h"
 #include "game/zone_nav.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
