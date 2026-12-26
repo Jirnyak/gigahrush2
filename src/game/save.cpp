@@ -26,7 +26,6 @@
 #include "game/mob_table.h"
 #include "game/npc_ref.h"
 #include "game/room.h"
-#include "game/craft.h"
 #include "game/combat.h"
 #include "game/door.h"
 #include "game/loot.h"
@@ -515,7 +514,7 @@ static_assert(kFastTravelWire == 32);
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveHeaderWire + kSaveFixedWire ==
               // 60 + 60
-              120 + kCraftingWire);
+              120);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -531,11 +530,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     bw.i32(st.passport.floor);
     bw.u32(st.passport.seat);
     visit_ledger(bw, st.passport.ledger);
-    {
-        const std::size_t at = body.size();
-        body.resize(at + kCraftingWire);
-        craft_write(st.craft, body.data() + at);
-    }
     bw.u32(st.kills);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
     body.insert(body.end(), st.macroBlob.begin(), st.macroBlob.end());
@@ -658,13 +652,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     visit_ledger(r, tmp.passport.ledger);
     if (!unpack_run_meta_u16(tmp.passport.ledger, h.runMeta))
         return fail(SaveError::LayoutMismatch);
-    {
-        const std::size_t pos = r.at();
-        if (baseFixed < pos + kCraftingWire) return fail(SaveError::TooShort);
-        if (!craft_read(bytes + kSaveHeaderWire + pos, kCraftingWire, tmp.craft))
-            return fail(SaveError::TooShort);
-        r.skip(kCraftingWire);
-    }
     r.u32(tmp.kills);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) r.u8(tmp.fastTravel.raw()[i]);
     {

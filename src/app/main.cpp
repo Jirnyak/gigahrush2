@@ -25,7 +25,6 @@
 #include "app/app_save_bridge.h"
 #include "app/app_ui_dispatch.h"
 #include "app/cpuid_guard.h"
-#include "app/craft_ui.h"
 #include "app/crash_log.h"
 #include "app/hud_ui.h"
 #include "app/save_slot.h"
@@ -44,7 +43,6 @@
 #include "game/floor_stream.h"
 #include "game/trigger.h"
 #include "game/economy.h"
-#include "game/craft.h"
 #include "game/condition.h"
 #include "game/combat.h"
 #include "game/save.h"
@@ -73,7 +71,6 @@
 #include "audio/audio_system.h"
 #include "render/imgui_layer.h"
 #include "render/intro_ui.h"
-#include "render/journal_ui.h"
 #include "render/inventory_ui.h"
 #include "render/vk_device.h"
 #include "render/vk_renderer.h"
@@ -439,17 +436,13 @@ int main(int argc, char** argv) {
     bool attackHeld = false;
     bool rmbHeld = false;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
-    CraftUiRequest pendingCraftReq{};
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
-    game::CraftingState& crafting = core.tower.crafting;
     bool showConsole = false;
     bool consoleFocus = false;
     InvUiState invUi;
     Entity lootEntity = entt::null;
-    bool lootIsCorpse = false;
-    std::vector<JournalRow> journalRows;
     giga::app::WindowConsole consoleCtx;
     std::vector<game::Deed>& seatDeeds = consoleCtx.deeds;
     char consoleInput[256] = {};
@@ -514,10 +507,8 @@ int main(int argc, char** argv) {
         .wireClockReset = wireClockReset,
         .showConsole = showConsole,
         .lootEntity = lootEntity,
-        .lootIsCorpse = lootIsCorpse,
         .attackHeld = attackHeld,
         .rmbHeld = rmbHeld,
-        .pendingCraftReq = pendingCraftReq,
         .seatButtons = consoleCtx.buttons,
         .deeds = seatDeeds,
         .saveWanted = saveWanted,
@@ -733,7 +724,6 @@ int main(int argc, char** argv) {
         .bus = bus,
         .noiseField = noiseField,
         .doors = doors,
-        .crafting = crafting,
         .floors = core.tower.floors,
         .condView = condView,
         .focus = g_focus,
@@ -764,8 +754,6 @@ int main(int argc, char** argv) {
         .loadWanted = loadWanted,
         .interactWanted = interactWanted,
         .lootEntity = lootEntity,
-        .lootIsCorpse = lootIsCorpse,
-        .pendingCraftReq = pendingCraftReq,
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
         .deedNoteAt = deedNoteAt};
@@ -1232,7 +1220,6 @@ int main(int argc, char** argv) {
                 .floors = core.tower.floors,
                 .focus = g_focus,
                 .ledger = ledger,
-                .crafting = crafting,
                 .chron = chron,
                 .binds = binds,
                 .rebindCapture = rebindCapture,
@@ -1250,15 +1237,12 @@ int main(int argc, char** argv) {
                 .consoleHistPos = consoleHistPos,
                 .invUi = invUi,
                 .lootEntity = lootEntity,
-                .lootIsCorpse = lootIsCorpse,
                 .camera = camera,
                 .camMat = camMat,
-                .journalRows = journalRows,
                 .deeds = seatDeeds,
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
                 .saveLine = saveLine,
-                .pendingCraftReq = pendingCraftReq,
                 .saveSlot = floorIo.saveSlot,
                 .loadWanted = loadWanted,
                 .newRunWanted = newRunWanted,

@@ -218,7 +218,7 @@
    гейт `ladder`.
 2. **Открыто** (формы стоят): строки `perks.csv` (первым), `effects.csv`, `conditions.csv`,
    `loot_profiles.csv`, `containers.csv`,
-   `transitions.csv`, `craft_*.csv`, места нужды и станции в `interactables.csv`, предметы, мобы и
+   `transitions.csv`, места нужды и станции в `interactables.csv`, предметы, мобы и
    вещества (`materials.csv`) числами существующих колонок; модули этажей — словами
    `tools/module_words.txt`.
 3. **Ждать формы — не писать и не обходить:** мозги и профессии (М1), аномалии и самосбор (СБ1),

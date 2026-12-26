@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "app/craft_ui.h"
 #include "app/hud_ui.h"
 #include "core/rng.h"
 #include "core/text.h"
@@ -24,12 +23,10 @@ namespace giga {
 class InputState;
 struct IntroFx;
 struct InvUiState;
-struct JournalRow;
 struct UiShell;
 namespace game {
 class Chronicle;
 struct CondView;
-struct CraftingState;
 class EventBus;
 struct FastTravelState;
 struct FloorColumn;
@@ -71,7 +68,6 @@ struct GameUiDispatchCtx {
     const game::FloorColumn& floors;
     const game::Focus& focus;
     const game::RunLedger& ledger;
-    const game::CraftingState& crafting;
     game::Chronicle& chron;
     const game::KeybindTable& binds;
     int& rebindCapture;
@@ -91,17 +87,14 @@ struct GameUiDispatchCtx {
 
     InvUiState& invUi;
     Entity& lootEntity;
-    bool& lootIsCorpse;
     const CameraSeat& camera;
     const CameraMatrices& camMat;
-    std::vector<JournalRow>& journalRows;
     std::vector<game::Deed>& deeds;
 
     const char* deedNote = nullptr;
     std::uint64_t deedNoteAt = 0;
     const char* saveLine = nullptr;
 
-    CraftUiRequest& pendingCraftReq;
 
     int& saveSlot;
     bool& loadWanted;
@@ -124,9 +117,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx);
 void sync_mouse_capture(InputState& input, SDL_Window* window, bool on);
 void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
              std::uint32_t amount = 0, std::uint8_t slot = 0);
-game::InteractId craft_station_under_aim(const Registry& reg,
-                                         const game::Focus& focus);
-
 template <class Ctx>
 void exec_shell_command(Ctx& ctx, const char* line) {
     char msg[512];

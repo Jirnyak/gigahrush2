@@ -47,7 +47,7 @@ std::uint8_t clamp_rpg_level(int level) {
 
 }
 
-std::uint32_t xp_for_level(std::uint8_t level) {
+static std::uint32_t xp_for_level(std::uint8_t level) {
     if (level <= 1) return 0;
     const std::uint32_t rank = static_cast<std::uint32_t>(level) - 1u;
     return 75u + 25u * rank + 10u * rank * (rank - 1u);
@@ -152,7 +152,7 @@ PerkMask perk_free_mask() {
     return m;
 }
 
-std::uint32_t perks_taken(const RpgStats& r, const MobDef& row) {
+static std::uint32_t perks_taken(const RpgStats& r, const MobDef& row) {
     std::uint32_t n = 0;
     for (std::size_t w = 0; w < kPerkWords; ++w) {
         // перки, с которыми вид рождается, очков не стоят

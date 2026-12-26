@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "ecs/registry.h"
-#include "game/craft.h"
 #include "game/player_command.h"
 #include "world/level_stack.h"
 
@@ -30,7 +29,6 @@ struct ConsoleContext {
     LevelStack* stack = nullptr;
     FloorRegistry* floors = nullptr;
     FloorStreamer* streamer = nullptr;
-    CraftingState* crafting = nullptr;
     CarveProposalQueue* carves = nullptr;
     CarveScratch* carveScratch = nullptr;
     Entity player = entt::null;
@@ -50,7 +48,6 @@ struct ConsoleContext {
 
     bool* godWanted = nullptr;
     bool propsChanged = false;
-    LearnResult learnt{};
     std::uint32_t waitTicks = 0;
 };
 

@@ -43,7 +43,6 @@ struct InteractDef {
     const char* prompt;
     const char* poseNode;
     InteractKind kind;
-    std::uint8_t disassemble;
     CondId need;
     std::uint16_t needItem;
 };

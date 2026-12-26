@@ -22,7 +22,7 @@ VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 OUT_H = os.path.join(REPO, "src", "game", "interact_table.h")
 OUT_CPP = os.path.join(REPO, "src", "game", "interact_table.cpp")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
-EXPECTED_COLS = ["id", "kind", "prompt", "verbs", "actions", "disassemble",
+EXPECTED_COLS = ["id", "kind", "prompt", "verbs", "actions",
                  "pose_node", "requires", "need_item", "note"]
 
 # Названных деяний у строки не больше, чем глаголов-кандидатов: сегодня максимум
@@ -146,10 +146,6 @@ def main():
                     for i, r in enumerate(csv.DictReader(fh))}
     verbs = load_verbs()
     action_index = action_rows.load()
-    craft_k = verbs.get("craft")
-    if craft_k is None:
-        die("verbs.csv lost the craft verb — the craft hang has no language")
-
     sids = []
     defs = []
     verb_vecs = []
@@ -173,13 +169,6 @@ def main():
 
         vec = parse_verbs(sid, r.get("verbs"), verbs)
         act_cells = parse_actions(sid, r.get("actions"), vec, verbs, action_index)
-        dis_tok = (r.get("disassemble") or "").strip()
-        if dis_tok not in ("", "1"):
-            die("%r: disassemble %r — want 1 or empty" % (sid, dis_tok))
-        disassemble = 1 if dis_tok else 0
-        if disassemble and vec[craft_k] <= 0:
-            die("%r: disassemble without the craft verb — the station window never "
-                "opens on a hang that is not a station" % sid)
 
         need_tok = (r.get("requires") or "").strip()
         why = cond_rows.check(conds, need_tok, cond_rows.LOCK) if need_tok else None
@@ -211,7 +200,7 @@ def main():
         sids.append(sid)
         verb_vecs.append(vec)
         act_rows_list.append(act_cells)
-        defs.append((sid, prompt, pose_node, kind, disassemble, need, need_item))
+        defs.append((sid, prompt, pose_node, kind, need, need_item))
 
     for k, row_idx in zip(INTERACT_KINDS, kind_default_row):
         if row_idx >= len(rows):
@@ -271,7 +260,6 @@ struct InteractDef {
     const char* prompt;
     const char* poseNode;
     InteractKind kind;
-    std::uint8_t disassemble;
     CondId need;
     std::uint16_t needItem;
 };
@@ -340,10 +328,10 @@ namespace giga::game {
 
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
 """)
-        for i, (sid, prompt, pose_node, kind, disassemble, need, need_item) in enumerate(defs):
+        for i, (sid, prompt, pose_node, kind, need, need_item) in enumerate(defs):
             fh.write('    // [%d] %s\n' % (i, sid))
-            fh.write('    InteractDef{"%s", "%s", "%s", InteractKind::%s, %du, %s, %du},\n'
-                     % (esc(sid), esc(prompt), esc(pose_node), kind, disassemble, need,
+            fh.write('    InteractDef{"%s", "%s", "%s", InteractKind::%s, %s, %du},\n'
+                     % (esc(sid), esc(prompt), esc(pose_node), kind, need,
                         need_item))
         fh.write("}};\n\nconst std::array<std::array<std::int16_t, kVerbCount>, "
                  "kInteractCount> kInteractVerbs = {{\n")

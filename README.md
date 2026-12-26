@@ -93,8 +93,8 @@
 - **Damage Types:** Piercing, Bludgeoning, Psi, Fire, Energy.
 - **Probabilistic Voxel Erosion:** Material table maps damage types to destruction probability (zero-alloc, no per-voxel HP). Auto bursts on walls chip sub-voxel paint.
 
-### 7. Inventory Grid, Craft & Body-Segment Equipment
-- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over the item table (`data/items.csv`), 185 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](history/items.md), [encumbrance.h](src/game/encumbrance.h)).
+### 7. Inventory Grid & Body-Segment Equipment
+- **Grid:** Fixed $8 \times 8$ inventory grid over the item table (`data/items.csv`) and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](history/items.md), [encumbrance.h](src/game/encumbrance.h)).
 - **Body-Segment Slots:** Equipment slots map directly to body segments in `data/prop_forms.csv` (`arm_l` / `arm_r` / `torso` … in [src/game/equip.h](src/game/equip.h); `off` bitmask toggles active items on any equipped segment such as hand lamps).
 - **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$) with zero item respawn.
 

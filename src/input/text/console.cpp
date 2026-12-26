@@ -136,7 +136,6 @@ void console_bind(ConsoleContext& ctx, Core& core) {
     ctx.stack = &core.floor.stack;
     ctx.floors = &core.tower.registry;
     ctx.streamer = &core.streamer;
-    ctx.crafting = &core.tower.crafting;
     ctx.carves = &core.floor.combatCarves;
     ctx.carveScratch = &core.floor.carveScratch;
     ctx.player = core.floor.player;
@@ -850,21 +849,8 @@ bool use_cell(ConsoleContext& ctx, std::uint32_t cell, char* out, std::size_t ca
         if (out && cap) std::snprintf(out, cap, "use: %s — requested", item_name(item));
         return true;
     }
-    if (craft_source_for_item(item) == kCraftSourceCount) {
-        if (out && cap)
-            std::snprintf(out, cap, "use: у %s нет своего действия", item_name(item));
-        return false;
-    }
-    ctx.learnt = craft_learn_from_item(*ctx.crafting, bag, item);
-    if (out && cap)
-        std::snprintf(out, cap,
-                      "use: чертёж %s — источник %s, выучено %u, израсходован %d, известно %u",
-                      item_name(item),
-                      ctx.learnt.source < kCraftSourceCount ? kCraftSourceIds[ctx.learnt.source]
-                                                            : "нет",
-                      ctx.learnt.learned, ctx.learnt.consumed ? 1 : 0,
-                      craft_known_count(*ctx.crafting));
-    return true;
+    if (out && cap) std::snprintf(out, cap, "use: у %s нет своего действия", item_name(item));
+    return false;
 }
 
 bool console_register_defaults(Console& con) {

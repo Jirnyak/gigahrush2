@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "app/app_ui_dispatch.h"
-#include "app/craft_ui.h"
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/item_table.h"
@@ -24,7 +23,6 @@ namespace game {
 struct BarterOffer;
 struct CondView;
 class Console;
-struct CraftingState;
 struct Doors;
 class EventBus;
 struct ExecScript;
@@ -51,7 +49,6 @@ enum class ConsoleRequest : std::uint32_t {
     Save,
     Load,
     Interact,
-    Journal,
     Inventory,
 };
 
@@ -67,7 +64,6 @@ struct ConsoleShellCtx {
     game::EventBus& bus;
     game::NoiseField& noiseField;
     game::Doors& doors;
-    game::CraftingState& crafting;
     const game::FloorColumn& floors;
     game::CondView& condView;
     game::Focus& focus;
@@ -106,9 +102,7 @@ struct ConsoleShellCtx {
     bool& interactWanted;
 
     Entity& lootEntity;
-    bool& lootIsCorpse;
 
-    CraftUiRequest& pendingCraftReq;
 
     char* deedNote = nullptr;
     std::size_t deedNoteCap = 0;

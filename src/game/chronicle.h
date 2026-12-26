@@ -49,9 +49,6 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind, std::uint64_t n
 std::uint32_t plan_running(const Chronicle& ch, std::int16_t floor, VerbId kind,
                            std::uint64_t now);
 
-std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
-                      char* out, std::size_t cap);
-
 }
 
 #include "core/po2.h"

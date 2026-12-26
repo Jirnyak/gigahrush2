@@ -368,7 +368,6 @@ def main():
     from gen_pose_table import load_poses
     poses = load_poses()
     carries = []
-    is_doc = []
     for i, r in enumerate(rows):
         if r["id"] in seen:
             die("duplicate id %r at row %d" % (r["id"], i))
@@ -462,10 +461,6 @@ def main():
             die("row %d (%s): unknown carry pose %r (want a row of data/poses.csv: %s)"
                 % (i, r["id"], carry_tok, ", ".join(sorted(poses))))
         carries.append(poses[carry_tok] if carry_tok else "Count")
-        # ДОКУМЕНТ — тег `document` столбца tags_all (теги через «|»): карточка
-        # инвентаря рисует его архивной рамкой. Признак из данных, а не из
-        # формы текста (переводов строки в описании).
-        is_doc.append(1 if "document" in (r.get("tags_all") or "").split("|") else 0)
 
         names.append("    %s," % cpp_string(r["name_ru"].strip()))
         # Описание читает карточка сумки; пустое законно — вещь без текста.
@@ -543,11 +538,6 @@ def main():
         fh.write("const std::array<PoseId, kItemCount> kItemCarry = {{\n")
         for iid, cp in zip(ids, carries):
             fh.write("    PoseId::%s,  // %s\n" % (cp, iid))
-        fh.write("}};\n\n")
-        fh.write("// Документ (тег `document` в tags_all) — архивная рамка карточки.\n")
-        fh.write("const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{\n")
-        for iid, dflag in zip(ids, is_doc):
-            fh.write("    %d,  // %s\n" % (dflag, iid))
         fh.write("}};\n\n")
         fh.write("static_assert(kItemEffectsMax == %d, \"gen_item_table.py EFFECTS_MAX\");\n"
                  % EFFECTS_MAX)

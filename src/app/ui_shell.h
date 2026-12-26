@@ -25,10 +25,8 @@ enum : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
 enum class UiWindow : std::uint8_t {
     None = 0,
     Inventory,
-    Craft,
     // меню кабины лифта
     Elevator,
-    Journal,
 };
 
 inline const char* death_cause_label_ru(game::DeathCause cause) {

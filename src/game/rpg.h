@@ -38,7 +38,6 @@ inline constexpr std::array<const char*, kAttrCount> kAttrTag = [] {
 inline constexpr std::uint32_t kStartAttrPoints = kAttrCount;
 inline constexpr std::uint8_t kAttrBase = 1;
 
-std::uint32_t xp_for_level(std::uint8_t level);
 
 // 12 слов: лист ровно 64 Б (16 Б шапки + 48 Б маски) — степень двойки без пустых байт
 inline constexpr std::size_t kPerkWords = 12;
@@ -108,7 +107,6 @@ inline int levels_grown(const RpgStats& r, const MobDef& row) {
     return r.level > row.tier ? r.level - row.tier : 0;
 }
 
-std::uint32_t perks_taken(const RpgStats& r, const MobDef& row);
 std::uint32_t perk_points(const RpgStats& r, const MobDef& row);
 bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed, const MobDef& row);
 

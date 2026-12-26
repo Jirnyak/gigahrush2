@@ -26,24 +26,4 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
     return left.count;
 }
 
-std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
-                            std::int64_t n, std::uint64_t skip) {
-    std::int64_t moved = 0;
-    for (int i = 0; i < kInvSlots && moved < n; ++i) {
-        if ((skip >> i) & 1u) continue;
-        ItemSlot& s = from.slots[i];
-        if (s.item != item || s.count == 0) continue;
-        const std::int64_t want = n - moved;
-        const std::uint16_t take =
-            static_cast<std::uint16_t>(want < s.count ? want : s.count);
-        const std::uint16_t unplaced =
-            inventory_give(to, item, take, stack_part(s, take).charge);
-        const std::uint16_t landed = static_cast<std::uint16_t>(take - unplaced);
-        stack_drop(s, landed);
-        moved += landed;
-        if (unplaced != 0) break;
-    }
-    return moved;
-}
-
 }

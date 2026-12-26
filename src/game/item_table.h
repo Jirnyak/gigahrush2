@@ -141,27 +141,8 @@ inline const char* item_desc(ItemId id) {
     return kItemDescs[static_cast<std::size_t>(item_row(id)) - 1];
 }
 
-extern const std::array<std::uint8_t, kItemCount> kItemIsDocument;
-inline bool item_is_document(ItemId id) {
-    return kItemIsDocument[static_cast<std::size_t>(item_row(id)) - 1] != 0;
-}
-
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
                              std::uint16_t charge = kChargeNew);
-
-std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
-                            std::int64_t n, std::uint64_t skip = 0);
-
-inline std::int64_t inventory_money(const Inventory& inv, std::uint64_t skip = 0) {
-    std::int64_t v = 0;
-    for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& s = inv.slots[i];
-        if ((skip >> i) & 1u || s.count == 0 || !item_valid(s.item)) continue;
-        const ItemDef& d = item_def(s.item);
-        v += static_cast<std::int64_t>(d.value) * s.count * d.parPct / 100;
-    }
-    return v;
-}
 
 inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     std::uint32_t g = 0;

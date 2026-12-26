@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "app/app_ui_dispatch.h"
-#include "app/craft_ui.h"
 #include "app/save_slot.h"
 #include "app/ui_shell.h"
 #include "core/math.h"
@@ -120,10 +119,8 @@ struct SaveBridgeCtx {
     bool& wireClockReset;
     bool& showConsole;
     Entity& lootEntity;
-    bool& lootIsCorpse;
     bool& attackHeld;
     bool& rmbHeld;
-    CraftUiRequest& pendingCraftReq;
     std::uint32_t& seatButtons;
     std::vector<game::Deed>& deeds;
     bool& saveWanted;

@@ -6,53 +6,53 @@ namespace giga::game {
 
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [0] terminal
-    InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, 0u, kNoCond, 0u},
+    InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, kNoCond, 0u},
     // [1] corpse
-    InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 0u, kNoCond, 0u},
+    InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, kNoCond, 0u},
     // [2] loot
-    InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 0u, kNoCond, 0u},
+    InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, kNoCond, 0u},
     // [3] crate
-    InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 0u, kNoCond, 0u},
+    InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, kNoCond, 0u},
     // [4] lift_call
-    InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::Switch, 0u, kNoCond, 0u},
+    InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::Switch, kNoCond, 0u},
     // [5] lift_panel
-    InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 0u, kNoCond, 0u},
+    InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, kNoCond, 0u},
     // [6] workbench
-    InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond, 0u},
+    InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, kNoCond, 0u},
     // [7] lathe
-    InteractDef{"lathe", "ТОКАРНЫЙ СТАНОК", "", InteractKind::Lathe, 0u, kNoCond, 0u},
+    InteractDef{"lathe", "ТОКАРНЫЙ СТАНОК", "", InteractKind::Lathe, kNoCond, 0u},
     // [8] lab_bench
-    InteractDef{"lab_bench", "ХИМСТОЛ", "", InteractKind::LabBench, 0u, kNoCond, 0u},
+    InteractDef{"lab_bench", "ХИМСТОЛ", "", InteractKind::LabBench, kNoCond, 0u},
     // [9] serve
-    InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, kNoCond, 0u},
     // [10] kitchen_stove
-    InteractDef{"kitchen_stove", "ПРИГОТОВИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"kitchen_stove", "ПРИГОТОВИТЬ", "", InteractKind::Serve, kNoCond, 0u},
     // [11] kitchen_table
-    InteractDef{"kitchen_table", "ПОЕСТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"kitchen_table", "ПОЕСТЬ", "", InteractKind::Serve, kNoCond, 0u},
     // [12] toilet_pan
-    InteractDef{"toilet_pan", "УБОРНАЯ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"toilet_pan", "УБОРНАЯ", "", InteractKind::Serve, kNoCond, 0u},
     // [13] bed_cot
-    InteractDef{"bed_cot", "ОТДОХНУТЬ", "bed", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"bed_cot", "ОТДОХНУТЬ", "bed", InteractKind::Serve, kNoCond, 0u},
     // [14] sofa
-    InteractDef{"sofa", "ПРИЛЕЧЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"sofa", "ПРИЛЕЧЬ", "seat", InteractKind::Serve, kNoCond, 0u},
     // [15] sink
-    InteractDef{"sink", "УМЫТЬСЯ И ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"sink", "УМЫТЬСЯ И ПОПИТЬ", "", InteractKind::Serve, kNoCond, 0u},
     // [16] safe
-    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, kNoCond, 0u},
+    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, kNoCond, 0u},
     // [17] drinking_fountain
-    InteractDef{"drinking_fountain", "ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"drinking_fountain", "ПОПИТЬ", "", InteractKind::Serve, kNoCond, 0u},
     // [18] bench
-    InteractDef{"bench", "ПРИСЕСТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
+    InteractDef{"bench", "ПРИСЕСТЬ", "seat", InteractKind::Serve, kNoCond, 0u},
     // [19] medicine_cabinet
-    InteractDef{"medicine_cabinet", "ОТКРЫТЬ АПТЕЧКУ", "", InteractKind::Crate, 0u, kNoCond, 0u},
+    InteractDef{"medicine_cabinet", "ОТКРЫТЬ АПТЕЧКУ", "", InteractKind::Crate, kNoCond, 0u},
     // [20] locked_locker
-    InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, 0u, kNoCond, 0u},
+    InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, kNoCond, 0u},
     // [21] locked
-    InteractDef{"locked", "ОТКРЫТЬ ЗАМОК", "", InteractKind::Crate, 0u, 0, 202u},
+    InteractDef{"locked", "ОТКРЫТЬ ЗАМОК", "", InteractKind::Crate, 0, 202u},
     // [22] door_switch
-    InteractDef{"door_switch", "ПРИВОД ДВЕРИ", "", InteractKind::Switch, 0u, kNoCond, 0u},
+    InteractDef{"door_switch", "ПРИВОД ДВЕРИ", "", InteractKind::Switch, kNoCond, 0u},
     // [23] span_switch
-    InteractDef{"span_switch", "ПРИВОД МОСТА", "", InteractKind::Switch, 0u, kNoCond, 0u},
+    InteractDef{"span_switch", "ПРИВОД МОСТА", "", InteractKind::Switch, kNoCond, 0u},
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{

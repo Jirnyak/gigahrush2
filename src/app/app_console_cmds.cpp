@@ -18,7 +18,6 @@
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/container.h"
-#include "game/craft.h"
 #include "game/door.h"
 #include "game/economy.h"
 #include "game/embody.h"
@@ -56,7 +55,6 @@ constexpr RequestRow kRequestRows[] = {
     {"save", "save the run", ConsoleRequest::Save},
     {"load", "load the saved run", ConsoleRequest::Load},
     {"interact", "use what is in front", ConsoleRequest::Interact},
-    {"journal", "toggle the journal", ConsoleRequest::Journal},
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
 };
 
@@ -151,11 +149,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                             ctx.shell.window == UiWindow::Inventory) &&
                            !ctx.showConsole) {
                     exec_shell_command(ctx, "inventory");
-                } else if (btn == SDL_GAMEPAD_BUTTON_BACK &&
-                           (ctx.shell.window == UiWindow::None ||
-                            ctx.shell.window == UiWindow::Journal) &&
-                           !ctx.showConsole) {
-                    exec_shell_command(ctx, "journal");
                 } else if (btn == SDL_GAMEPAD_BUTTON_EAST &&
                            (ctx.shell.window != UiWindow::None || ctx.showConsole)) {
                     exec_shell_command(ctx, "menu");
@@ -229,13 +222,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
         ctx.consoleLog.push_back(std::string("> ") + line);
         if (msg[0]) ctx.consoleLog.push_back(msg);
     }
-    if (const game::LearnResult learnt = std::exchange(ctx.consoleCtx.learnt, {});
-        learnt.source < game::kCraftSourceCount) {
-        if (ctx.deedNote && ctx.deedNoteCap > 0)
-            std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s +%u",
-                          game::kCraftSourceText[learnt.source], learnt.learned);
-        ctx.deedNoteAt = ctx.simTick;
-    }
 
     const std::uint32_t reqs = std::exchange(ctx.consoleCtx.requestBits, 0u);
     const auto has = [&](ConsoleRequest r) { return (reqs & request_bit(r)) != 0; };
@@ -288,13 +274,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     }
     if (has(ConsoleRequest::Save)) ctx.saveWanted = true;
     if (has(ConsoleRequest::Load)) ctx.loadWanted = true;
-    if (has(ConsoleRequest::Journal)) {
-        ctx.shell.toggle(UiWindow::Journal);
-        sync_mouse_capture(ctx.input, ctx.window,
-                           ctx.shell.playing() &&
-                               ctx.shell.window == UiWindow::None &&
-                               !ctx.showConsole);
-    }
     if (has(ConsoleRequest::Interact)) ctx.interactWanted = true;
 }
 
@@ -311,7 +290,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 ctx.reg.all_of<game::Corpse>(aimed)) {
                 handled = true;
                 ctx.lootEntity = aimed;
-                ctx.lootIsCorpse = true;
                 ctx.shell.window = UiWindow::Inventory;
                 sync_mouse_capture(ctx.input, ctx.window, false);
             }
@@ -344,7 +322,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         std::fprintf(stderr, "[замок] открыт: условие %s\n",
                                      game::kCondIds[lock]);
                     ctx.lootEntity = bestBox;
-                    ctx.lootIsCorpse = false;
                         ctx.shell.window = UiWindow::Inventory;
                     sync_mouse_capture(ctx.input, ctx.window, false);
                 }
@@ -358,25 +335,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         sw != nullptr && game::group_on(ctx.stack.layer(ctx.activeLayer),
                                                         ctx.doors, sw->group);
                     deed_on(ctx.deeds, aimed, game::kVerbSwitch, on ? 0u : 1u);
-                }
-                if (!handled && aimedEnt) {
-                    const auto* ia = ctx.reg.try_get<const game::Interactable>(aimed);
-                    if (ia != nullptr &&
-                        game::interact_craft_station(ia->row) !=
-                            game::kNoInteract) {
-                        if (game::interact_def(ia->row).kind ==
-                            game::InteractKind::Terminal) {
-                            game::noise_publish(
-                                ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
-                                game::sound_noise(game::SoundRow::TerminalKey),
-                                game::noise_actor_token(
-                                    static_cast<std::uint32_t>(
-                                        entt::to_integral(ctx.player))));
-                        }
-                        ctx.shell.window = UiWindow::Craft;
-                        sync_mouse_capture(ctx.input, ctx.window, false);
-                        handled = true;
-                    }
                 }
                 if (!handled && aimedEnt &&
                     ctx.focus.kind == game::InteractKind::LiftPanel) {
@@ -408,83 +366,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 if (nrF != nullptr && ctx.pool.valid(nrF->id) &&
                     ia != nullptr) {
                     deed_on(ctx.deeds, aimed, game::serve_interact_verb(ia->row));
-                }
-            }
-        }
-    }
-
-    if (ctx.pendingCraftReq.kind != CraftUiRequest::Kind::None) {
-        const CraftUiRequest creq = ctx.pendingCraftReq;
-        ctx.pendingCraftReq = CraftUiRequest{};
-        const auto* nrC = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-                              : nullptr;
-        if (nrC != nullptr && ctx.pool.valid(nrC->id)) {
-            const game::InteractId bench =
-                craft_station_under_aim(ctx.reg, ctx.focus);
-            const vec3 craftPos = ctx.reg.get<const Transform>(ctx.player).pos;
-            game::NoiseField* craftNoise =
-                ctx.activeLayer != kInvalidLayer ? &ctx.noiseField : nullptr;
-            const std::uint32_t craftActor = game::noise_actor_token(
-                static_cast<std::uint32_t>(entt::to_integral(ctx.player)));
-            game::Inventory& cinv = ctx.pool.inventory(nrC->id);
-            if (creq.kind == CraftUiRequest::Kind::Craft) {
-                const game::ItemId id = game::item_of_row(creq.recipeId);
-                if (game::item_valid(id)) {
-                    const char* itemName = game::item_name(id);
-                    const char* stName = bench == game::kNoInteract
-                                             ? "Голыми руками"
-                                             : game::interact_def(bench).prompt;
-                    bool sounded = false;
-                    for (std::uint8_t q = 0; q < creq.count; ++q) {
-                        const game::CraftResult res = game::craft_item(
-                            ctx.crafting, cinv, id, bench,
-                            sounded ? nullptr : craftNoise, ctx.activeLayer,
-                            craftPos, craftActor);
-                        std::fprintf(
-                            stderr,
-                            "[крафт] сборка %s у «%s»: %s, списано %u\n",
-                            itemName, stName, game::craft_fail_text(res.fail),
-                            res.spent);
-                        if (res.fail == game::CraftFail::None) {
-                            sounded = true;
-                            game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-                        } else {
-                            break;
-                        }
-                    }
-                }
-            } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
-                       creq.slot < game::kInvSlots) {
-                const game::Equipped* ceq =
-                    ctx.reg.try_get<const game::Equipped>(ctx.player);
-                const bool isEquipped = ceq && game::equip_holds(*ceq, creq.slot);
-                const game::ItemId scrapItem = cinv.slots[creq.slot].item;
-                if (!isEquipped && game::item_valid(scrapItem)) {
-                    const game::DisassembleResult dres = game::craft_disassemble(
-                        cinv, static_cast<int>(creq.slot), bench,
-                        static_cast<std::uint32_t>(ctx.simTick), craftNoise,
-                        ctx.activeLayer, craftPos, craftActor);
-                    char axes[160] = "";
-                    std::size_t at = 0;
-                    for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-                        if (dres.yield[i] != 0) {
-                            append_fmt(axes, sizeof axes, at, " %s+%u",
-                                       game::kCraftAxisIds[i], dres.yield[i]);
-                        }
-                    }
-                    const char* stName = bench == game::kNoInteract
-                                             ? "Голыми руками"
-                                             : game::interact_def(bench).prompt;
-                    std::fprintf(
-                        stderr,
-                        "[крафт] разбор %s (%d ₽) у «%s»: %s, выход %u:%s\n",
-                        game::item_name(scrapItem),
-                        game::item_def(scrapItem).value, stName,
-                        game::craft_fail_text(dres.fail), dres.total, axes);
-                    if (dres.fail == game::CraftFail::None) {
-                        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-                    }
                 }
             }
         }

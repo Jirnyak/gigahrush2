@@ -150,7 +150,6 @@ set(GIGA_CSV_COVERED
     "perks.csv"
     "conditions.csv"
     "containers.csv"
-    "craft_axes.csv"
     "floors.csv"
     "sounds.csv"
     "sound_cues.csv"
@@ -165,7 +164,6 @@ set(GIGA_CSV_COVERED
     "brain_shares.csv"
 )
 set(GIGA_CSV_UNCOVERED
-    "craft_recipes.csv"
     # `economy.csv` (ставки вклада и кредита по бандам) СНЕСЁН 2026-11-08 вместе
     # с пад-банком — «легаси, ядро должно быть чистым» (решение владельца). Строка
     # умирает ТЕМ ЖЕ коммитом, что и файл: иначе сработает «ФАНТОМ CSV» ниже —
@@ -259,9 +257,6 @@ set(GIGA_CSV_COLUMNS
     "sound_cues.csv:from:LIVE:cue.from"
     "sound_cues.csv:at_ms:LIVE:cue.atMs"
     "sound_cues.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
-    "craft_axes.csv:id:LIVE:kCraftAxisIds"
-    "craft_axes.csv:item:LIVE:kCraftAxisItem"
-    "craft_axes.csv:note:GEN:вывод цены оси — комментарий строки, в код не идёт"
     # --- data/actions.csv: 12 столбцов (CANON S22 + S24, дверь Д1, М3: цена, поза, доставка, канал, эффекты)
     "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:GEN:имя строки по-русски — генератор требует его непустым, в таблицу не едет"
@@ -272,10 +267,10 @@ set(GIGA_CSV_COLUMNS
     "effects.csv:when:LIVE:cond_holds_body"
     "effects.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "attributes.csv:id:GEN:имя атрибута — сверка порядка с enum Attr"
-    "attributes.csv:ru:LIVE:kAttrRu"
+    "attributes.csv:ru:WRITEONLY:kAttrRu"
     "attributes.csv:note:GEN:довод строки"
     "attr_laws.csv:id:GEN:имя величины — индекс строки матрицы"
-    "attr_laws.csv:ru:LIVE:kAttrLawRu"
+    "attr_laws.csv:ru:WRITEONLY:kAttrLawRu"
     "attr_laws.csv:shape:LIVE:kAttrLaws"
     "attr_laws.csv:str:LIVE:kAttrLaws"
     "attr_laws.csv:agi:LIVE:kAttrLaws"
@@ -444,20 +439,20 @@ set(GIGA_CSV_COLUMNS
     # 2026-11-14 (решение владельца: «у каждого предмета своя длина»): длина
     # окна деяния предметом; читатель — дверь утоления (`serve_start`).
     "items.csv:use_ms:LIVE:kItemUseMs"
-    "items.csv:par_pct:LIVE:.parPct"
+    "items.csv:par_pct:WRITEONLY:.parPct"
     "items.csv:refill:LIVE:item_charge_fill"
-    "items.csv:craft_mechanics:LIVE:.comp"
-    "items.csv:craft_electronics:LIVE:.comp"
-    "items.csv:craft_consumables:LIVE:.comp"
-    "items.csv:craft_bio:LIVE:.comp"
-    "items.csv:craft_chemical:LIVE:.comp"
-    "items.csv:craft_metal:LIVE:.comp"
-    "items.csv:craft_psimatter:LIVE:.comp"
-    "items.csv:craft_metamatter:LIVE:.comp"
-    "items.csv:craft_station:LIVE:craft_station_ok"
+    "items.csv:craft_mechanics:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_electronics:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_consumables:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_bio:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_chemical:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_metal:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_psimatter:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_metamatter:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
+    "items.csv:craft_station:DEAD:крафт снят: состав вещи ждёт ремесла — модуля программы"
     "items.csv:tags_hot:DEAD:тегового крафта нет"
     # 2026-11-28: тег `document` — архивная рамка карточки инвентаря.
-    "items.csv:tags_all:LIVE:kItemIsDocument"
+    "items.csv:tags_all:DEAD:рамка документа ушла с прежним окном сумки"
     "items.csv:desc_ru:LIVE:item_desc"
     "items.csv:volume_l:LIVE:.massG"
     "items.csv:light:LIVE:.light"
@@ -487,7 +482,6 @@ set(GIGA_CSV_COLUMNS
     "interactables.csv:prompt:LIVE:.prompt"
     "interactables.csv:verbs:LIVE:kInteractVerbs"
     "interactables.csv:actions:LIVE:kInteractActs"
-    "interactables.csv:disassemble:LIVE:interact_disassembles"
     "interactables.csv:pose_node:WRITEONLY:.poseNode"
     "interactables.csv:requires:LIVE:container_lock"
     "interactables.csv:need_item:LIVE:.needItem"

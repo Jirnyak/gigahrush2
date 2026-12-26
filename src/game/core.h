@@ -8,7 +8,6 @@
 #include "game/chronicle.h"
 #include "game/combat.h"
 #include "game/condition.h"
-#include "game/craft.h"
 #include "game/door.h"
 #include "game/event_bus.h"
 #include "game/floor_place.h"
@@ -44,7 +43,6 @@ struct Tower {
     Chronicle chron;
     FactionRelations factionRel = kBaseFactionMatrix;
     ItemInstances itemInstances;
-    CraftingState crafting{};
     FastTravelState fastTravel;
     NpcPool pool;
     MacroSim sim;
@@ -55,7 +53,6 @@ struct Tower {
 
     Tower() {
         chron.init();
-        craft_init(crafting);
         pool.init();
         sim.init();
     }

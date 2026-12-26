@@ -28,7 +28,6 @@
 #include "game/chronicle.h"
 #include "game/container.h"
 #include "game/container_kind.h"
-#include "game/craft.h"
 #include "game/damage.h"
 #include "game/deal.h"
 #include "game/effect.h"
@@ -53,7 +52,6 @@
 #include "render/imgui_layer.h"
 #include "render/intro_ui.h"
 #include "render/inventory_ui.h"
-#include "render/journal_ui.h"
 #include "render/vk_renderer.h"
 #include "world/world.h"
 
@@ -64,105 +62,21 @@ void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
     if (window) SDL_SetWindowRelativeMouseMode(window, on);
 }
 
+static game::ObjectRef interactor_ref(Entity at) {
+    return {game::ObjectKind::Interactor, {}, 0, static_cast<std::uint32_t>(entt::to_integral(at))};
+}
+
 void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
              std::uint32_t amount, std::uint8_t slot) {
     game::Deed d;
-    if (at != entt::null)
-        d.object = game::ObjectRef{game::ObjectKind::Interactor, {}, 0,
-                                   static_cast<std::uint32_t>(entt::to_integral(at))};
+    if (at != entt::null) d.object = interactor_ref(at);
     d.amount = amount;
     d.verb = verb;
     d.slot = slot;
     queue.push_back(d);
 }
 
-game::InteractId craft_station_under_aim(const Registry& reg,
-                                         const game::Focus& focus) {
-    if (focus.valid() && reg.valid(focus.entity)) {
-        if (const auto* ia = reg.try_get<const game::Interactable>(focus.entity))
-            return game::interact_craft_station(ia->row);
-    }
-    return game::kNoInteract;
-}
-
 namespace {
-
-bool cell_before(const game::Inventory& bag, const game::Equipped& worn, int ia, int ib,
-                 std::uint8_t sortMode) {
-    const game::ItemSlot& sa = bag.slots[ia];
-    const game::ItemSlot& sb = bag.slots[ib];
-    const bool fa = game::item_valid(sa.item) && sa.count > 0u;
-    const bool fb = game::item_valid(sb.item) && sb.count > 0u;
-    if (!fa || !fb) return fa && !fb;
-
-    const bool wornA = game::equip_holds(worn, static_cast<std::size_t>(ia));
-    const bool wornB = game::equip_holds(worn, static_cast<std::size_t>(ib));
-    if (wornA != wornB) return wornA;
-
-    const game::ItemDef& da = game::item_def(sa.item);
-    const game::ItemDef& db = game::item_def(sb.item);
-    if (sortMode == 1u) {
-        const std::uint64_t wa = static_cast<std::uint64_t>(da.massG) * sa.count;
-        const std::uint64_t wb = static_cast<std::uint64_t>(db.massG) * sb.count;
-        if (wa != wb) return wa > wb;
-    } else if (sortMode == 2u) {
-        const std::int64_t va = static_cast<std::int64_t>(da.value) * sa.count;
-        const std::int64_t vb = static_cast<std::int64_t>(db.value) * sb.count;
-        if (va != vb) return va > vb;
-    } else {
-        if (da.category != db.category) return da.category < db.category;
-        if (da.value != db.value) return da.value > db.value;
-    }
-    const int name = std::strcmp(game::item_name(sa.item), game::item_name(sb.item));
-    return name != 0 ? name < 0 : sa.count > sb.count;
-}
-
-bool own_bag_move(const game::Deed& d) {
-    return d.verb == game::kVerbGive && d.object.kind == game::ObjectKind::Bag;
-}
-
-void move_in_bag(std::vector<game::Deed>& queue, int from, int to) {
-    game::Deed d;
-    d.object = game::bag_ref(static_cast<std::uint32_t>(to));
-    d.verb = game::kVerbGive;
-    d.slot = static_cast<std::uint8_t>(from + 1);
-    queue.push_back(d);
-}
-
-void sort_bag(std::vector<game::Deed>& queue, game::Inventory bag, game::Equipped worn, int& sel,
-              std::uint8_t sortMode) {
-    int left = game::kInvSlots;
-    const auto shift = [&](int from, int to) {
-        if (left == 0) return;
-        --left;
-        move_in_bag(queue, from, to);
-        const bool swapped = game::cell_shift(bag, &worn, static_cast<std::uint8_t>(from),
-                                              static_cast<std::uint8_t>(to));
-        if (sel == from && (swapped || bag.slots[from].count == 0u))
-            sel = to;
-        else if (sel == to && swapped)
-            sel = from;
-    };
-    const auto held = [&](int i) { return game::equip_holds(worn, static_cast<std::size_t>(i)); };
-    // Надетая стопка только принимает, и первой: влитая в чужую ячейку, она освободила бы руку
-    for (const bool intoWorn : {true, false}) {
-        for (int i = 0; i < game::kInvSlots; ++i) {
-            if (held(i) != intoWorn) continue;
-            for (int j = intoWorn ? 0 : i + 1; j < game::kInvSlots; ++j) {
-                game::ItemSlot from = bag.slots[j];
-                game::ItemSlot to = bag.slots[i];
-                if (j != i && !held(j) && to.count > 0u && game::stack_pour(from, to) > 0u)
-                    shift(j, i);
-            }
-        }
-    }
-    for (int i = 0; i < game::kInvSlots; ++i) {
-        int best = i;
-        for (int j = i + 1; j < game::kInvSlots; ++j)
-            if (cell_before(bag, worn, j, best, sortMode)) best = j;
-        if (best != i) shift(best, i);
-    }
-}
 
 void format_slot_meta(int slot, char* out, std::size_t cap) {
     if (!out || cap == 0u) return;
@@ -198,6 +112,12 @@ void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
     giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
 }
 
+// У станков действия нет, пока ремесло не станет модулем программы: клавишу им не обещают
+bool station(game::InteractKind k) {
+    return k == game::InteractKind::Terminal || k == game::InteractKind::Workbench ||
+           k == game::InteractKind::Lathe || k == game::InteractKind::LabBench;
+}
+
 void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     char interactBuf[256] = {};
     HudContext hctx;
@@ -221,6 +141,8 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
                 std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s (нужен: %s)",
                               bind_key_name(ctx.binds, "interact"), what,
                               game::item_name(need));
+            else if (station(ctx.focus.kind))
+                std::snprintf(interactBuf, sizeof interactBuf, "%s", what);
             else
                 std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
                               bind_key_name(ctx.binds, "interact"), what);
@@ -235,228 +157,25 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
 }
 
 void draw_inventory_modal(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.window != UiWindow::Inventory ||
-        !ctx.reg.valid(ctx.lootEntity)) {
-        ctx.lootEntity = entt::null;
-    }
-    if (ctx.shell.window != UiWindow::Inventory || !ctx.reg.valid(ctx.player))
-        return;
+    const bool open = ctx.shell.window == UiWindow::Inventory && ctx.reg.valid(ctx.player);
+    if (!open || !ctx.reg.valid(ctx.lootEntity)) ctx.lootEntity = entt::null;
+    const auto* who = open ? ctx.reg.try_get<const game::NpcRef>(ctx.player) : nullptr;
+    if (who == nullptr || !ctx.pool.valid(who->id)) return;
 
-    const auto* nrInv = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-    if (!nrInv || !ctx.pool.valid(nrInv->id)) return;
-
-    const game::Inventory& pinv = ctx.pool.inventory(nrInv->id);
-    const game::Equipped& peq = ctx.reg.get<const game::Equipped>(ctx.player);
-    InvUiPolicy policy{};
-    policy.rpg = &ctx.pool.rpg(nrInv->id);
-    policy.body = &ctx.pool.body(nrInv->id);
-    const game::PerkMask allowedPerks =
-        game::perks_allowed({.view = &ctx.condView, .self = {ctx.player}});
-    policy.perksAllowed = &allowedPerks;
-    policy.maxHp = game::body_ceiling(ctx.reg, ctx.player, game::Quantity::Hpmax, ctx.simTick);
-    policy.maxPsi = game::body_ceiling(ctx.reg, ctx.player, game::Quantity::Psimax, ctx.simTick);
-    float quantity[game::kQuantityCount];
-    for (std::size_t q = 0; q < game::kQuantityCount; ++q)
-        quantity[q] = game::body_quantity(ctx.reg, ctx.player,
-                                          static_cast<game::Quantity>(q), ctx.simTick);
-    policy.quantity = quantity;
-    policy.keyInventory = bind_key_name(ctx.binds, "inventory");
-    policy.keyMenu = bind_key_name(ctx.binds, "menu");
-
-    const game::Container* boxC = nullptr;
-    InvUiSide side{};
-    if (ctx.lootEntity != entt::null) {
-        boxC = ctx.reg.try_get<const game::Container>(ctx.lootEntity);
-        if (boxC) {
-            side.title = ctx.lootIsCorpse
-                             ? "ТРУП"
-                             : game::container_def(
-                                   static_cast<game::ContainerKind>(boxC->kind))
-                                   .title;
-            side.slots = boxC->inv.slots;
-            side.count = game::kInvSlots;
-        }
-    }
-    const bool twoSided = side.slots != nullptr;
-    if (twoSided) policy.title = "ОБЫСК";
-
-    InvUiRequest r = inventory_ui_draw(
-        ctx.invUi, policy, pinv, &peq, game::inventory_mass_g(pinv),
-        game::body_carry_g(ctx.reg, ctx.player, ctx.simTick),
-        twoSided ? &side : nullptr);
-    const std::uint32_t lot =
-        r.n < kWholeStack ? static_cast<std::uint32_t>(std::max(r.n, 1)) : 0u;
-
-    // Номер ячейки взят с экрана: хвост прежней сортировки увёл бы из неё вещь до деяния
-    if (r.kind != InvUiRequest::Kind::None) std::erase_if(ctx.deeds, own_bag_move);
-
-    switch (r.kind) {
-    case InvUiRequest::Kind::Take:
-        if (boxC && r.slot < game::kInvSlots)
-            deed_on(ctx.deeds, ctx.lootEntity, game::kVerbTake, lot,
-                    static_cast<std::uint8_t>(r.slot + 1));
-        break;
-    case InvUiRequest::Kind::TakeAll:
-        if (boxC) deed_on(ctx.deeds, ctx.lootEntity, game::kVerbTake);
-        break;
-    case InvUiRequest::Kind::Give:
-        if (boxC && r.slot < game::kInvSlots)
-            deed_on(ctx.deeds, ctx.lootEntity, game::kVerbGive, lot,
-                    static_cast<std::uint8_t>(r.slot + 1));
-        break;
-    case InvUiRequest::Kind::Equip: {
-        if (r.slot >= game::kInvSlots) break;
-        const game::ItemId worn = pinv.slots[r.slot].item;
-        game::Deed wear;
-        wear.object = game::bag_ref(r.slot);
-        wear.verb = game::kVerbWear;
-        wear.slot = static_cast<std::uint8_t>(
-            r.eqSlot != game::EquipSlot::None || !game::item_valid(worn)
-                ? r.eqSlot
-                : game::role_slot(game::item_def(worn).equipRole));
-        ctx.deeds.push_back(wear);
-        break;
-    }
-    case InvUiRequest::Kind::Unequip: {
-        game::Deed bare;
-        bare.verb = game::kVerbWear;
-        bare.slot = static_cast<std::uint8_t>(r.eqSlot);
-        ctx.deeds.push_back(bare);
-        break;
-    }
-    case InvUiRequest::Kind::Drop:
-    case InvUiRequest::Kind::DropStack:
-        if (r.slot < game::kInvSlots)
-            deed_on(ctx.deeds, entt::null, game::kVerbGive,
-                    r.kind == InvUiRequest::Kind::Drop ? 1u : 0u,
-                    static_cast<std::uint8_t>(r.slot + 1));
-        break;
-    case InvUiRequest::Kind::MoveSlot:
-        if (r.slot < game::kInvSlots && r.dstSlot < game::kInvSlots)
-            move_in_bag(ctx.deeds, r.slot, r.dstSlot);
-        break;
-    case InvUiRequest::Kind::Sort:
-        sort_bag(ctx.deeds, pinv, peq, ctx.invUi.sel, r.sortMode);
-        break;
-    case InvUiRequest::Kind::Use:
-        if (r.slot < game::kInvSlots) {
-            char msg[256];
-            (void)game::use_cell(ctx.consoleCtx, r.slot, msg, sizeof msg);
-            std::fprintf(stderr, "[сумка] %s\n", msg);
-        }
-        break;
-    case InvUiRequest::Kind::AddAttr:
-        if (r.slot < game::kAttrCount) {
-            char cmd[32];
-            std::snprintf(cmd, sizeof cmd, "attr %s", game::kAttrTag[r.slot]);
-            exec_shell_command(ctx, cmd);
-        }
-        break;
-    case InvUiRequest::Kind::TakePerk:
-        if (r.slot < game::kPerkCount) {
-            char cmd[96];
-            std::snprintf(cmd, sizeof cmd, "perk %s", game::kPerkIds[r.slot]);
-            exec_shell_command(ctx, cmd);
-        }
-        break;
-    default:
-        break;
-    }
-}
-
-void draw_craft_modal(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.window != UiWindow::Craft || !ctx.reg.valid(ctx.player))
-        return;
-    const game::InteractId bench = craft_station_under_aim(ctx.reg, ctx.focus);
-    if (const auto* nrk = ctx.reg.try_get<const game::NpcRef>(ctx.player)) {
-        if (ctx.pool.valid(nrk->id)) {
-            bool craftOpen = true;
-            const game::Equipped* ceq =
-                ctx.reg.try_get<const game::Equipped>(ctx.player);
-            const CraftUiRequest crq = draw_crafting_window_ui(
-                &craftOpen, ctx.crafting, ctx.pool.inventory(nrk->id), ceq,
-                bench);
-            if (crq.kind != CraftUiRequest::Kind::None &&
-                ctx.pendingCraftReq.kind == CraftUiRequest::Kind::None)
-                ctx.pendingCraftReq = crq;
-            if (!craftOpen) {
-                ctx.shell.close_window();
-                if (ctx.shell.playing() && !ctx.showConsole)
-                    sync_mouse_capture(ctx, true);
-            }
-        }
-    }
-}
-
-void draw_journal_modal(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.window != UiWindow::Journal || !ctx.reg.valid(ctx.player))
-        return;
-    ctx.journalRows.clear();
-    const auto* nrj = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-    if (nrj != nullptr && game::npc_ref_current(ctx.pool, *nrj)) {
-        const auto row_of = [&](game::NpcId who) {
-            JournalRow r{};
-            npc_title(ctx.pool, who, r.who, sizeof r.who);
-            r.floor = ctx.pool.floor(who);
-            r.floorTitle = floor_title_for_no(r.floor);
-            return r;
-        };
-        game::pair_debtors(ctx.reg, ctx.pool, game::PairEnd{ctx.player, nrj->id},
-                           [&](game::NpcId who, std::uint32_t debt) {
-                               if (!ctx.pool.alive(who)) return;
-                               JournalRow r = row_of(who);
-                               r.debt = debt;
-                               ctx.journalRows.push_back(r);
-                           });
-    }
-
-    constexpr std::size_t kMaxChron = 12;
-    char chronBufs[kMaxChron][192] = {};
-    const char* chronPtrs[kMaxChron] = {};
-    std::size_t chronN = 0;
-    const std::uint32_t liveChron = ctx.chron.live();
-    const std::uint32_t takeChron =
-        liveChron < kMaxChron ? liveChron : static_cast<std::uint32_t>(kMaxChron);
-    for (std::uint32_t i = 0; i < takeChron; ++i) {
-        if (const game::Fact* f = ctx.chron.nth(liveChron - 1u - i)) {
-            if (game::fact_line(*f, ctx.pool, ctx.simTick, chronBufs[chronN],
-                                sizeof chronBufs[chronN]) > 0) {
-                chronPtrs[chronN] = chronBufs[chronN];
-                ++chronN;
-            }
-        }
-    }
-
-    std::array<int, game::kFloorClaimCount> sortedFloors{};
-    for (std::size_t i = 0; i < game::kFloorClaimCount; ++i)
-        sortedFloors[i] = game::kFloorClaims[i].number;
-    std::sort(sortedFloors.begin(), sortedFloors.end(), std::greater<int>());
-
-    std::array<JournalFloorEntry, game::kFloorClaimCount> floorEntries{};
-    std::size_t floorEntryN = 0;
-    for (int f : sortedFloors) {
-        const game::FloorRow* row = ctx.floors.at(f);
-        if (row == nullptr) continue;
-        JournalFloorEntry& fe = floorEntries[floorEntryN++];
-        fe.number = f;
-        fe.title = floor_title_ru(row->kind);
-        fe.current = (f == ctx.currentFloor);
-        fe.visited = fe.current || ctx.fastTravel.unlocked(f);
-    }
-
-    JournalContext jctx{};
-    jctx.currentFloor = ctx.currentFloor;
-    jctx.currentFloorTitle = floor_title_for_no(ctx.currentFloor);
-    jctx.chronicleLines = chronPtrs;
-    jctx.chronicleCount = chronN;
-    jctx.floors = floorEntries.data();
-    jctx.floorCount = floorEntryN;
-
-    if (!journal_ui_draw(ctx.journalRows.data(), ctx.journalRows.size(), &jctx)) {
-        ctx.shell.close_window();
-        if (ctx.shell.playing() && !ctx.showConsole)
-            sync_mouse_capture(ctx, true);
-    }
+    BagSide sides[kBagSides];
+    int count = 0;
+    sides[count++] = {"СУМКА", &ctx.pool.inventory(who->id), {},
+                      ctx.reg.try_get<const game::Equipped>(ctx.player),
+                      game::body_carry_g(ctx.reg, ctx.player, ctx.simTick)};
+    if (const auto* box = ctx.lootEntity != entt::null
+                              ? ctx.reg.try_get<const game::Container>(ctx.lootEntity)
+                              : nullptr)
+        sides[count++] = {
+            ctx.reg.all_of<game::Corpse>(ctx.lootEntity)
+                ? "ТРУП"
+                : game::container_def(static_cast<game::ContainerKind>(box->kind)).title,
+            &box->inv, interactor_ref(ctx.lootEntity)};
+    inventory_ui_draw(ctx.invUi, sides, count, ctx.deeds);
 }
 
 void draw_elevator_modal(GameUiDispatchCtx& ctx) {
@@ -986,8 +705,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
 
     draw_inventory_modal(ctx);
 
-    draw_craft_modal(ctx);
-    draw_journal_modal(ctx);
     draw_elevator_modal(ctx);
     draw_screens(ctx);
 }
